@@ -1,0 +1,21 @@
+[Unit]
+Description=James (RVL Asbest prototype)
+After=network.target
+
+[Service]
+User=james
+Group=james
+WorkingDirectory=/opt/james
+# JAMES_USERS, JAMES_SECRET, JAMES_DB, JAMES_DATA_DIR, JAMES_AI_PROVIDER, SCW_SECRET_KEY live here, never in git
+EnvironmentFile=/etc/james.env
+Environment=PORT=8000
+ExecStart=/opt/james/.venv/bin/python app/server.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/james
+
+[Install]
+WantedBy=multi-user.target

@@ -137,9 +137,9 @@ def main(argv: Optional[List[str]] = None, cases_file: Path = CASES_FILE,
     ap = argparse.ArgumentParser(description="Compare rules only, AI only and hybrid on a test set.")
     ap.add_argument("--set", required=True, choices=sorted(data["sets"]), dest="set_name")
     ap.add_argument("--replay", type=Path, help="replay file with recorded AI answers")
-    ap.add_argument("--provider", choices=("replay", "groq"), default="replay",
-                    help="use saved answers (default) or call Groq with fictional test data")
-    ap.add_argument("--model", help="Groq model ID; defaults to openai/gpt-oss-20b")
+    ap.add_argument("--provider", choices=("replay", "groq", "scaleway"), default="replay",
+                    help="use saved answers (default) or call Groq or Scaleway with fictional test data")
+    ap.add_argument("--model", help="model ID of the provider; defaults to the provider's own default")
     ap.add_argument("--pause", type=float, default=0, metavar="SECONDS",
                     help="wait between Groq calls (8 keeps the free tier under its limit)")
     ap.add_argument("--prompt", default=DEFAULT_PROMPT, help="prompt version in ai/prompts/")
@@ -156,13 +156,17 @@ def main(argv: Optional[List[str]] = None, cases_file: Path = CASES_FILE,
         print(f"Wrote {args.export_prompts}: {empty} prompts still need an answer.")
         return 0
 
-    if args.provider == "groq" and args.replay:
+    if args.provider != "replay" and args.replay:
         ap.error("--replay can only be used with --provider replay")
     if args.provider == "replay" and args.model:
-        ap.error("--model can only be used with --provider groq")
+        ap.error("--model can only be used with --provider groq or scaleway")
     if args.provider == "groq":
         from .client_groq import GroqClient
         client = GroqClient(model=args.model, prompt_version=args.prompt)
+        model = client.model
+    elif args.provider == "scaleway":
+        from .client_scaleway import ScalewayClient
+        client = ScalewayClient(model=args.model, prompt_version=args.prompt)
         model = client.model
     else:
         client = ReplayClient(args.replay)
