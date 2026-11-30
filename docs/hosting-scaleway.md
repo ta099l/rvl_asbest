@@ -19,6 +19,13 @@
 4. On the server: `nano /etc/james.env`, add `JAMES_USERS="Name:password;Other Name:password2"` (and later `SCW_SECRET_KEY=...` with `JAMES_AI_PROVIDER=scaleway`), then `systemctl restart james`.
 5. Open `https://app.james.report`. Check `systemctl status james` and `journalctl -u james -n 50` if it does not load.
 
+## Spending guard for the AI
+The Scaleway client has a hard limit in code (`ai/james_ai/client_scaleway.py`). Past a limit nothing is sent to Scaleway and the line gets no link:
+- `JAMES_AI_DAILY_CALLS` (default 300 a day), `JAMES_AI_DAILY_TOKENS` (default 400000 a day), `JAMES_AI_CALLS_PER_MINUTE` (default 40).
+- `JAMES_AI_USAGE_FILE` keeps the daily count over restarts (set in `/etc/james.env`).
+- At the Mistral Small prices (EUR 0.15 in, 0.35 out per million tokens) the daily token limit is at most about EUR 0.14 a day, and the first million tokens are free. A billing alert in the Scaleway console is a second warning, not a limit.
+- The guard protects against bugs and heavy use through the app. It does not protect against a leaked key: keep the key only in `/etc/james.env` and delete it in the console if in doubt.
+
 ## Update the code later
 Repeat step 3. Data and `/etc/james.env` are kept.
 

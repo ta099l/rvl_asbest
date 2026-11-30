@@ -18,6 +18,7 @@ def fake_response(content: str):
 
 class ScalewayRequest(unittest.TestCase):
     def setUp(self):
+        client_scaleway.BUDGET = client_scaleway._Budget()
         env = mock.patch.dict(os.environ, {"SCW_SECRET_KEY": FAKE_KEY})
         env.start()
         self.addCleanup(env.stop)
@@ -95,5 +96,57 @@ class ScalewayRequest(unittest.TestCase):
                 ScalewayClient()
 
 
+class ScalewaySpendingGuard(unittest.TestCase):
+    """A hard limit in code: past it nothing is sent, so nothing can be billed."""
+
+    def setUp(self):
+        client_scaleway.BUDGET = client_scaleway._Budget()
+        self.addCleanup(setattr, client_scaleway, "BUDGET", client_scaleway._Budget())
+
+    def run_calls(self, env, count):
+        sent = 0
+        with mock.patch.dict(os.environ, {"SCW_SECRET_KEY": FAKE_KEY, **env}), \
+                mock.patch.object(client_scaleway._log, "info"), \
+                mock.patch.object(client_scaleway.urllib.request, "urlopen",
+                                  side_effect=lambda *a, **k: fake_response('{"proposals": []}')) as urlopen:
+            client = ScalewayClient()
+            for _ in range(count):
+                try:
+                    client.complete("prompt text")
+                except RuntimeError as exc:
+                    last = str(exc)
+                    break
+            else:
+                last = ""
+            sent = urlopen.call_count
+        return sent, last
+
+    def test_daily_call_limit_stops_before_sending(self):
+        sent, message = self.run_calls({"JAMES_AI_DAILY_CALLS": "3"}, 10)
+        self.assertEqual(sent, 3)
+        self.assertIn("daily limit", message)
+
+    def test_per_minute_limit_stops_a_burst(self):
+        sent, message = self.run_calls({"JAMES_AI_CALLS_PER_MINUTE": "2"}, 10)
+        self.assertEqual(sent, 2)
+        self.assertIn("per-minute limit", message)
+
+    def test_daily_token_limit_stops_further_calls(self):
+        sent, message = self.run_calls({"JAMES_AI_DAILY_TOKENS": "30"}, 10)   # 15 tokens per fake call
+        self.assertEqual(sent, 2)
+        self.assertIn("token limit", message)
+
+    def test_count_survives_a_restart_when_a_file_is_set(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            env = {"JAMES_AI_DAILY_CALLS": "3", "JAMES_AI_USAGE_FILE": os.path.join(folder, "usage.json")}
+            first, _ = self.run_calls(env, 2)
+            client_scaleway.BUDGET = client_scaleway._Budget()   # a new process
+            second, message = self.run_calls(env, 5)
+        self.assertEqual((first, second), (2, 1))
+        self.assertIn("daily limit", message)
+
+
 if __name__ == "__main__":
     unittest.main()
+

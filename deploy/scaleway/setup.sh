@@ -31,6 +31,9 @@ JAMES_DB=/var/lib/james/james.db
 JAMES_DATA_DIR=/var/lib/james
 JAMES_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
 JAMES_AI_PROVIDER=replay
+JAMES_AI_USAGE_FILE=/var/lib/james/ai_usage.json
+JAMES_AI_DAILY_CALLS=300
+JAMES_AI_DAILY_TOKENS=400000
 # Add these two lines with: nano /etc/james.env   (keep the quotes)
 # JAMES_USERS="Ivan Hoornweg:password1;Tasnim:password2"
 # SCW_SECRET_KEY=...   and then set JAMES_AI_PROVIDER=scaleway
