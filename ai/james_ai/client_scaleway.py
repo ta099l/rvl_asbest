@@ -12,7 +12,9 @@ import json
 import logging
 import os
 import re
+import threading
 import time
+from collections import deque
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -61,6 +63,72 @@ if not _log.handlers:
     _log.addHandler(_handler)
     _log.setLevel(logging.INFO)
     _log.propagate = False
+
+# Hard spending guard, in code. Whatever happens (a bug, a loop, someone clicking all day), this process
+# stops calling Scaleway after these limits and every further line becomes "no link".
+# Set JAMES_AI_USAGE_FILE so the daily count survives a restart.
+DEFAULT_DAILY_CALLS = 300
+DEFAULT_DAILY_TOKENS = 400_000
+DEFAULT_CALLS_PER_MINUTE = 40
+
+
+class _Budget:
+    """Daily and per-minute limits, shared by all clients in this process (the app is threaded)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.recent = deque()
+        self.day, self.calls, self.tokens = None, 0, 0
+
+    def _load(self, path: Optional[str], today: str) -> None:
+        self.day, self.calls, self.tokens = today, 0, 0
+        if path and os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    saved = json.load(f)
+                if saved.get("day") == today:
+                    self.calls, self.tokens = int(saved["calls"]), int(saved["tokens"])
+            except (OSError, ValueError, KeyError, TypeError):
+                pass   # unreadable file: start from zero, the per-process limit still applies
+
+    def _save(self, path: Optional[str]) -> None:
+        if path:
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"day": self.day, "calls": self.calls, "tokens": self.tokens}, f)
+            except OSError:
+                pass
+
+    def reserve(self) -> None:
+        path = os.environ.get("JAMES_AI_USAGE_FILE") or None
+        max_calls = int(os.environ.get("JAMES_AI_DAILY_CALLS", DEFAULT_DAILY_CALLS))
+        max_tokens = int(os.environ.get("JAMES_AI_DAILY_TOKENS", DEFAULT_DAILY_TOKENS))
+        per_minute = int(os.environ.get("JAMES_AI_CALLS_PER_MINUTE", DEFAULT_CALLS_PER_MINUTE))
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        with self.lock:
+            if self.day != today:
+                self._load(path, today)
+            now = time.monotonic()
+            while self.recent and now - self.recent[0] > 60:
+                self.recent.popleft()
+            if self.calls >= max_calls:
+                raise RuntimeError(f"AI daily limit reached ({max_calls} calls); no call was made")
+            if self.tokens >= max_tokens:
+                raise RuntimeError(f"AI daily token limit reached ({max_tokens} tokens); no call was made")
+            if len(self.recent) >= per_minute:
+                raise RuntimeError(f"AI per-minute limit reached ({per_minute} calls); no call was made")
+            self.recent.append(now)
+            self.calls += 1
+            self._save(path)
+
+    def add_tokens(self, count: int) -> None:
+        path = os.environ.get("JAMES_AI_USAGE_FILE") or None
+        with self.lock:
+            self.tokens += max(int(count), 0)
+            self._save(path)
+
+
+BUDGET = _Budget()
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
@@ -124,6 +192,7 @@ class ScalewayClient:
             },
             method="POST",
         )
+        BUDGET.reserve()   # raises when a limit is reached, before anything is sent
         start = time.monotonic()
         try:
             payload = self._send(request)
@@ -158,6 +227,8 @@ class ScalewayClient:
         usage = payload.get("usage") or {}
         input_tokens = usage.get("prompt_tokens")
         output_tokens = usage.get("completion_tokens")
+        BUDGET.add_tokens((input_tokens if isinstance(input_tokens, int) else 0)
+                          + (output_tokens if isinstance(output_tokens, int) else 0))
         prices = PRICES_PER_MILLION_EUR.get(self.model)
         estimated_cost = None
         if prices and isinstance(input_tokens, int) and isinstance(output_tokens, int):
