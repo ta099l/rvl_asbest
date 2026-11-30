@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Set up James on a fresh Ubuntu server (Scaleway Instance, Amsterdam). Run as root, from the folder
+# that holds james.tar.gz, Caddyfile, james.service and this script:
+#     bash setup.sh
+# Safe to run again: it updates the code and keeps the data and /etc/james.env.
+set -euo pipefail
+
+[ "$(id -u)" = 0 ] || { echo "Run as root (sudo bash setup.sh)"; exit 1; }
+[ -f james.tar.gz ] || { echo "james.tar.gz not found in this folder"; exit 1; }
+
+apt-get update
+apt-get install -y python3 python3-venv python3-pip debian-keyring debian-archive-keyring apt-transport-https curl gpg
+if ! command -v caddy >/dev/null; then
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update
+  apt-get install -y caddy
+fi
+
+id james >/dev/null 2>&1 || useradd --system --home /opt/james --shell /usr/sbin/nologin james
+mkdir -p /opt/james /var/lib/james
+tar -xzf james.tar.gz -C /opt/james
+python3 -m venv /opt/james/.venv
+/opt/james/.venv/bin/pip install -r /opt/james/requirements.txt
+chown -R james:james /opt/james /var/lib/james
+
+if [ ! -f /etc/james.env ]; then
+  umask 077
+  cat > /etc/james.env <<EOF
+JAMES_DB=/var/lib/james/james.db
+JAMES_DATA_DIR=/var/lib/james
+JAMES_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
+JAMES_AI_PROVIDER=replay
+# Add these two lines with: nano /etc/james.env   (keep the quotes)
+# JAMES_USERS="Ivan Hoornweg:password1;Tasnim:password2"
+# SCW_SECRET_KEY=...   and then set JAMES_AI_PROVIDER=scaleway
+EOF
+  echo ">>> /etc/james.env created. Add JAMES_USERS, then run: systemctl restart james"
+fi
+
+cp james.service /etc/systemd/system/james.service
+cp Caddyfile /etc/caddy/Caddyfile
+systemctl daemon-reload
+systemctl enable james
+systemctl restart caddy
+if grep -q '^JAMES_USERS=' /etc/james.env; then
+  systemctl restart james
+  echo "James started. Check: systemctl status james"
+else
+  echo "James NOT started yet: JAMES_USERS is missing in /etc/james.env (the app refuses to run without a login)."
+fi
