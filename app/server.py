@@ -14,8 +14,9 @@ The AI part (ai/james_ai) only PROPOSES. This app shows every proposal with its
 reason, and only a named inspector can approve, correct or reject a line. Nothing
 reaches the draft chapters without that decision.
 
-Replay answers are used by default. A Groq API client can be enabled explicitly
-with JAMES_AI_PROVIDER=groq; use fictional data unless RVL has approved more.
+Replay answers are used by default. A Scaleway client (France, models in Paris)
+can be enabled explicitly with JAMES_AI_PROVIDER=scaleway, and a Groq client with
+JAMES_AI_PROVIDER=groq. Use fictional data unless RVL has approved more.
 """
 import argparse
 import base64
@@ -108,8 +109,11 @@ class Service:
             elif provider == "groq":
                 from ai.james_ai.client_groq import GroqClient
                 self.client = GroqClient()
+            elif provider == "scaleway":
+                from ai.james_ai.client_scaleway import ScalewayClient
+                self.client = ScalewayClient()
             else:
-                raise RuntimeError("JAMES_AI_PROVIDER must be 'replay' or 'groq'")
+                raise RuntimeError("JAMES_AI_PROVIDER must be 'replay', 'scaleway' or 'groq'")
             if known is None:
                 self.load_demo("b1")
 
