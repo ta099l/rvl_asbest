@@ -97,6 +97,60 @@
       "threshold": null,
       "unit": "mg/kg",
       "detected_counts": false
+    },
+    {
+      "key": "pbb",
+      "name": "Polybrominated biphenyls (PBB)",
+      "table": "B",
+      "threshold": 50,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "R7, 1 Dec 2026: added for the sections of Rolf's sample report. Value as the team reads MEPC.379(80) Table B. TO CONFIRM BY RVL."
+    },
+    {
+      "key": "pbde",
+      "name": "Polybrominated diphenyl ethers (PBDE)",
+      "table": "B",
+      "threshold": 1000,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "R7, 1 Dec 2026: added for the sections of Rolf's sample report. Value as the team reads MEPC.379(80) Table B. TO CONFIRM BY RVL."
+    },
+    {
+      "key": "pcn",
+      "name": "Polychlorinated naphthalenes (PCN)",
+      "table": "B",
+      "threshold": 50,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "R7, 1 Dec 2026: added for the sections of Rolf's sample report. Value as the team reads MEPC.379(80) Table B. TO CONFIRM BY RVL."
+    },
+    {
+      "key": "sccp",
+      "name": "Short-chain chlorinated paraffins (SCCP)",
+      "table": "B",
+      "threshold": 10000,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "R7, 1 Dec 2026: added for the sections of Rolf's sample report. Value as the team reads MEPC.379(80) Table B. TO CONFIRM BY RVL. (1 % written as 10,000 mg/kg)"
+    },
+    {
+      "key": "pfas",
+      "name": "Per- and polyfluoroalkyl substances (PFAS)",
+      "table": null,
+      "threshold": null,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "R7: not in IHM Table A or B; the inspector decides how it is reported. TO CONFIRM BY RVL."
+    },
+    {
+      "key": "refrigerant",
+      "name": "Refrigerants (non-ODS)",
+      "table": null,
+      "threshold": null,
+      "unit": "",
+      "detected_counts": false,
+      "note": "R7: not in IHM Table A or B (HFCs). TO CONFIRM BY RVL."
     }
   ],
   "_conflicts": [

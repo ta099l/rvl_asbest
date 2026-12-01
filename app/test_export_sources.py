@@ -2,6 +2,7 @@
 
 Fictional sources only. They copy the STRUCTURE of a source (Service.source_model), never real content.
 """
+import re
 import unittest
 
 from app import export_sources as es
@@ -101,6 +102,83 @@ class StyleTests(unittest.TestCase):
         once = es.add_heading_styles(xml)
         self.assertIn("JamesSourceH4", once)
         self.assertEqual(es.add_heading_styles(once), once)
+
+
+class RolfSectionTests(unittest.TestCase):
+    """R7: the 15 groups of Rolf's sample report."""
+
+    def test_section_comes_from_the_finding_first(self):
+        s = src(1, findings=[{"key": "pb", "status": "above", "text": "Pb 1200 mg/kg"}])
+        self.assertEqual(es.rolf_section(s), "2.3.6")
+
+    def test_prefix_names_the_group_when_the_result_does_not(self):
+        cases = {"PFAS-1": "2.3.14", "AF-2": "2.3.8", "PBB-1": "2.3.9", "PBDE-1": "2.3.10",
+                 "SCCP-1": "2.3.11", "PCN-1": "2.3.12", "PAC-1": "2.3.13", "REF-1": "2.3.15", "MM01": "2.3.1"}
+        for code, no in cases.items():
+            with self.subTest(code=code):
+                s = src(1, findings=[], samples=[{"code": code, "type": ""}])
+                self.assertEqual(es.rolf_section(s), no)
+
+    def test_source_without_sample_uses_the_hazardous_material(self):
+        s = src(11, findings=[], samples=[], fields={"hazardous_material": "Radioactive substances"})
+        self.assertEqual(es.rolf_section(s), "2.3.7")
+
+    def test_unknown_substance_goes_to_other(self):
+        s = src(4, findings=[], samples=[{"code": "TPH-1", "type": ""}], section="2.3.x",
+                fields={"hazardous_material": ""})
+        self.assertEqual(es.rolf_section(s), es.OTHER_NO)
+
+    def test_new_substances_are_read_from_a_lab_result(self):
+        from app.ihm import findings
+        self.assertEqual(findings("PBDE 1500 mg/kg")[0]["status"], "above")
+        self.assertEqual(findings("PBB < 5 mg/kg")[0]["status"], "below")
+        self.assertEqual(findings("12 mg/kg", code="PCN-1")[0]["key"], "pcn")
+        self.assertEqual(findings("PFOS 3 mg/kg")[0]["key"], "pfos")          # PFOS is not PFAS
+        self.assertEqual(findings("PFAS 3 mg/kg")[0]["key"], "pfas")
+
+
+FIXTURE = ('<office:automatic-styles></office:automatic-styles>'
+           '<text:h text:style-name="H" text:outline-level="3">2.3.3 Ozone Depleting Substances (ODS)</text:h>'
+           '<text:p text:style-name="P">2.3.4 PFOS<text:s/>Samples</text:p>'
+           '<text:h text:style-name="H" text:outline-level="3">2.3.7 Radioactive Materials</text:h>'
+           '<text:p text:style-name="P">Intro.</text:p>'
+           '<table:table table:name="T1"><table:table-row><table:table-cell><text:p>Foto</text:p>'
+           '</table:table-cell></table:table-row></table:table>'
+           '<text:h text:style-name="H" text:outline-level="1">Appendix A. Locations of the various sources</text:h>'
+           '<text:h text:style-name="H" text:outline-level="1">Appendix C. Desk research documentation</text:h>')
+
+
+class LayoutTests(unittest.TestCase):
+    def test_sections_8_to_15_are_copied_after_2_3_7(self):
+        x = es.add_rolf_sections(FIXTURE, with_other=False)
+        for no, title, _ in es.ROLF_SECTIONS[7:]:
+            self.assertIn(f">{no} {title}</text:h>", x)
+        self.assertLess(x.index("2.3.15"), x.index("Appendix A"))
+        self.assertNotIn(es.OTHER_NO, x)
+        self.assertEqual(x.count("Foto"), 9)                           # 2.3.7 and its 8 copies
+        names = re.findall(r'table:name="([^"]+)"', x)
+        self.assertEqual(len(names), len(set(names)))                   # every table name stays unique
+
+    def test_other_section_only_when_needed(self):
+        self.assertIn(f">{es.OTHER_NO} {es.OTHER_TITLE}<", es.add_rolf_sections(FIXTURE, with_other=True))
+
+    def test_plain_paragraph_title_becomes_a_heading(self):
+        x = es.add_rolf_sections(FIXTURE, with_other=False)
+        self.assertIn('outline-level="3">2.3.4 Perfluorooctane Sulfonate (PFOS)</text:h>', x)
+        self.assertNotIn("PFOS<text:s/>Samples", x)
+
+    def test_appendix_titles_as_rolf_writes_them(self):
+        x = es.rename_appendices(FIXTURE)
+        self.assertIn(">Appendix A Locations of hazardous material sources<", x)
+        self.assertIn(">Appendix C. Desk research documentation<", x)    # Rolf keeps this dot
+
+
+class CodeStyleTests(unittest.TestCase):
+    def test_first_code_of_an_empty_group_follows_the_setting(self):
+        from app.ihm import next_code
+        self.assertEqual(next_code([], "asbestos"), "MM-1")
+        self.assertEqual(next_code([], "asbestos", "MM01"), "MM01")
+        self.assertEqual(next_code(["MM-4"], "asbestos", "MM01"), "MM-5")   # an existing project keeps its style
 
 
 if __name__ == "__main__":

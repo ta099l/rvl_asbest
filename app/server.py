@@ -1073,12 +1073,13 @@ class Service:
         """The fieldwork tabs: every substance group with its report section, how many samples it
         holds, and the next free code. The screen keeps no copy of this mapping."""
         codes = [s.id for s in reg]
+        style = export_odt.report_options().get("code_style", "MM-1")
         out = []
         for key, label, main, always in GROUPS:
             mine = [c for c in codes if group_for_code(c)["key"] == key]
             out.append({"key": key, "label": label, "section": group_section(key), "always": always,
                         "count": len(mine), "unknown": sum(group_for_code(c)["unknown"] for c in mine),
-                        "next_code": next_code(codes, key)})
+                        "next_code": next_code(codes, key, style)})
         return out
 
     def report_view(self, rid: int, reg) -> dict:

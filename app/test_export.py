@@ -180,6 +180,8 @@ class ExportTests(unittest.TestCase):
         self.assertIn("Lead – Railing", text)
         self.assertIn("B-3", text)
         self.assertIn("Source 01 – Exhaust pipe", text)
+        for no in ("2.3.8 Anti-fouling Systems", "2.3.14 Per- and Polyfluoroalkyl", "2.3.15 Refrigerants"):
+            self.assertIn(no, text)                                         # R7: Rolf's 15 groups
         ET.fromstring(x)                                                    # still well-formed XML
 
     @unittest.skipUnless(template_path().is_file(), "RVL's IHM template is not on this computer")

@@ -743,8 +743,8 @@ def export(report: dict, template: Optional[Path] = None) -> bytes:
         n = 7
         if sample_layout:
             from app import export_sources as es
-            if es.other_sources(report["source_model"], opts):
-                content = add_other_section(content)
+            content = es.add_rolf_sections(content, bool(es.other_sources(report["source_model"], opts)))
+            content = es.rename_appendices(content)
         elif len(sections) > 7 and (sections[7]["samples"] or sections[7]["lab"] or sections[7]["records"]):
             content = add_other_section(content)
             n = 8

@@ -23,9 +23,11 @@ TABLE_B = {"cd": "B-1", "cr6": "B-2", "pb": "B-3", "hg": "B-4", "pbb": "B-5", "p
            "radio": "B-8", "sccp": "B-9"}
 SHORT = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "pfos": "PFOS", "hbcdd": "HBCDD",
          "cd": "Cadmium (Cd)", "cr6": "Hexavalent Chromium (Cr VI)", "pb": "Lead (Pb)", "hg": "Mercury (Hg)",
-         "radio": "Radioactive substances", "pah": "PAH"}
+         "radio": "Radioactive substances", "pah": "PAH", "pbb": "PBB", "pbde": "PBDE", "sccp": "SCCP",
+         "pcn": "PCN", "pfas": "PFAS", "refrigerant": "Refrigerants (non-ODS)"}
 SYMBOL = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "pfos": "PFOS", "hbcdd": "HBCDD",
-          "cd": "Cd", "cr6": "Cr(VI)", "pb": "Pb", "hg": "Hg", "radio": "Radioactive", "pah": "PAH"}
+          "cd": "Cd", "cr6": "Cr(VI)", "pb": "Pb", "hg": "Hg", "radio": "Radioactive", "pah": "PAH", "pbb": "PBB",
+          "pbde": "PBDE", "sccp": "SCCP", "pcn": "PCN", "pfas": "PFAS", "refrigerant": "Refrigerant"}
 FIBRES = re.compile(r"chrysotile|amosite|crocidolite|tremolite|actinolite|anthophyllite", re.I)
 
 
@@ -83,6 +85,128 @@ def shown(model: List[dict], options: Dict[str, bool]) -> List[dict]:
 
 def by_number(sources: List[dict]) -> List[dict]:
     return sorted(sources, key=lambda s: (int(s["display_no"]) if s["display_no"].isdigit() else 10 ** 6, s["no"]))
+
+
+# ---------- the 15 sections of Rolf's sample report (R7) ----------
+# (number, heading, substance keys). The template has 2.3.1-2.3.7; 2.3.8-2.3.15 are copies of 2.3.7.
+ROLF_SECTIONS = [
+    ("2.3.1", None, ["asbestos"]),                    # None: keep the template's heading as it is
+    ("2.3.2", "Polychlorinated Biphenyls (PCB)", ["pcb"]),
+    ("2.3.3", None, ["ods"]),
+    ("2.3.4", "Perfluorooctane Sulfonate (PFOS)", ["pfos"]),
+    ("2.3.5", "Hexabromocyclododecane (HBCDD)", ["hbcdd"]),
+    ("2.3.6", None, ["pb", "cr6", "cd", "hg"]),
+    ("2.3.7", None, ["radio"]),
+    ("2.3.8", "Anti-fouling Systems", ["tbt"]),
+    ("2.3.9", "Polybrominated Biphenyls (PBB)", ["pbb"]),
+    ("2.3.10", "Polybrominated Diphenyl Ethers (PBDE)", ["pbde"]),
+    ("2.3.11", "Short-Chain Chlorinated Paraffins (SCCP)", ["sccp"]),
+    ("2.3.12", "Polychlorinated Naphthalenes (PCN)", ["pcn"]),
+    ("2.3.13", "Polycyclic Aromatic Hydrocarbons (PAH)", ["pah"]),
+    ("2.3.14", "Per- and Polyfluoroalkyl Substances (PFAS)", ["pfas"]),
+    ("2.3.15", "Refrigerants (Non-ODS)", ["refrigerant"]),
+]
+OTHER_NO, OTHER_TITLE = "2.3.16", "Other Substances"
+KEY_SECTION = {k: no for no, _, keys in ROLF_SECTIONS for k in keys}
+# A prefix that names its own group, also when the result says nothing (PFAS-1, AF-1, REF-1, ...).
+PREFIX_SECTION = {"PFAS": "2.3.14", "AF": "2.3.8", "TBT": "2.3.8", "PBB": "2.3.9", "PBDE": "2.3.10",
+                  "SCCP": "2.3.11", "PCN": "2.3.12", "PAH": "2.3.13", "REF": "2.3.15"}
+# One plain sentence under each copied heading. Wording to confirm with Rolf.
+INTRO = {"2.3.8": "This section lists the anti-fouling systems assessed during the survey, including organotin "
+                  "compounds (TBT).",
+         "2.3.15": "This section lists refrigerants that do not deplete the ozone layer (for example HFCs) "
+                   "identified during the survey.",
+         OTHER_NO: "This section lists sources of substances that have no section of their own in this report."}
+EMPTY_SECTION = "No sources of this group were identified during the survey."
+
+
+def rolf_section(src: dict) -> str:
+    """The 2.3.x section a source belongs to in Rolf's layout. In order: what the approved results found,
+    the sample code, the hazardous material the inspector wrote, the fieldwork tab. Else 'Other'."""
+    from app.ihm import NAMES, PREFIX_GROUP, _std_parts
+    for f in src["findings"]:
+        if f.get("key") in KEY_SECTION and f.get("status") in ("above", "at", "unknown"):
+            return KEY_SECTION[f["key"]]
+    for smp in src["samples"]:
+        parts = _std_parts(smp.get("code") or "")
+        if parts and parts[1] in PREFIX_SECTION:
+            return PREFIX_SECTION[parts[1]]
+        if parts and parts[1] in PREFIX_GROUP and PREFIX_GROUP[parts[1]][1] in KEY_SECTION:
+            return KEY_SECTION[PREFIX_GROUP[parts[1]][1]]
+    text = src["fields"].get("hazardous_material") or ""
+    for key, rx in NAMES.items():
+        if key in KEY_SECTION and re.search(rx, text, re.I):
+            return KEY_SECTION[key]
+    old = src.get("section") or ""
+    return old if old in {no for no, _, _ in ROLF_SECTIONS} else OTHER_NO
+
+
+def _heading_spans(xml: str, number: str):
+    """Real headings (<text:h>, not the table of contents) whose text starts with this number."""
+    for m in re.finditer(r"<text:h(?:\s[^>]*[^/])?>(.*?)</text:h>", xml, re.S):
+        text = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        if re.match(re.escape(number) + r"(?!\d)", text):
+            yield m
+
+
+def _set_heading(xml: str, number: str, title: str) -> str:
+    """Writes '<number> <title>' as a real heading. Some 2.3.x titles in the template are plain paragraphs
+    (2.3.2, 2.3.4, 2.3.5); those become a heading in the style of the 2.3.3 heading, as in Rolf's report."""
+    m = next(_heading_spans(xml, number), None)
+    if m:
+        keep = re.findall(r"<text:bookmark(?:-start|-end)? [^>]*/>", m.group(1))     # table of contents links
+        open_tag = m.group(0)[:m.start(1) - m.start(0)]
+        return xml[:m.start()] + open_tag + "".join(keep) + escape(f"{number} {title}") + "</text:h>" + xml[m.end():]
+    paras = [p for p in re.finditer(r"<text:p(?:\s[^>]*[^/])?>((?:(?!</text:p>).)*)</text:p>", xml, re.S)
+             if "<text:a " not in p.group(1) and "<text:tab" not in p.group(1)          # not the table of contents
+             and re.match(re.escape(number) + r"(?!\d)", re.sub(r"<[^>]+>", "", p.group(1)).strip())]
+    model = next(_heading_spans(xml, "2.3.3"), None) or next(_heading_spans(xml, "2.3.7"), None)
+    if not paras or not model:
+        return xml
+    m = paras[-1]
+    h_open = re.match(r"<text:h[^>]*>", model.group(0)).group(0)
+    return xml[:m.start()] + h_open + escape(f"{number} {title}") + "</text:h>" + xml[m.end():]
+
+
+def add_rolf_sections(xml: str, with_other: bool) -> str:
+    """Gives 2.3 the 15 sections of Rolf's sample report: renames 2.3.2/2.3.4/2.3.5 as he writes them and
+    copies 2.3.7 (heading up to its photo grid) as 2.3.8-2.3.15, plus 2.3.16 Other when a source fits none.
+    The copies hold the template's placeholders and tables, so fill_sections fills them like the others."""
+    for no, title, _ in ROLF_SECTIONS[:7]:
+        if title:
+            xml = _set_heading(xml, no, title)
+    head = next(_heading_spans(xml, "2.3.7"), None)
+    photos = [m for m in TABLE.finditer(xml) if "Foto" in m.group(0)]
+    if not head or not photos or photos[-1].end() <= head.start():
+        return xml
+    end = photos[-1].end()
+    block = xml[head.start():end]
+    body = block[block.find("<table:table "):]
+    style = re.search(r'<text:p text:style-name="([^"]+)"', block)
+    p_open = f'<text:p text:style-name="{style.group(1)}">' if style else "<text:p>"
+    h_open = re.match(r"<text:h[^>]*>", block).group(0)
+    extra = [(no, title) for no, title, _ in ROLF_SECTIONS[7:]] + ([(OTHER_NO, OTHER_TITLE)] if with_other else [])
+    copies = []
+    for no, title in extra:
+        part = body.replace("Radioactive Materials", title)
+        part = re.sub(r"<text:bookmark(?:-start|-end)? [^>]*/>", "", part)
+        part = re.sub(r'table:name="([^"]+)"', lambda m: f'table:name="{m.group(1)}_{no.replace(".", "_")}"', part)
+        intro = INTRO.get(no, f"This section lists the sources of {title} identified during the survey.")
+        copies.append(h_open + escape(f"{no} {title}") + "</text:h>" + p_open + escape(intro) + "</text:p>" + part)
+    return xml[:end] + "".join(copies) + xml[end:]
+
+
+# Appendix titles as Rolf writes them. Replaced everywhere, so the table of contents keeps matching.
+APPENDIX_TITLES = [("Locations of the various sources", "Locations of hazardous material sources"),
+                   ("Certificates of various sample analysis", "Laboratory analysis certificates"),
+                   ("Accreditation/certification certificates", "Accreditation and certification documentation")]
+
+
+def rename_appendices(xml: str) -> str:
+    for old, new in APPENDIX_TITLES:
+        xml = xml.replace(old, new)
+    # "Appendix A. Locations" -> "Appendix A Locations" (A, B and D; Rolf keeps the dot in C and E)
+    return re.sub(r"(<text:h[^>]*>(?:<[^>]+>)*Appendix [ABD])\.\s*", r"\1 ", xml)
 
 
 # ---------- the Source Record ----------
@@ -225,8 +349,8 @@ def fill_sections(xml: str, model: List[dict], options: Dict[str, bool], picture
     last = max((i for i, x in enumerate(is_photo) if x), default=-1)
     if first is None or last < first:
         return xml
-    numbers = [f"2.3.{k}" for k in range(1, 8)] + ["2.3.x"]      # 2.3.x: the copied "Other substances" section
     keep = by_number(shown(model, options))
+    numbers = [no for no, _, _ in ROLF_SECTIONS] + [OTHER_NO]   # the order add_rolf_sections leaves them in
     counter = [0]
     out, pos, k, chunk = [], 0, 0, []
     for i, m in enumerate(tables):
@@ -237,9 +361,8 @@ def fill_sections(xml: str, model: List[dict], options: Dict[str, bool], picture
                 text = "".join(chunk)
                 cut = _cut(text)
                 no = numbers[k] if k < len(numbers) else None
-                mine = [s for s in keep if s["section"] == no]
-                body = "".join(source_block(s, proto, pictures, counter) for s in mine) or proto.para(
-                    "No samples were taken for this group.")
+                mine = [s for s in keep if rolf_section(s) == no]
+                body = "".join(source_block(s, proto, pictures, counter) for s in mine) or proto.para(EMPTY_SECTION)
                 out.append(text[:cut] + body)
                 chunk, k = [], k + 1
         else:
@@ -260,8 +383,8 @@ def _cut(chunk: str) -> int:
 
 
 def other_sources(model: List[dict], options: Dict[str, bool]) -> List[dict]:
-    """Sources of substances the template has no section for (PAH, TBT, ... until R7/R8)."""
-    return [s for s in by_number(shown(model, options)) if s["section"] not in [f"2.3.{k}" for k in range(1, 8)]]
+    """Sources that fit none of the 15 groups (TPH or VOC, for example): they get section 2.3.16 Other."""
+    return [s for s in by_number(shown(model, options)) if rolf_section(s) == OTHER_NO]
 
 
 # ---------- Part I tables, restrictions ----------

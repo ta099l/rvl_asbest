@@ -187,3 +187,4 @@ fewer sources than Rolf's sample, so 100% is not the goal for every part; the mi
 | 1 Dec 2026 | Baseline (before R3) | 21/94 | 7/20 | 1/19 | 0/2 | 0/1 |
 | 1 Dec 2026 | After R3 (first pages) | 21/94 | 7/20 | 1/19 | 0/2 | 1/1 |
 | 1 Dec 2026 | After R4–R6 (sources, Source Records, tables) | 35/94 | 8/20 | 12/19 | 2/2 | 1/1 |
+| 1 Dec 2026 | After R7 (15 substance groups, appendix titles) | 46/94 | 8/20 | 12/19 | 2/2 | 1/1 |

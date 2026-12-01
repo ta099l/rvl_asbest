@@ -46,6 +46,13 @@
     "cr6": "Hexavalent chromium (Cr(VI))",
     "pb": "Lead (Pb) and lead compounds",
     "hg": "Mercury (Hg) and mercury compounds",
-    "radio": "Radioactive substances"
+    "radio": "Radioactive substances",
+    "pbb": "Polybrominated biphenyls (PBB)",
+    "pbde": "Polybrominated diphenyl ethers (PBDE)",
+    "pcn": "Polychlorinated naphthalenes (PCN)",
+    "sccp": "Short-chain chlorinated paraffins (SCCP)",
+    "pah": "Polycyclic aromatic hydrocarbons (PAH)",
+    "pfas": "Per- and polyfluoroalkyl substances (PFAS)",
+    "refrigerant": "Refrigerants (non-ODS)"
   }
 }

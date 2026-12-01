@@ -516,3 +516,16 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Score:** headings 35/94, tables 8/20, record fields 12/19 (was 21/94, 7/20, 1/19). The demo has 7 reportable sources against 33 in Rolf's sample.
 - **Tests:** new `app/test_export_sources.py` (12); `app/test_export.py` checks the new layout on the real template and keeps the old layout behind the setting.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the settings above.
+
+## 2026-12-01: R7, the 15 substance groups of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap item 6. Rolf's 2.3 has 15 sections (2.3.1 Asbestos … 2.3.15 Refrigerants (Non-ODS)); the template has 7, and James put everything else in one "Other" section.
+- **Export (new layout only):** `export_sources.add_rolf_sections` renames 2.3.2/2.3.4/2.3.5 as Rolf writes them (the template has them as plain paragraphs; they become headings) and copies 2.3.7 as 2.3.8–2.3.15. "2.3.16 Other Substances" appears only when a source fits none of the groups (TPH, VOC). An empty group says "No sources of this group were identified during the survey."
+- **Which section:** `rolf_section` looks at the approved findings first, then the sample code (PFAS-1 goes to 2.3.14, not to PFOS), then the hazardous material the inspector wrote, then the fieldwork tab.
+- **New substances** in `app/ihm.py` and `app/thresholds.json`: PBB 50, PBDE 1000, PCN 50, SCCP 10,000 mg/kg (Table B), PFAS and non-ODS refrigerants (no table). All marked **TO CONFIRM BY RVL**. New prefixes AF, PBB, PBDE, SCCP, PCN, REF; their fieldwork tab stays Other. PFAS keeps its PFOS tab (question 17) but gets its own report section.
+- **Appendix titles** A, B and D as in Rolf's report; also replaced in the table of contents text.
+- **Code style:** `report_options.json` `code_style` = "MM-1" (Rolf, 6 Nov). "MM01" is what his sample report writes. Only the first code of an empty group follows it; a project keeps its own style; the lab's code is never changed. Question for Rolf.
+- **Linker:** not changed. dev 8/0/2/2, dev2 8/0/2/1, dev3 8/0/2/0 (correct/wrong/abstained_ok/abstained_missed): zero wrong links, same as before. Hold-out not used.
+- **Score:** headings 46/94 (was 35).
+- **Tests:** `app/test_export_sources.py` now 22; `app/test_export.py` checks the new sections on the real template.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: thresholds, code style, section wording.

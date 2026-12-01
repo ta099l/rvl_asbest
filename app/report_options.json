@@ -10,5 +10,7 @@
   "desk_findings_table_note": "Question 9 (20): his 2.2 has no table; the documents are listed in Appendix C.",
   "appendix_c_list": false,
   "summary_paragraph": false,
-  "summary_paragraph_note": "His Summary has no generated paragraph (gap table, Summary row)."
+  "summary_paragraph_note": "His Summary has no generated paragraph (gap table, Summary row).",
+  "code_style": "MM-1",
+  "code_style_note": "Question: the first code of an empty group. MM-1 is RVL's standard of 6 Nov; his sample report writes MM01. A project that already has codes keeps its own style. The lab's code is always kept."
 }
