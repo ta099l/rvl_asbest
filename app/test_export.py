@@ -9,6 +9,7 @@ import io
 import re
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -174,6 +175,21 @@ class ExportTests(unittest.TestCase):
         x = self.content(data)
         self.assertEqual(re.findall(r"&lt;[a-z_]+&gt;", x), [])
         self.assertTrue(name.endswith("_DRAFT.odt"))
+        text = re.sub(r"<[^>]+>", "", x)
+        # Rolf's layout (the default): Table 16 has one row per source, with the Table B line in the last column
+        self.assertIn("Lead – Railing", text)
+        self.assertIn("B-3", text)
+        self.assertIn("Source 01 – Exhaust pipe", text)
+        ET.fromstring(x)                                                    # still well-formed XML
+
+    @unittest.skipUnless(template_path().is_file(), "RVL's IHM template is not on this computer")
+    def test_real_template_old_layout(self):
+        """With source_layout 'template' the export is the same as before R5."""
+        old = {"source_layout": "template", "vessel_rows": True, "desk_findings_table": True,
+               "appendix_c_list": True, "summary_paragraph": True}
+        with mock.patch("app.export_odt.report_options", return_value=old):
+            x = self.content(self.s.export(self.rid)[0])
+        self.assertEqual(re.findall(r"&lt;[a-z_]+&gt;", x), [])
         self.assertIn("B3 Lead (100 mg/kg) – Paint", re.sub(r"<[^>]+>", "", x))
 
 

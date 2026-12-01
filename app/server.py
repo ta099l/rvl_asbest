@@ -506,6 +506,7 @@ class Service:
                 view = dict(view, signed=None)
                 view["ihm"] = dict(view["ihm"], project=[(k, "Draft" if k == "Report Status" else v)
                                                         for k, v in view["ihm"]["project"]])
+            view = dict(view, source_model=self.source_model(self.report_object(rid)))
             data = export_odt.export(view)
             project = re.sub(r"[^A-Za-z0-9-]+", "_", dict(view["ihm"]["project"])["Project Number"] or "project")
             self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}).")
@@ -865,13 +866,15 @@ class Service:
                 base = {"report": rep_["id"], "report_label": rep_["report_ref"] or rep_["label"], "line": r["idx"] + 1,
                         "idx": r["idx"], "raw_id": r["raw_id"] or ""}
                 if d and d["state"] in ("approved", "corrected") and d["sample_code"] in codes:
+                    fs = findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
                     lab.append({**base, "state": "approved", "sample": d["sample_code"], "certificate": r["certificate"] or "",
                                 "method": r["method"] or "", "result": r["result"] or "", "remarks": r["remarks"] or "",
-                                "quantity": r["quantity"] or ""})
+                                "quantity": r["quantity"] or "",
+                                "findings": [{"key": f["key"], "status": f["status"]} for f in fs]})
                     results.append(f"{d['sample_code']}: {r['result']}")
                     if r["certificate"]:
                         certs.append(r["certificate"])
-                    finds += findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
+                    finds += fs
                 elif d and d["state"] == "rejected" and proposed in codes:
                     lab.append({**base, "state": "rejected", "sample": proposed})
                 elif d is None and proposed in codes:
@@ -903,6 +906,7 @@ class Service:
                 "description_auto": ", ".join(dict.fromkeys(", ".join(x for x in (x.part, x.material) if x) for x in samples)),
                 "conclusion_auto": auto,
                 "samples": smp,
+                "findings": [{"key": f["key"], "name": f["name"], "status": f["status"], "text": f["text"]} for f in finds],
                 "certificates": list(dict.fromkeys(certs)), "results": results, "lab": lab,
                 "photos": [{"id": r["id"], "photo_no": r["photo_no"], "file": bool(r["stored_name"]),
                             "description": r["description"] or ""} for r in linked],
@@ -910,6 +914,39 @@ class Service:
             })
         out.sort(key=lambda b: (order.get(b["group"], 99), b["no"]))
         return out
+
+    def source_model(self, oid: int) -> List[dict]:
+        """Every source with what the report needs, in the layout of Rolf's sample report (R5/R6): the values the
+        inspector typed or, where empty, James's proposal; approved lab lines only; photos with their files.
+        Built from the bronbladen, so the page and the report never disagree."""
+        rows = {r["id"]: r for r in self.store.photos(oid)}
+        reg = {x.id: x for x in self.store.register(oid)}
+        model = []
+        for b in self.bronbladen(oid):
+            fields = {k: source_record.value(b, b["proposed"], k) for k in
+                      ("application", "ihm_part", "ihm_reference", "hazardous_material", "identification_method",
+                       "identification_status")}
+            fields.update({k: b[k] for k in ("description", "condition", "quantity", "unit", "conclusion", "drawing",
+                                             "accessibility", "visual_reference", "reporting_limit", "photo_note")})
+            fields["description"] = fields["description"] or b["description_auto"]
+            fields["conclusion"] = fields["conclusion"] or b["conclusion_auto"]
+            fields["drawing"] = fields["drawing"] or next((reg[x["code"]].drawing for x in b["samples"]
+                                                           if x["code"] in reg and reg[x["code"]].drawing), "")
+            pics = []
+            for p in b["photos"]:
+                r = rows.get(p["id"])
+                path = photos.photo_path(self.data_dir, oid, r["stored_name"]) if r and r["stored_name"] else None
+                pics.append({"photo_no": p["photo_no"], "sample": r["sample_code"] if r else None,
+                             "description": p["description"], "file": bool(path and path.is_file()),
+                             "sha": r["stored_name"] if r else None, "width": (r["width"] if r else None) or 4,
+                             "height": (r["height"] if r else None) or 3, "path": str(path) if path else None})
+            model.append({"no": b["no"], "display_no": b["display_no"], "kind": b["kind"], "group": b["group"],
+                          "section": group_section(b["group"]), "fields": fields,
+                          "samples": [{**x, "type": sample_type(x["code"]),
+                                       "drawing": reg[x["code"]].drawing if x["code"] in reg else ""} for x in b["samples"]],
+                          "lab": [x for x in b["lab"] if x["state"] == "approved"], "certificates": b["certificates"],
+                          "findings": b["findings"], "photos": pics})
+        return model
 
     def update_source(self, object_id, source_no: str, f: dict, by: str) -> None:
         """Save fields of one bronblad (autosave). Condition must be one of conditions.json."""

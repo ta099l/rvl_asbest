@@ -1,6 +1,14 @@
 {
-  "note": "Additions to the project-specific parts of RVL's IHM template. To confirm with Rolf (docs/decisions.md, 2026-11-21).",
-  "vessel_rows": true,
-  "desk_findings_table": true,
-  "appendix_c_list": true
+  "note": "Choices for the export. Since 1 Dec 2026 the defaults follow Rolf's sample report (docs/real-report-gap.md); each one is still a question for Rolf (§6), so it stays a switch.",
+  "source_layout": "sample_report",
+  "source_layout_note": "sample_report = the report built from the sources, as in Rolf's sample report (R5/R6). template = the older layout that fills the template's placeholders per section.",
+  "show_negative_sources": false,
+  "show_negative_sources_note": "Question 3: Rolf's sample report leaves 'not detected' sources out of 2.3 and Part I; they stay in Appendix B.",
+  "vessel_rows": false,
+  "vessel_rows_note": "Question 8 (19): his sample report has no IMO Number, Flag or Year Built rows.",
+  "desk_findings_table": false,
+  "desk_findings_table_note": "Question 9 (20): his 2.2 has no table; the documents are listed in Appendix C.",
+  "appendix_c_list": false,
+  "summary_paragraph": false,
+  "summary_paragraph_note": "His Summary has no generated paragraph (gap table, Summary row)."
 }

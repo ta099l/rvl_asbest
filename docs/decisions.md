@@ -500,3 +500,19 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Demo:** source B11 (smoke detectors, identified from equipment documentation, no sample) and B10 with Rolf's PCHM wording. B09 (PBS-2, "< 2 mg/kg") now shows as not hazardous.
 - **Tests:** new `app/test_source_record.py` (10); three tests updated for the new demo source, the new conditions and B09's status.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the terms and the treatment of negatives (question 3).
+
+## 2026-12-01: R5/R6, the report in the layout of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap items 1, 3, 4 and 5. Rolf's report is built per SOURCE for the whole project; James built it per lab report.
+- **What:** new `app/export_sources.py`, used by `app/export_odt.export` when `report_options.json` has `source_layout: "sample_report"` (the new default). `"template"` gives the old export, unchanged (tested).
+  - 2.3.x: one Source Record per source ("Source 01 – Exhaust pipe"), its fields in Rolf's order, "Conclusions and Recommendations", "Photographic Record" with "Overview | MM-1" / "Detail | MM-1" captions, or the photo note.
+  - Part I tables I-1/I-2/I-3: one row per source, No. = source number, the code and finding in Remarks.
+  - Table 15 (counts per classification) and Table 16 (Table B sources, sorted by B line) rebuilt in the style of the template's Table 16. "A total of N source records have been established."
+  - Restrictions table: PCHM and partly accessible sources, R01, R02, …
+  - Appendix A (drawing references), B (certificates, including sources left out of 2.3), C (desk documents).
+- **Settings, for Rolf to decide:** `show_negative_sources` (false), `vessel_rows`, `desk_findings_table`, `appendix_c_list`, `summary_paragraph` (all false, as in his sample).
+- **Two new paragraph styles** (`JamesSourceH4`, `JamesSourceH5`) for the Source Record headings: the template's own heading prints like body text.
+- **Only approved results** reach the report; empty fields carry James's proposal from R4. Nothing is decided by the export.
+- **Score:** headings 35/94, tables 8/20, record fields 12/19 (was 21/94, 7/20, 1/19). The demo has 7 reportable sources against 33 in Rolf's sample.
+- **Tests:** new `app/test_export_sources.py` (12); `app/test_export.py` checks the new layout on the real template and keeps the old layout behind the setting.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the settings above.
