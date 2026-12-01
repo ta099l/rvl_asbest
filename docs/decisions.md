@@ -473,3 +473,16 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Parked (agreed):** drawing markers on a GA drawing (a separate step), regulatory advice, fieldwork on site.
 - **Tests:** new `app/test_intake.py` (13). Browser checks in local headless Chrome, demo data and the fixture template: 8 of 8.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review.
+
+## 2026-12-01: R2 and R3, measuring against Rolf's sample report and the first pages (made at Tasnim's request, for Ivan to review)
+
+- **R2, measuring stick:** `tools/compare_structure.py` compares an export with Rolf's sample report on structure only (headings, table header rows, Source Record field labels, caption patterns, footer) and prints one score. It never prints cell content, so the score can go in the repository. Baseline in `docs/real-report-gap.md` §8.
+- **R3, first pages** (`app/export_odt.py`, `app/server.py`):
+  - Cover: the vessel name under the title instead of the template word "Object"; label "Internal Authorization" instead of "Interne autorisatie"; the leftover word "Titelblad" removed (its page break stays); "On behalf of James: <technical responsible person>", and the date when the report is signed.
+  - Footer: "Project nr. <no> | <vessel> | <type>" as in Rolf's report; the tabs and page number stay.
+  - Units: m² and m³ instead of m2 and m3, L instead of l, in quantity and unit values.
+  - Vessel Type keeps the type only. Older projects wrote "General cargo · NL"; the flag is split off and used as Flag when no flag is stored.
+  - Report Version "1.0" for a first version (was "0" before signing, "1" after).
+  - **Bug fixed:** "No desk research documents recorded." landed under 1.2. The template has empty, self-closing headings (`<text:h …/>`), and the Appendix C and 2.2 patterns started at one of those. Patterns now start at real headings only. Found and tested with the real template, which also showed a second bug the fixture could not: the copied paragraph style kept a "/" and broke the XML. Fixed, with a test.
+- **Tests:** new `tests/test_compare_structure.py` (5), `app/test_export_first_pages.py` (7); `app/test_app.py` expects version "1.0".
+- **Agreed by:** Tasnim (asked for the R steps on 1 Dec). Ivan: to review.

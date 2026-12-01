@@ -82,6 +82,16 @@ def _one_letter_apart(a: str, b: str) -> bool:
     return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
 
 
+def split_vessel_type(kind: str, flag: str = "") -> tuple:
+    """Older projects (and the demo) wrote the flag into the type: 'General cargo · NL'. Rolf's report keeps
+    Vessel Type for the type only. Returns (type, flag); a flag stored on its own always wins."""
+    kind = (kind or "").strip()
+    m = re.match(r"^(.*\S)\s*·\s*([A-Z]{2,3})$", kind)
+    if m:
+        return m.group(1), (flag or m.group(2))
+    return kind, flag or ""
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -1113,14 +1123,15 @@ class Service:
         obj, info = self.store.object(oid), self.store.project_info(oid)
         signed = self.store.signoff(rid)
         versions = self.store.db.execute("SELECT COUNT(*) n FROM signoff WHERE report_id=?", (rid,)).fetchone()["n"]
+        vessel_type, flag = split_vessel_type(obj["kind"], info.get("flag", ""))
         project = [("Project Number", obj["project"]), ("Survey Location", obj["site"]), ("Vessel Name", obj["name"]),
-                   ("IMO Number", obj["ref"] or ""), ("Flag", info.get("flag", "")), ("Year Built", info.get("year_built", "")),
-                   ("Vessel Type", obj["kind"]), ("Client", info["client"]), ("Client Address", info["client_address"]),
+                   ("IMO Number", obj["ref"] or ""), ("Flag", flag), ("Year Built", info.get("year_built", "")),
+                   ("Vessel Type", vessel_type), ("Client", info["client"]), ("Client Address", info["client_address"]),
                    ("Owner", info["owner"]), ("Owner Address", info["owner_address"]), ("Contractor", "James"),
                    ("Survey Period", info["survey_period"] or obj["survey_date"] or ""),
                    ("Survey Conducted By", info["surveyor"]), ("Technical Responsible Person", info["technical_responsible"]),
                    ("Project Coordinator", info["project_coordinator"]),
-                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", str(versions or 0)),
+                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", f"{versions or 1}.0"),
                    ("Report Valid Until", "")]
         sections = {no: {"no": no, "title": title, "samples": [], "records": [], "lab": []} for no, title, _ in SECTIONS_2_3}
         sources = self.store.sources(oid)

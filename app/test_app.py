@@ -92,7 +92,7 @@ class ServiceTests(unittest.TestCase):
         self.decide_all(rid)
         self.s.sign(rid, "B. Reviewer")
         info = dict(self.rep(rid)[0]["ihm"]["project"])
-        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1"))
+        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1.0"))
 
     def test_report_keeps_its_evidence(self):
         r, _ = self.rep()

@@ -42,9 +42,25 @@ def template_path() -> Path:
     return Path(os.environ.get("JAMES_IHM_TEMPLATE") or DEFAULT_TEMPLATE)
 
 
+UNIT_KEYS = {"quantity", "unit"}
+
+
+def display_units(text: str) -> str:
+    """Units as Rolf writes them: m² and m³ instead of m2 and m3, L instead of l (only right after a number
+    or on its own, so words are never touched)."""
+    text = re.sub(r"(?<![A-Za-z])m2(?![A-Za-z0-9])", "m²", str(text))
+    text = re.sub(r"(?<![A-Za-z])m3(?![A-Za-z0-9])", "m³", text)
+    return re.sub(r"(^|(?<=\d)\s?)l\b", lambda m: m.group(1) + "L", text)
+
+
+def _value(name: str, value) -> str:
+    return display_units(value) if name in UNIT_KEYS else str(value)
+
+
 def _fill(xml: str, values: Dict[str, str]) -> str:
     """Replace every placeholder named in values; others stay for a later pass."""
-    return PLACEHOLDER.sub(lambda m: escape(str(values[m.group(1)])) if m.group(1) in values else m.group(0), xml)
+    return PLACEHOLDER.sub(lambda m: escape(_value(m.group(1), values[m.group(1)])) if m.group(1) in values
+                           else m.group(0), xml)
 
 
 def _fill_in_order(xml: str, name: str, values: List[str]) -> str:
@@ -124,7 +140,7 @@ def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optiona
 
 def _fill_table(t: str, ihm: dict, single: Optional[Dict[str, str]] = None) -> str:
     q = lambda x: x or "inspector"
-    if "Interne autorisatie" in t:                    # cover page: labels with empty cells, no placeholders
+    if "Interne autorisatie" in t or "Internal Authorization" in t:   # cover page: labels with empty cells
         return _fill_cover(t, single or {})
     if _has(t, "paintname"):
         items = [{"no": x["no"], "application": x["part"], "paintname": f"{x['material']} ({x['sample']})",
@@ -459,7 +475,7 @@ def _cell_text(cell: str, text: str) -> str:
 
 def _section_2_2(xml: str):
     """(start, end) of 2.2 Results Client/Manager Consultation and Desk Research, up to the next heading."""
-    h = re.search(r"<text:h[^>]*>(?:(?!</text:h>).)*2\.2(?:(?!</text:h>).)*Consultation(?:(?!</text:h>).)*</text:h>", xml, re.S)
+    h = re.search(r"<text:h(?:\s[^>]*[^/])?>(?:(?!</text:h>).)*2\.2(?:(?!</text:h>).)*Consultation(?:(?!</text:h>).)*</text:h>", xml, re.S)
     if not h:
         return None
     nxt = re.search(r"<text:h[ >]", xml[h.end():])
@@ -536,11 +552,11 @@ def insert_desk_table(xml: str, rows: List[dict]) -> str:
 
 def add_appendix_c(xml: str, documents: List[dict]) -> str:
     """Appendix C: a simple list of the desk research documents (name and kind), after its heading."""
-    h = re.search(r"<text:h[^>]*>(?:(?!</text:h>).)*Appendix C(?:(?!</text:h>).)*</text:h>", xml, re.S)
+    h = re.search(r"<text:h(?:\s[^>]*[^/])?>(?:(?!</text:h>).)*Appendix C(?:(?!</text:h>).)*</text:h>", xml, re.S)
     if not h:
         return xml
     nxt = re.search(r"<text:p( [^>]*)?>", xml[h.end():])
-    style = nxt.group(1) or "" if nxt else ""
+    style = (nxt.group(1) or "").rstrip("/").rstrip() if nxt else ""     # a self-closing <text:p .../> has no '/' to copy
     lines = [f"{d['name']} – {DOC_KIND_LABEL.get(d['kind'], d['kind'])}" for d in documents] or ["No desk research documents recorded."]
     paras = "".join(f"<text:p{style}>{escape(t)}</text:p>" for t in lines)
     return xml[:h.end()] + paras + xml[h.end():]
@@ -614,7 +630,23 @@ def add_summary(xml: str, paragraph: str) -> str:
 
 # Cover page (page 1): each row is "<label>:" plus an empty cell. Which value goes in which cell.
 COVER = [("Project Number", "projectnumber"), ("Location", "surveylocation"), ("Survey Period", "surveyperiod"),
-         ("Client", "clientname"), ("Interne autorisatie", "authorisation")]
+         ("Client", "clientname"), ("Interne autorisatie", "authorisation"), ("Internal Authorization", "authorisation")]
+
+
+def fill_cover_page(xml: str, vessel: str, technical_responsible: str, signed_at: str = "") -> str:
+    """Page 1 as in Rolf's report: the vessel name under the title instead of the word 'Object', the English
+    label 'Internal Authorization', no 'Titelblad' left over, and 'On behalf of James: <name>' with the date
+    when the report is signed."""
+    xml = re.sub(r"(<text:p [^>]*>)Object(?:<text:s/>)?(</text:p>)", lambda m: m.group(1) + escape(vessel or DASH) + m.group(2),
+                 xml, count=1)
+    xml = xml.replace(">Interne autorisatie:<", ">Internal Authorization:<").replace(">Interne autorisatie<", ">Internal Authorization<")
+    xml = re.sub(r"(<text:p [^>]*>(?:<text:bookmark[^>]*/>|<text:soft-page-break/>)*)Titelblad(</text:p>)", r"\1\2", xml, count=1)
+    if technical_responsible:
+        xml = xml.replace("On behalf of James:</text:span>", "On behalf of James: " + escape(technical_responsible) + "</text:span>", 1)
+    if signed_at:
+        xml = re.sub(r"(<text:span [^>]*>Date:</text:span></text:p></table:table-cell><table:table-cell [^>]*>)<text:p ([^>]*)/>",
+                     lambda m: m.group(1) + f"<text:p {m.group(2)}>{escape(signed_at)}</text:p>", xml, count=1)
+    return xml
 
 
 def _fill_cover(t: str, single: Dict[str, str]) -> str:
@@ -635,11 +667,23 @@ def _fill_cover(t: str, single: Dict[str, str]) -> str:
 
 
 def fill_styles(xml: str, report: dict) -> str:
-    """Header and footer live in styles.xml: 'Project nr. <26> <Vessel><Type>'."""
+    """Header and footer live in styles.xml. The template has 'Project nr. <26>', tab, '<Vessel>', tab, '<Type>';
+    Rolf's report reads 'Project nr. 26-IHM-001 | <vessel> | <type>', then the page number. The spans from
+    'Project nr.' up to '<Type>' become one span with that text; the tabs before the page number stay."""
     info = dict(report["ihm"]["project"])
     v = lambda k: escape(info.get(k) or DASH)
-    return (xml.replace("&lt;26&gt;", v("Project Number"))
-               .replace("&lt;Vessel&gt;", v("Vessel Name") + " ")
+    line = f"Project nr. {v('Project Number')} | {v('Vessel Name')} | {v('Vessel Type')}"
+
+    def one(m: re.Match) -> str:
+        p = m.group(0)
+        a = re.search(r'<text:span text:style-name="([^"]+)">Project nr\. &lt;26&gt;', p)
+        b = p.find("&lt;Type&gt;")
+        if not a or b < 0:
+            return p
+        end = p.find("</text:span>", b) + len("</text:span>")
+        return p[:a.start()] + f'<text:span text:style-name="{a.group(1)}">{line}</text:span>' + p[end:]
+    xml = re.sub(r"<text:p\b[^>]*>(?:(?!</text:p>).)*Project nr\. &lt;26&gt;.*?</text:p>", one, xml, flags=re.S)
+    return (xml.replace("&lt;26&gt;", v("Project Number")).replace("&lt;Vessel&gt;", v("Vessel Name") + " ")
                .replace("&lt;Type&gt;", v("Vessel Type")))
 
 
@@ -696,6 +740,10 @@ def export(report: dict, template: Optional[Path] = None) -> bytes:
         if opts.get("appendix_c_list", True):
             content = add_appendix_c(content, ihm.get("documents", []))
         pictures: Dict[str, str] = {}
+        project = dict(ihm["project"])
+        content = fill_cover_page(content, project.get("Vessel Name") or "",
+                                  (report.get("signed") or {}).get("by") or project.get("Technical Responsible Person") or "",
+                                  ((report.get("signed") or {}).get("at") or "")[:10])
         content = build_content(content, report, n, pictures)
         styles = fill_styles(src.read("styles.xml").decode("utf-8"), report) if "styles.xml" in src.namelist() else None
         import io
