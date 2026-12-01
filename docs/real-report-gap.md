@@ -188,3 +188,23 @@ fewer sources than Rolf's sample, so 100% is not the goal for every part; the mi
 | 1 Dec 2026 | After R3 (first pages) | 21/94 | 7/20 | 1/19 | 0/2 | 1/1 |
 | 1 Dec 2026 | After R4–R6 (sources, Source Records, tables) | 35/94 | 8/20 | 12/19 | 2/2 | 1/1 |
 | 1 Dec 2026 | After R7 (15 substance groups, appendix titles) | 46/94 | 8/20 | 12/19 | 2/2 | 1/1 |
+
+### Text (wording), added 1 Dec 2026
+
+Structure is not enough: a report can have the right headings and still say different things. `tools/compare_text.py`
+compares the sentences per chapter, after turning numbers into `#` and sample codes into `CODE`, so two different
+projects can be compared on their fixed wording. Only counts go in this file; `--show` prints the sentences for
+reading on your own screen and is never copied here.
+
+| Date | Step | Same | Close | Missing | Extra in James |
+| --- | --- | --- | --- | --- | --- |
+| 1 Dec 2026 | After R7 | 103/288 | 10 | 175 | 140 |
+
+Per chapter after R7: front pages 51 same / 6 close / 10 missing; chapter 2 32 / 3 / 121; chapter 3 14 / 0 / 0;
+chapter 4 0 / 0 / 13; chapter 5 6 / 1 / 7; appendices A–E 0 / 0 / 24.
+
+What the 121 missing sentences in chapter 2 are: about 39 are per-source recommendations and most of the rest are
+per-source descriptions, both written by the inspector for that project, so they should not match. 20 are four
+standard sentences that Rolf repeats in every substance group (the basis of the assessment, the status of the
+findings). Those James could write by itself: a candidate next step (R9), to agree with Rolf. Chapter 4 and the
+appendices differ because our template is older than his (R8).
