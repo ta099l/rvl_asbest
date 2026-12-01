@@ -12,3 +12,6 @@ context/
 # Uploaded photos (JAMES_DATA_DIR; by default next to the database file). Never in git.
 /data/
 /photos/
+
+# Rolf sent test data in this folder: kept out of Git (the repository is public)
+data_from_rolf/
