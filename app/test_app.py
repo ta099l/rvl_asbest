@@ -417,7 +417,8 @@ class ConditionOfASource(unittest.TestCase):
         self.assertEqual(self.condition_of("MM-2"), "Damaged")            # same source, same condition
         self.s.update_sample("MM-2", {"condition": "Weathered"}, INSPECTOR, self.oid)
         self.assertEqual(self.condition_of("MM-1"), "Weathered")
-        self.assertEqual(self.s.view(None, self.oid)["conditions"], ["Good", "Damaged", "Weathered", "Unknown"])
+        self.assertEqual(self.s.view(None, self.oid)["conditions"],
+                         ["Generally intact", "Locally worn", "Slightly deteriorated", "Damaged", "Good", "Weathered", "Unknown"])
 
     def test_condition_needs_a_source_number_and_a_known_value(self):
         with self.assertRaisesRegex(ValueError, "enter the source number first"):

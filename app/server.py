@@ -41,7 +41,7 @@ if str(ROOT) not in sys.path:
 
 from ai.james_ai.ai_step import ReplayClient            # noqa: E402
 from ai.james_ai.contract import ContractError          # noqa: E402
-from app import export_odt, photos, uploads             # noqa: E402
+from app import export_odt, photos, source_record, uploads   # noqa: E402
 from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # noqa: E402
 from app.demo_data import SHIP                          # noqa: E402
 from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
@@ -50,7 +50,9 @@ from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, fin
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
 from james.store import (ASSESSMENTS, DOCUMENT_KINDS, EDITABLE, HM_PRESENT, LOCATION_PARTS, OBJECT_FIELDS,  # noqa: E402
-                         PROJECT_INFO, ROW_TABLES, SOURCE_PHOTO_ACTIONS, Store)
+                         PROJECT_INFO, ROW_TABLES, SOURCE_FIELDS, SOURCE_PHOTO_ACTIONS, Store)
+# The Source Record fields of Rolf's sample report (R4), sent to the bronbladen page as they are stored.
+RECORD_FIELDS = SOURCE_FIELDS[SOURCE_FIELDS.index("application"):]
 
 STATIC = Path(__file__).resolve().parent / "static"
 # The condition values of a source, in one place (to confirm with Rolf).
@@ -133,7 +135,10 @@ class Service:
                                                             SHIP.get("info"))
             if known is None:
                 for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
-                    self.store.update_source(self.object_id, no, fields, "James (demo data)")
+                    if no not in self.store.sources(self.object_id):    # a source identified without a sample
+                        self.store.create_source(self.object_id, no, fields.get("substance_group"), "James (demo data)")
+                    self.store.update_source(self.object_id, no, {k: v for k, v in fields.items() if k != "substance_group"},
+                                             "James (demo data)")
             self.demo_object = self.object_id
             self.runs: Dict[int, HybridRun] = {}
             self.read_at: Dict[int, str] = {}                 # report id -> when the agent last read it
@@ -648,7 +653,9 @@ class Service:
         for no, codes in by_source.items():
             n = sum(1 for r in rows if r["stored_name"] and (r["source_no"] == no or r["sample_code"] in codes))
             fix = {"page": "fieldwork", "photos": True, "group": group(codes[0]) if codes else None}
-            if n == 0:
+            if n == 0 and (sources[no]["photo_note"] or "").strip():
+                pass                                   # the bronblad says why there is no photo (Rolf's report does too)
+            elif n == 0:
                 add("source_no_photo", "error", f"Source {no} has no photo yet" + (f" ({', '.join(codes)})." if codes else "."), fix, source=no)
             elif n > 4:
                 add("source_too_many", "error", f"Source {no} has {n} photos; a bronblad holds at most 4. Unlink the extra ones.", fix, source=no)
@@ -873,23 +880,29 @@ class Service:
                             key=lambda r: (r["sort_order"] or 0, r["id"]))
             with_file = [r for r in linked if r["stored_name"]]
             mine = [i for i in issues if i.get("source") == no]
-            if (src["assessment"] in ("PCHM", "not accessible")
-                    or (samples and all(x.status == "not sampled" for x in samples))):
+            smp = [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
+                    "status": x.status, "restriction": x.restriction} for x in samples]
+            kind = source_record.status_of(src["assessment"], smp, finds, src["identification_status"])
+            prop = source_record.proposed(dict(src), smp, finds, kind)
+            if kind == "pchm":
                 status = "not_accessible"
             elif any(i["severity"] == "error" for i in mine):
                 status = "attention"
+            elif kind == "negative":
+                status = "not_hazardous"
             else:
                 status = "complete"
             auto = " ".join(f"This concerns {f['name']}: {f['note']}." for f in finds if f["key"]) or ""
             out.append({
-                "no": no, "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
+                "no": no, "display_no": source_record.display_no(no), "kind": kind, "proposed": prop,
+                "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
                 "description": src["description"] or "", "condition": src["condition"] or "", "quantity": src["quantity"] or "",
                 "unit": src["unit"] or "", "assessment": src["assessment"] or "", "conclusion": src["conclusion"] or "",
                 "drawing": src["drawing"] or "",
+                **{k: src[k] or "" for k in RECORD_FIELDS},
                 "description_auto": ", ".join(dict.fromkeys(", ".join(x for x in (x.part, x.material) if x) for x in samples)),
                 "conclusion_auto": auto,
-                "samples": [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
-                             "status": x.status, "restriction": x.restriction} for x in samples],
+                "samples": smp,
                 "certificates": list(dict.fromkeys(certs)), "results": results, "lab": lab,
                 "photos": [{"id": r["id"], "photo_no": r["photo_no"], "file": bool(r["stored_name"]),
                             "description": r["description"] or ""} for r in linked],
@@ -906,10 +919,15 @@ class Service:
             changes = {k: f[k] for k in SOURCE_FIELDS if k in f and k != "substance_group"}
             if changes.get("condition") and changes["condition"] not in CONDITIONS:
                 raise ValueError("condition must be one of: " + ", ".join(CONDITIONS))
+            if changes.get("accessibility") and changes["accessibility"] not in source_record.FIELDS["accessibility"]:
+                raise ValueError("accessibility must be one of: " + ", ".join(source_record.FIELDS["accessibility"]))
+            if changes.get("ihm_part") and changes["ihm_part"] not in source_record.FIELDS["ihm_parts"]:
+                raise ValueError("IHM part must be one of: " + ", ".join(source_record.FIELDS["ihm_parts"]))
             self.store.update_source(oid, (source_no or "").strip(), changes, by)
 
     def new_source(self, object_id, group: str, samples: List[str], photo_ids: List[int], by: str) -> str:
-        """Create B<next> in a group and link the chosen samples and photos that have no source yet."""
+        """Create the next source number in a group (01, 02 ... in a new project, or the project's own format)
+        and link the chosen samples and photos that have no source yet."""
         with self.lock:
             oid = self.oid(object_id)
             if group not in GROUP_LABEL:
@@ -926,7 +944,7 @@ class Service:
                     raise ValueError("unknown photo in this project")
                 if row["sample_code"] or row["source_no"]:
                     raise ValueError(f"photo {row['photo_no']} is already linked")
-            no = photos.next_number(self.store.sources(oid), first="B01")
+            no = photos.next_number(self.store.sources(oid), first="01")
             self.store.create_source(oid, no, group, by)
             for code in samples:
                 self.store.update_sample(oid, code, {"source": no}, by)
@@ -1000,6 +1018,8 @@ class Service:
                    "bronbladen": None,
                    "photo_max_mb": photos.max_photo_bytes() // (1024 * 1024),
                    "conditions": CONDITIONS, "assessments": list(ASSESSMENTS),
+                   "source_fields": {k: source_record.FIELDS[k] for k in
+                                     ("identification_methods", "identification_statuses", "accessibility", "ihm_parts")},
                    "reports": reports, "report": None, "open_lines": open_lines,
                    "groups": self.groups_view(reg),
                    "asset": self.store.asset(oid),

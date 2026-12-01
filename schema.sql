@@ -137,6 +137,17 @@ CREATE TABLE source (
     assessment  TEXT,                   -- confirmed, not hazardous, PCHM, not accessible
     conclusion  TEXT,
     drawing     TEXT,
+    -- Fields of the Source Record in Rolf's sample report (R4). Empty = James proposes a value from the data.
+    application TEXT,                   -- the title: "Source 07 – <application>"
+    ihm_part    TEXT,                   -- I-1, I-2 or I-3
+    ihm_reference TEXT,                 -- e.g. "EU Annex I – Asbestos", "EU SRR Annex II | IMO Table B-3"
+    hazardous_material TEXT,
+    identification_method TEXT,         -- e.g. "Material sampling and laboratory analysis"
+    identification_status TEXT,         -- e.g. "Confirmed by laboratory analysis", "PCHM"
+    accessibility TEXT,                 -- Accessible, Partially accessible, Inaccessible
+    visual_reference TEXT,              -- a source identified without a lab sample: e.g. "V01 – No sample taken"
+    reporting_limit TEXT,
+    photo_note  TEXT,                   -- why there are no photos, e.g. "No photographs available due to restricted access."
     updated_by  TEXT,
     updated_at  TEXT,
     PRIMARY KEY (object_id, source_no)
