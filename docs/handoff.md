@@ -12,12 +12,12 @@ Read this after `CLAUDE.md`. CLAUDE.md holds the standing rules. This file holds
 3. `docs/decisions.md`: every agreed change, newest at the bottom.
 4. `docs/what-we-built.md`: features 1–12, three lines each.
 5. `docs/questions-rolf-joris.md`: open questions and Rolf's answers of 6 Nov.
-6. Only when needed: `docs/iteration-log.md` (prompt results, generated), `docs/groq-model-selection.md`, `docs/hosting.md`, `docs/CHUNKS.md`.
+6. Only when needed: `docs/iteration-log.md` (prompt results, generated), `docs/hosting-scaleway.md`, `docs/CHUNKS.md`.
 
 ## 2. The project in five sentences
 
 - **James** is a prototype for RVL Asbest. It turns lab certificates (and later intake and fieldwork) into an **IHM report**: an Inventory of Hazardous Materials, mainly for ships.
-- The part built so far links each **lab result line to a registered sample**: rules first, then AI (Groq) for the lines the rules can't settle.
+- The part built so far links each **lab result line to a registered sample**: rules first, then AI (Scaleway, EU) for the lines the rules can't settle.
 - A **named inspector** approves every link.
 - Approved results are classified per substance (`app/ihm.py`) and exported into RVL's IHM template (`app/export_odt.py`, .odt).
 - This is a six-week student minor (Windesheim, Digital Transformation & AI), graded on a portfolio. The user is **Tasnim**, who owns `ai/` and Chapter 11 (Prompting). **Ivan** owns `app/`.
@@ -40,7 +40,7 @@ People:
   - `docs/decisions.md`: entry for the 17 Nov redesign.
   - `docs/iteration-log.md`: regenerated.
   - Untracked: `dev4_lab.pdf`, `dev5_lab.pdf` (fictional test PDFs) and `docs/report/` (portfolio chapters 01–04 as .md + .pdf).
-- **AI:** Groq client exists (`ai/james_ai/client_groq.py`), with model `openai/gpt-oss-20b`. The key comes from an environment variable.
+- **AI:** Scaleway client (`ai/james_ai/client_scaleway.py`, EU), default model `mistral-small-3.2-24b-instruct-2506`, with a daily and per-minute spending guard. The key comes from an environment variable. The Groq client (`client_groq.py`) stays only to repeat the November runs.
 - **Prompts:** v1_baseline, v2_rules, v3_rules_order. **v3 has no saved run yet.**
 - **Measured so far: the hybrid (rules + AI) is not better than rules alone.**
   - On dev4, rules score 8/1/2/1 (correct/wrong/abstained_ok/abstained_missed).
@@ -48,7 +48,7 @@ People:
   - Per CLAUDE.md, "AI adds nothing" is a valid finding. Don't hide it.
 - **Test sets** in `ai/testcases/cases.json`: dev, dev2, dev3, dev4 (and dev5 for the app flow).
   - The `hold` set is used **once per final version**. Never tune on it.
-- **Hosting:** `render.yaml` + `docs/hosting.md` are ready (Render, Frankfurt, about $7.25/month, login through `JAMES_USERS`). **Not yet deployed**, as far as the repo shows. Ask Tasnim.
+- **Hosting:** `docs/hosting-scaleway.md` + `deploy/scaleway/` are ready (Scaleway server in Amsterdam, about €11/month excl. VAT, login through `JAMES_USERS`). **Not yet confirmed online**, as far as the repo shows. Ask Tasnim.
 - **App changes made at Tasnim's request in Ivan's `app/`** (16 and 17 Nov) are logged in `docs/decisions.md` as "Ivan: to review".
   - Don't edit `app/` again unless Tasnim explicitly asks.
   - Log any such edit in `docs/decisions.md` the same way.
@@ -99,8 +99,8 @@ Source: "Notulen gesprek opdrachtgever – RVL-asbest" (Rico and the client, abo
 | Intake form | "New project" has the template's Project Information (feature 10) | Unclear whether that matches his intake; ask him |
 | Desk research incl. drawings | Only a "drawing position" text field | Missing |
 | Fixed text + AI-filled parts | Export fills RVL's .odt template (feature 12) | Mostly there; check against his example report |
-| Online | Render config ready | Deploy and send the link |
-| Cost per report | Groq client logs token usage; illustrative arithmetic in `groq-model-selection.md` | Real per-report number not yet computed |
+| Online | Scaleway hosting guide and scripts ready | Deploy and send the link |
+| Cost per report | Scaleway client logs token usage and cost (Mistral Small prices in the code) | Real per-report number not yet computed |
 | API key on the client's account | Key from environment variable | Write the handover steps |
 
 **How to frame Tasnim's linking work:** it is still needed, because it is how a certificate result gets tied to a sample on a bronblad. But it is one step toward the bronblad, not the product itself. Present it that way in docs and the portfolio.
@@ -110,8 +110,8 @@ Source: "Notulen gesprek opdrachtgever – RVL-asbest" (Rico and the client, abo
 1. **A version the client can click through:** tabs, no scroll jump, hosted link. *(Ivan / `app/`)*
 2. **Bronbladen with photos**, and the photo–sample–certificate link. *(Ivan for screens and export; joint for the contract if AI output changes)*
 3. Fieldwork split per substance group; intake; desk research with drawings. *(Ivan)*
-4. **Cost per report** from real Groq runs in `ai/runs/` (tokens → euros, at 10–25 reports/month per Rolf). *(Tasnim, `ai/`)*
-5. **Handover note:** Groq account and API key in the client's name, Render account, where the key goes. *(Tasnim, with Ivan)*
+4. **Cost per report** from real Scaleway runs in `ai/runs/` (tokens → euros, at 10–25 reports/month per Rolf). *(Tasnim, `ai/`)*
+5. **Handover note:** Scaleway organisation, billing and API key in the client's name, where the key goes. *(Tasnim, with Ivan)*
 6. **Run prompt v3** on dev–dev4 and log it. Compare with the client's own ChatGPT instructions once received (good Chapter 11 material). *(Tasnim)*
 7. **Parked:** regulatory advice, fieldwork inside the tool.
 
@@ -133,7 +133,7 @@ Source: "Notulen gesprek opdrachtgever – RVL-asbest" (Rico and the client, abo
   - Use real reports only to learn the *structure*, as was done for the two-table lab layout on 14 Nov (see `decisions.md`).
 - `context/` holds the RVL IHM template (`IHM 26-.odt`) and `real_test.db`. Treat it with care and don't publish it.
 - **Never push to `main`.** Commit only when Tasnim asks.
-- Don't send anything about the project or the user to outside services. The Groq key is in the environment, never in files.
+- Don't send anything about the project or the user to outside services. The AI key is in the environment, never in files.
 - The `hold` test set: once per final version only.
 - `app/` is Ivan's. Proposals for him go in `docs/decisions.md` or a message, not as silent edits.
 
@@ -154,7 +154,7 @@ Source: "Notulen gesprek opdrachtgever – RVL-asbest" (Rico and the client, abo
 1. Can we have the ChatGPT chat, its work instructions and two or three (anonymised) example reports?
 2. Is "IHM Part 1, hazardous materials" the only part RVL delivers? Who delivers the other parts?
 3. An asbestos threshold or percentage was mentioned in the meeting, but the number was inaudible. Which one?
-4. Could his own server host the tool, instead of Render?
+4. Could his own server host the tool, instead of the Scaleway server?
 5. When is the walkthrough with the students? "Half past three" was mentioned; the date is unclear.
 6. Word (.docx) or is .odt fine for the export? (Still open from 6 Nov.)
 7. What exactly is his intake form? Does "New project" cover it?

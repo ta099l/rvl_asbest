@@ -83,14 +83,14 @@ James · AI-assisted linking of lab results for RVL Asbest · Version 2 · 17 No
 | NFR-08 | Privacy | No real client, location or personal data in an unapproved AI service. | 0 exceptions | Fictional data only; AI off by default; RVL approval not yet given |
 | NFR-09 | Security | Secrets never in the repository; hosted access only with login; signed session cookie; slow-down after failed logins. | 0 secrets in git | Done; passwords are kept in the hosting environment, not yet hashed |
 | NFR-10 | Performance | Time per lab report compared with today's manual work (K5). | at least 50% faster | Not measured; RVL baseline needed |
-| NFR-11 | Responsiveness | The AI step answers per request within seconds; screen actions feel immediate. | AI under 5 s per request | Mostly met: 0.4 to 9 s per request on Groq, most under 2 s |
+| NFR-11 | Responsiveness | The AI step answers per request within seconds; screen actions feel immediate. | AI under 5 s per request | Mostly met on Groq: 0.4 to 9 s per request, most under 2 s; still to measure on Scaleway |
 | NFR-12 | Usability | System Usability Scale with inspectors (K8). | at least 68 | Not measured |
 | NFR-13 | Accessibility | Labelled form fields, visible keyboard focus, readable contrast, works on phone width. | WCAG 2.1 AA basics | Built 17 November; not audited |
 | NFR-14 | Compatibility | Output follows RVL's IHM template and terminology; opens in Word and LibreOffice. | Accepted by RVL reviewer | Export built; RVL review pending; template text gaps reported |
 | NFR-15 | Maintainability | Automated tests run before and after every change; decisions recorded. | All tests pass | 212 automated tests pass (153 linking, 59 app) |
 | NFR-16 | Portability | Runs on Windows and Linux with Python 3 and one PDF library; OCR optional. | Runs on both | Done |
-| NFR-17 | Cost | AI cost per report and hosting cost stay small. | Under €0.10 per report; under €10 per month hosting | About $0.006 per 45 lines (gpt-oss-20b); about $7.25 per month hosting |
-| NFR-18 | Availability | A shared copy keeps its data and can be restored. | No data loss | Persistent disk on Render; backups not yet arranged |
+| NFR-17 | Cost | AI cost per report and hosting cost stay small. | Under €0.10 per report; under €10 per month hosting | About $0.006 per 45 lines on Groq (gpt-oss-20b); Scaleway (Mistral Small, €0.15 in / €0.35 out per million tokens) still to measure; hosting about €11 per month excl. VAT on Scaleway, just above the target |
+| NFR-18 | Availability | A shared copy keeps its data and can be restored. | No data loss | Data on the Scaleway server's volume; backups not yet arranged |
 
 ## 3. Constraints
 

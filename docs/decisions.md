@@ -473,3 +473,31 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Parked (agreed):** drawing markers on a GA drawing (a separate step), regulatory advice, fieldwork on site.
 - **Tests:** new `app/test_intake.py` (13). Browser checks in local headless Chrome, demo data and the fixture template: 8 of 8.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review.
+
+## 2026-12-01: Test data from Rolf (data_from_rolf/)
+
+- Rolf provided data_from_rolf/ for testing; stated fictional; consent given [week of 23 Nov] (Tasnim fills in the exact date).
+- **Kept out of Git** (`data_from_rolf/` in `.gitignore`) until we decide whether it becomes a test set.
+- Until Rolf confirms in writing: no content from it in code, tests, docs or commits, and the AI provider stays on replay.
+- **Agreed by:** Tasnim.
+
+## 2026-12-01: Dashboard tile for Desk research shows real counts (made at Tasnim's request, for Ivan to review)
+
+- **Why:** the Desk research tile still said "Not built yet", although the Desk research page works since 21 November. The user manual had to explain this away.
+- **What:** `app/static/index.html`, new `deskCard()`. The tile now shows "N documents · N consultations" and the number of desk findings. When nothing is added yet, it says "Nothing added yet". Files waiting for the "lab report or drawing?" answer make the tile open (amber). It uses only data the page already had (`documents`, `consultation`, `desk_findings`); no server change.
+- **Tests:** `app/test_intake.py` (1 new). App suite 171 of 171. Browser check (local headless Chrome, demo data): empty project, then after one consultation.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review.
+
+## 2026-12-06: One Scaleway client (Ivan's); every saved run says what it cost
+
+- **Client decision:** Ivan's `ai/james_ai/client_scaleway.py` (merged, with the spending guard) is the only Scaleway client. Tasnim's uncommitted `ai/james_ai/client_ai.py` and `tests/test_client_ai.py` are dropped: they did the same thing with other setting names (`JAMES_AI_API_KEY`), nothing in the app or `compare.py` used them, and their tests gave 2 errors. They were moved to `../james-backup/`, outside the repo, not deleted. `list_models.py` is kept, now Scaleway only, with `SCW_SECRET_KEY` and Ivan's API address.
+- **Usage kept:** `ScalewayClient` keeps the usage record it already logs (same fields: tokens, estimated cost, prompt version and fingerprint; never prompt, answer or key). It also keeps a per-thread list, so `propose()` gives each `AiRun` only the records of its own run, also when the app's request threads share one client. Checked first: no worker threads or pools anywhere around the AI calls.
+- **Run files:** `compare.py --save` adds `usage`, `calls`, `tokens_in`, `tokens_out`, `cost_eur`, `cost_per_100_lines`.
+  - Replay: zeros. Fully answered from memory: 0.0 (no call, known price).
+  - A model without a price in `PRICES_PER_MILLION_EUR`: `null` + `cost_note`, never 0 or a guess.
+  - Groq: `null` + "usage not recorded for Groq" (zeros would look free).
+  - Old run files still load.
+- **Note:** a comparison sends every lab line to the AI, so its cost per 100 lines is an upper bound; the app's hybrid sends only unclear lines.
+- **Docs:** `docs/using-scaleway.md` rewritten with Ivan's setting names and the new fields.
+- **Tests:** `tests/` 196 (2 errors) → 195, all pass (14 old tests of the dropped client out; 7 new in `test_client_scaleway.py`, 6 in new `test_compare_usage.py`). `app/` 171, unchanged. No network, no key: Scaleway is faked.
+- **Agreed by:** Tasnim. Ivan: to review (`client_scaleway.py` is his code).

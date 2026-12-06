@@ -8,7 +8,7 @@ James · AI-assisted linking of lab results for RVL Asbest · Version 2 · 17 No
 
 RVL inspectors spend a large part of every survey copying lab results into the right place of an IHM report. The lab uses its own sample numbers and layouts, so every result has to be matched by hand to the sample, source and location registered in the field. James supports that step: it reads the lab report, proposes a link for each result, and lets a named inspector approve, correct or reject it before a draft report is filled in RVL's own template.
 
-The prototype now covers the whole flow from project creation to a downloadable IHM report. Measured on 55 fictional test lines, the rule-based linker makes 1 wrong link (40 correct, 10 correct "no link", 4 missed). Adding an AI model (Groq, gpt-oss-20b) has not yet improved on the rules: with the first prompt it made 2 wrong links instead of 1; with the second prompt it made 1 but missed more correct links. **Advice:** keep the rules as the dependable core, keep the AI as a gated assistant for unclear lines only, and fix the one known rule gap (a result that does not fit the type of test in the sample code) before any pilot.
+The prototype now covers the whole flow from project creation to a downloadable IHM report. Measured on 55 fictional test lines, the rule-based linker makes 1 wrong link (40 correct, 10 correct "no link", 4 missed). Adding an AI model (gpt-oss-20b on Groq, the provider used for these runs) has not yet improved on the rules: with the first prompt it made 2 wrong links instead of 1; with the second prompt it made 1 but missed more correct links. **Advice:** keep the rules as the dependable core, keep the AI as a gated assistant for unclear lines only, and fix the one known rule gap (a result that does not fit the type of test in the sample code) before any pilot.
 
 ## 2. Context
 
@@ -62,7 +62,7 @@ The process runs: project creation, desk research, planning, fieldwork, synchron
 | Review | The inspector approves, corrects or rejects each line under their name; decisions are append-only and can be changed |
 | Report | RVL's IHM template filled from approved lines only, with a project-specific summary; signing locks the report |
 | Evidence | File fingerprint, read method, linker and prompt version, audit log, object history |
-| Hosting | Optional shared copy with login on Render, data on a persistent disk |
+| Hosting | Optional shared copy with login on a Scaleway server in Amsterdam (EU), data on the server's volume; guide and scripts ready |
 
 ## 7. Evidence: what the measurements show
 

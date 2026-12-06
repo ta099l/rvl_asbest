@@ -67,7 +67,7 @@ Type a name in the **Inspector** field at the top before you approve, register o
 
 **Still for a person:**
 - [ ] Open your own `james.db` with the new version (make a copy first) and click through every page.
-- [ ] Restart the app with `JAMES_AI_PROVIDER=groq`: a report read before the restart shows its proposals without a new "Groq usage" line in the console.
+- [ ] Restart the app with `JAMES_AI_PROVIDER=scaleway`: a report read before the restart shows its proposals without a new usage line for an AI call in the console.
 - [ ] Export a report and check the Condition line under each Source Record in Word or LibreOffice.
 
 ## Photos and the link check (19 Nov 2026)
@@ -150,7 +150,7 @@ Type a name in the **Inspector** field at the top before you approve, register o
 **Still for a person:**
 - [ ] Drag files from Explorer onto the drop zone (the script used the same function as the drop, not a real drag).
 - [ ] Close the browser tab while files are being processed: the browser asks first.
-- [ ] With `JAMES_AI_PROVIDER=groq` and no internet: the summary says "The AI service was not available".
+- [ ] With `JAMES_AI_PROVIDER=scaleway` and no internet: the summary says "The AI service was not available".
 
 ## Intake and desk research (21 Nov 2026)
 
