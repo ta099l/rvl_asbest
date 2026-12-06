@@ -145,6 +145,25 @@ class ScalewayClient:
         self.timeout = timeout if timeout is not None else float(os.environ.get("JAMES_SCALEWAY_TIMEOUT", "60"))
         self.prompt_version = (prompt_version or os.environ.get("JAMES_PROMPT") or "v1_baseline")
         self.max_tokens = int(os.environ.get("JAMES_SCALEWAY_MAX_TOKENS", "4096"))
+        # The usage records this client logged, kept so a run can save its own calls, tokens and cost.
+        # `usage` holds all of them; the per-thread list lets propose() take only the records of its own
+        # run, also when the app's request threads share this one client.
+        self.usage: list = []
+        self._usage_lock = threading.Lock()
+        self._mine = threading.local()
+
+    def _thread_usage(self) -> list:
+        if not hasattr(self._mine, "records"):
+            self._mine.records = []
+        return self._mine.records
+
+    def usage_mark(self) -> int:
+        """Where this thread's records stand now; pass it to usage_since() after the run."""
+        return len(self._thread_usage())
+
+    def usage_since(self, mark: int) -> list:
+        """The records this thread made since usage_mark(), as copies."""
+        return [dict(r) for r in self._thread_usage()[mark:]]
 
     def _send(self, request: urllib.request.Request) -> dict:
         """POST once; on HTTP 429 wait as asked (capped), then try once more."""
@@ -246,4 +265,7 @@ class ScalewayClient:
             "elapsed_seconds": round(time.monotonic() - start, 3),
         }
         _log.info(json.dumps(record, sort_keys=True))
+        with self._usage_lock:                 # the same record that was logged: no prompt, no answer, no key
+            self.usage.append(record)
+        self._thread_usage().append(record)
         return content

@@ -20,7 +20,7 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Protocol
 
@@ -45,6 +45,19 @@ class AiRun:
     prompt_version: str
     prompt_key: str             # fingerprint of the exact prompt text
     answer: Optional[str]       # raw model text, None if no answer came back
+    usage: List[dict] = field(default_factory=list)   # usage records of the calls made in THIS run
+
+
+def usage_mark(client) -> Optional[int]:
+    """Ask a client (or a wrapper around one) where its usage records stand. None: it keeps no records."""
+    mark = getattr(client, "usage_mark", None)
+    return mark() if callable(mark) else None
+
+
+def usage_since(client, mark: Optional[int]) -> List[dict]:
+    """The usage records the client made since usage_mark(); [] when it keeps none."""
+    since = getattr(client, "usage_since", None)
+    return since(mark) if mark is not None and callable(since) else []
 
 
 def load_template(version: str = DEFAULT_PROMPT, prompts_dir: Path = PROMPTS_DIR) -> str:
@@ -80,18 +93,20 @@ def propose(request: dict, client: Client, version: str = DEFAULT_PROMPT,
     """Ask the model for proposals and return only what passes the contract."""
     text = build_prompt(request, version, prompts_dir)   # a broken request raises here
     key = prompt_key(text)
+    mark = usage_mark(client)
     try:
         answer = client.complete(text)
     except Exception as e:  # any client failure must end as no link, never crash the app
         problems = [f"AI call failed ({type(e).__name__}: {e})"]
         why = f"{problems[0]}. No link proposed; link by hand."
-        return AiRun(no_links(request, why), problems, version, key, None)
+        return AiRun(no_links(request, why), problems, version, key, None, usage_since(client, mark))
+    used = usage_since(client, mark)
     if not isinstance(answer, str):
         problems = [f"client returned {type(answer).__name__}, not text"]
         why = f"AI answer rejected: {problems[0]}. No link proposed; link by hand."
-        return AiRun(no_links(request, why), problems, version, key, None)
+        return AiRun(no_links(request, why), problems, version, key, None, used)
     response, problems = validate_response(answer, request)
-    return AiRun(response, problems, version, key, answer)
+    return AiRun(response, problems, version, key, answer, used)
 
 
 class NoRecordedAnswer(LookupError):
