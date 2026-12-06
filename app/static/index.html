@@ -665,6 +665,15 @@ const VESSEL_COPY = ["name", "kind", "flag", "year_built", "yard", "owner", "own
 const intakeValue = (k) => { if (route.page === "new") return ""; const o = S.object; return (k in o && k !== "info" ? o[k] : (o.info || {})[k]) || ""; };
 const PROJECT_LOG = "(project)";
 
+// The Desk research tile: how many documents and consultations the project has (it used to be a placeholder).
+function deskCard() {
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const docs = (S.documents || []).filter(d => d.status !== "ask"), waiting = (S.documents || []).length - docs.length;
+  const cons = (S.consultation || []).length, finds = (S.desk_findings || []).length;
+  if (!docs.length && !cons && !waiting) return ["desk-research", "Nothing added yet", "Drawings, documents and consultations of the object.", "todo"];
+  const detail = waiting ? `${plural(waiting, "file")} waiting for your answer` : `${plural(finds, "desk finding")}`;
+  return ["desk-research", `${plural(docs.length, "document")} · ${plural(cons, "consultation")}`, detail, waiting ? "open" : "done"];
+}
 function dashboardPage() {
   const o = S.object, r = S.report, reg = S.register, n = S.open_lines || 0;
   const filled = INTAKE_REQUIRED.filter(([k]) => intakeValue(k)).length, gaps = reg.filter(s => s.missing.length).length;
@@ -672,7 +681,7 @@ function dashboardPage() {
   const cards = [
     ["upload", "Drop all files", "Lab reports, photos and drawings of the survey in one go; James sorts and reads them.", "todo"],
     ["intake", `${filled} of ${INTAKE_REQUIRED.length} report fields filled`, "Assignment, project, vessel and survey location.", filled === INTAKE_REQUIRED.length ? "done" : "open"],
-    ["desk-research", "Not built yet", "Drawings and documents of the object.", "todo"],
+    deskCard(),
     ["fieldwork", `${reg.length} sample${reg.length === 1 ? "" : "s"} registered`, !reg.length ? "Register the samples from site"
       : [unknownCodes ? `${unknownCodes} with an unknown code` : "", gaps ? `${gaps} with missing fields` : "No missing fields"].filter(Boolean).join(" · "),
       reg.length && !gaps && !unknownCodes ? "done" : "open"],

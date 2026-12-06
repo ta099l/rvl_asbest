@@ -78,6 +78,18 @@ class DeskResearch(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.s.save_table_row("desk_finding", self.oid, {"document_id": 999}, BY)
 
+    def test_dashboard_desk_tile_counts_what_the_view_holds(self):
+        """The Desk research tile used to say 'Not built yet'; it now counts documents and consultations from the view."""
+        self.s.upload_document(self.oid, "GA plan (fictitious).pdf", b"%PDF-1.4 fictitious", "ga_drawing", BY)
+        self.s.save_table_row("consultation", self.oid, {"consultation": "Interview on board"}, BY)
+        v = self.s.view(None, self.oid)
+        self.assertEqual((len(v["documents"]), len(v["consultation"]), v["desk_findings"]), (1, 1, []))
+        page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("Not built yet", page)
+        card = page[page.index("function deskCard()"):page.index("function dashboardPage()")]
+        for key in ("S.documents", "S.consultation", "S.desk_findings"):
+            self.assertIn(key, card)
+
     def test_documents_with_a_chosen_kind(self):
         out = self.s.upload_document(self.oid, "Maintenance 2025.pdf", b"%PDF-1.4 fictitious", "maintenance_record", BY)
         self.assertEqual(self.s.store.document(out["id"])["kind"], "maintenance_record")
