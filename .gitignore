@@ -12,3 +12,7 @@ context/
 # Uploaded photos (JAMES_DATA_DIR; by default next to the database file). Never in git.
 /data/
 /photos/
+
+# Test data from Rolf (stated fictional, not yet confirmed in writing). Never in git until decided.
+data_from_rolf/
+data_from_rolf*.zip
