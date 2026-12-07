@@ -84,7 +84,7 @@ Week = the minor week; fill in yourself if the dossier uses minor weeks. The dat
 | 10 | Report export into RVL's own template: one Source Record per source with real photos; only inspector-approved results; draft while links are broken | Checked the real template layout myself and set the rules | H2, H3 | 19–21 Nov 2026 | `app/export_odt.py`, `docs/decisions.md` |
 | 11 | Safety and governance choices in the design: human approval for every link, no link when in doubt, append-only decision log, fictional data only, API keys only in the environment, AI off by default, GPS removed from photos, login, data kept local | Defined or agreed these rules | H3 | Oct–Nov 2026 | `CLAUDE.md`, `docs/decisions.md`, `docs/hosting.md` |
 | 12 | Test evidence: 164 + 170 automated tests passing; browser checks per step (for example 36/36, 22/22 on an old database, 13/13); three bugs found and fixed | Required tests per step, checked the results | H3 | 18–21 Nov 2026 | `docs/manual-tests.md`, `tests/`, `app/test_*.py` |
-| 13 | Risk table (wrong link passes review, real layouts differ, data to an outside AI, unstable AI answers, wrong thresholds, data loss) with measures | Co-written | H3 | Nov 2026 | `docs/report/01-analysis.md` §9 |
+| 13 | Risk table (wrong link passes review, real layouts differ, data to an outside AI, unstable AI answers, wrong thresholds, data loss) with measures | Co-written | H3 | Nov 2026 | `docs/report/01-analysis.md` §10 |
 | 14 | Demo script for the client demo of 25 Nov, and the demo itself | Wrote the script; ran the demo [IN TE VULLEN: result] | H4 | 24–25 Nov 2026 | demo script document |
 | 15 | Weekly report 17–24 Nov | Author (draft with AI help, reworked by me) | H4 | 24 Nov 2026 | `docs/report/05-weekly-report-17-24-nov.pdf` |
 

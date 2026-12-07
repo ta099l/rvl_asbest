@@ -23,18 +23,18 @@ RVL Asbest inspects ships and structures for hazardous materials (asbestos, PCB,
 
 | Keyword | What I did | Evidence |
 |---|---|---|
-| Approach | Analysed the current process (4 to 8 hours of report work per project), the stakeholders and the scope. Studied the structure of the client's own documents (report template, work process, project dossier) without using real client data. Measured the linker on 55 fictional lab lines with reference answers written before each run. | E01 §2–7, E06 |
+| Approach | Analysed the current process (4 to 8 hours of report work per project), the stakeholders and the scope. Studied the structure of the client's own documents (report template, work process, project dossier) without using real client data. Measured the linker on 55 fictional lab lines with reference answers written before each run. Linked the conclusions to outside research (AI extraction, hallucination, automation bias, the EU AI Act) in a literature section with an APA reference list. | E01 §2–8, E06 |
 | Initiative | Wrote 21 questions for the client; Rolf answered on 6 November (sample codes, hours per project, Word, volume) and I changed the linker and test sets because of it. After the meeting of 17 November I made a gap analysis: what Rolf asked for versus what the code did. | E09, E12 |
-| Making choices | Multi-criteria analysis of three options (manual with templates; digital workflow + rules; rules + AI) with weights; option B scored 4.35 of 5. Compared two AI model sizes on Groq: the larger model was not safer, so the smaller one was kept. | E01 §7–8 |
+| Making choices | Multi-criteria analysis of three options (manual with templates; digital workflow + rules; rules + AI) with weights; option B scored 4.35 of 5. Compared two AI model sizes on Groq: the larger model was not safer, so the smaller one was kept. | E01 §7, §9 |
 | Effectiveness | Every number comes from saved runs in the repository and can be repeated with one command; limits are stated (fictional data, 55 lines, no real lab report). | E01 §7, E04 |
 
 ## 2. Advising
 
 | Keyword | What I did | Evidence |
 |---|---|---|
-| Approach | Advice built on the analysis: option B now (structure and traceability without sending data outside), AI only where it measurably helps. | E01 §10 |
+| Approach | Advice built on the analysis: option B now (structure and traceability without sending data outside), AI only where it measurably helps. | E01 §11 |
 | Initiative | Brought open decisions to the client with options: PFAS under section 2.3.4 or separately; sample code M00 or MM00; three additions to his report (IMO number row, desk-findings table, Appendix C list), each with a switch to turn it off. Advised the client not to use real reports until he and the coach agree, and to keep the AI off for any real test. | E09 (questions 10, 17–21), E08 |
-| Making choices | Advised the switch from Groq (USA) to Scaleway (EU) so data and AI stay in the EU; the old provider stays only to repeat old runs. | E08 (entry 18/27 Nov), E13 |
+| Making choices | Advised the switch from Groq (USA) to Scaleway (EU) so data and AI stay in the EU; the old provider stays only to repeat old runs. | E08 (entry 6 Dec), E11 (Scaleway client, 30 Nov), E13 |
 | Effectiveness | Short documents written for someone new (plain English, step lists); the weekly report summarises the week for the coach and team. | E13, E14, weekly report (to add) |
 
 ## 3. Designing
@@ -43,7 +43,7 @@ RVL Asbest inspects ships and structures for hazardous materials (asbestos, PCB,
 |---|---|---|
 | Approach | Functional and non-functional requirements and 6 epics of user stories; solution design with the data chain analysis result → sample → source → location → object → survey; a contract (JSON schemas) between the AI part and the app. | E02, E03, E05 |
 | Initiative | Turned the client's feedback of 17 November into designs: one page per step in his working order, substance groups apart, the "bronblad" (Source Record) as the centre of the report. | E08 (entries 18–21 Nov), weekly report (to add) |
-| Making choices | Design choices recorded with the alternatives, for example: a link check with errors versus warnings; the screen keeps no copy of the code mapping; the survey location kept apart from the ship; export additions behind a switch. | E08 |
+| Making choices | Design choices recorded with the alternatives, for example: a link check with errors versus warnings; the screen keeps no copy of the code mapping; the survey location kept apart from the ship; export additions behind a switch. In the DPIA quick scan every risk is linked to the design choice it led to. | E08, E15 §7 |
 | Effectiveness | Each design decision says why, so another developer can follow it; Ivan reviews every app change. | E08, E12 |
 
 ## 4. Realising
@@ -61,14 +61,12 @@ RVL Asbest inspects ships and structures for hazardous materials (asbestos, PCB,
 |---|---|---|
 | Approach | Version control in GitHub on my own branch, never directly on main; 46 commits with clear messages; a decision log with date, reason and who agreed. | E11, E08 |
 | Initiative | Kept the client and team in the loop: questions log with answers, handoff document after the client meeting, weekly report, demo script. [Add: screenshots of the team planning board / sprint planning, if you have them] | E09, E12, weekly report (to add) |
-| Making choices | Safety rules kept throughout: fictional data only, API keys only in the environment, a named inspector for every decision, no link when in doubt; a hard spending limit on the AI calls. | E08, E14 |
+| Making choices | Safety rules kept throughout: fictional data only, API keys only in the environment, a named inspector for every decision, no link when in doubt; a hard spending limit on the AI calls. A DPIA quick scan and AI Act assessment lists the risks, what James already does and what RVL still has to decide. | E08, E14, E15 |
 | Effectiveness | Another person can continue: setup steps, manual test lists with results, and a handoff document that explains the project, the rules and what is open. | E10, E12, E13, E14 |
 
 ## Still to add (my own next steps)
 
-- Analysing: link literature and trend sources to the analysis.
-- Advising: a short advice document that refers to the conclusions of the analysis, and the client's feedback on it.
-- Designing / Managing: a structured risk analysis (DPIA quick scan or AI impact assessment).
+- Advising: a short advice document that refers to the conclusions of the analysis, and the client's feedback on it; Rolf's answers to the open decisions in E15 §6.
 - Managing: proof of planning and refinement (sprint board screenshots); a handover plan (owner, maintenance, costs, API key on the client's account).
 - Realising: the client's feedback from the demo of 25 November, and what I change because of it.
 - The weekly report of 17–24 November as a PDF in this folder (it is referred to above, but the file is missing).
@@ -91,5 +89,6 @@ RVL Asbest inspects ships and structures for hazardous materials (asbestos, PCB,
 | E12 | E12-handoff-after-client-meeting.pdf | Gap analysis after the meeting of 17 Nov and how the project is organised |
 | E13 | E13-setup-ai-provider-scaleway.pdf | How to set up the EU AI provider (for whoever continues) |
 | E14 | E14-hosting-guide-scaleway.pdf | How to put the app online on Scaleway (EU) with a login and a spending limit for the AI |
+| E15 | E15-dpia-quick-scan.pdf | Personal data, data flow, EU AI Act assessment, risks with measures, open decisions for RVL, and the design choice each risk led to |
 
 Demo script for the client demo of 25 November (online document): https://claude.ai/artifact/FcHb8T7zanPgUgvkbcKFZG
