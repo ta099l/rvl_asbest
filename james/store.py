@@ -24,11 +24,18 @@ _NEW_COLUMNS = {
                 ("ai_code", "TEXT"), ("ai_confidence", "TEXT"), ("ai_reason", "TEXT"), ("ai_source", "TEXT"),
                 ("ai_prompt_version", "TEXT"), ("ai_sent", "INTEGER")],
     "photo": [("proposed_sample", "TEXT"), ("proposed_source", "TEXT"), ("proposal_reason", "TEXT")],
+    # R4: the Source Record fields of Rolf's sample report
+    "source": [("application", "TEXT"), ("ihm_part", "TEXT"), ("ihm_reference", "TEXT"), ("hazardous_material", "TEXT"),
+               ("identification_method", "TEXT"), ("identification_status", "TEXT"), ("accessibility", "TEXT"),
+               ("visual_reference", "TEXT"), ("reporting_limit", "TEXT"), ("photo_note", "TEXT")],
 }
 # Tables added after the first version; on an old file they are created and filled once (see _upgrade).
 _NEW_TABLES = ("source", "photo", "document", "consultation", "desk_finding")
 # What an inspector may change on a source (bronblad). The source number itself never changes.
-SOURCE_FIELDS = ("substance_group", "description", "condition", "quantity", "unit", "assessment", "conclusion", "drawing")
+SOURCE_FIELDS = ("substance_group", "description", "condition", "quantity", "unit", "assessment", "conclusion", "drawing",
+                 # R4: the Source Record fields of Rolf's sample report
+                 "application", "ihm_part", "ihm_reference", "hazardous_material", "identification_method",
+                 "identification_status", "accessibility", "visual_reference", "reporting_limit", "photo_note")
 ASSESSMENTS = ("confirmed", "not hazardous", "PCHM", "not accessible")
 # register_log actions about sources, photos, link-check confirmations and certificates typed in by the
 # inspector start with these words. They do not change what the linker reads, so they never mark lab

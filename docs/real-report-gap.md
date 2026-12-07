@@ -5,20 +5,6 @@ Date: 1 December 2026 · Read-only analysis, no code changed · Tasnim (with Cla
 **What was compared:** the sample project Rolf sent (`data_from_rolf/`, kept out of Git, stated fictional) and the export of James's own fictional demo project J-26-014. The demo was exported with the AI on replay, every line approved, and the template in `context/`.
 **What this file holds:** structure only (headings, column names, field names, formats). No names, results or other content from Rolf's files are copied here. Codes such as `MM01` show the *style* of a code.
 
-## Progress
-
-Measured with `tools/compare_structure.py <james export> <Rolf's report .odt>`: how much of the reference's structure James's export has.
-- Distinct headings, compared in order.
-- Table signatures: column names, or the first label of a 2-column table.
-- Source Record heading pattern and field labels.
-- Photo caption patterns and the footer pattern.
-
-"Matched / in the reference"; the higher the better. Each run uses the demo project J-26-014 (every line approved, AI on replay).
-
-| Date | Step | Headings | Tables | Source Record heading | Source Record fields | Photo captions | Footer | Overall |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-01 | R2: baseline, before any change | 24/44 | 9/17 | 0/1 | 2/19 | 0/3 | 0/1 | 35/85 (41%) |
-
 ## 1. Inventory of `data_from_rolf/` (23 files, about 55 MB)
 
 | Type | Count | Format | Notes |
@@ -187,3 +173,48 @@ Not in the top 10, but large: Appendix E (the VSCP) does not exist in James (L).
   - Signature field: empty.
 
 **Rules until Rolf confirms in writing:** nothing from `data_from_rolf/` goes into code, tests, docs or commits; the AI provider stays on replay.
+
+## 8. Progress (measured with `tools/compare_structure.py`)
+
+How to measure: export the fictional demo project (every proposed line approved), then
+`python3 tools/compare_structure.py <demo export.odt> "data_from_rolf/IHM 26-MV James Discovery.odt"`.
+The score counts structure only: headings in order, distinct table header rows, Source Record field labels,
+photo caption patterns and the footer pattern. A higher number means closer to Rolf's report. The demo has
+fewer sources than Rolf's sample, so 100% is not the goal for every part; the missing lists show what is left.
+
+| Date | Step | Headings | Tables | Source Record fields | Captions | Footer |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 Dec 2026 | Baseline (before R3) | 21/94 | 7/20 | 1/19 | 0/2 | 0/1 |
+| 1 Dec 2026 | After R3 (first pages) | 21/94 | 7/20 | 1/19 | 0/2 | 1/1 |
+| 1 Dec 2026 | After R4–R6 (sources, Source Records, tables) | 35/94 | 8/20 | 12/19 | 2/2 | 1/1 |
+| 1 Dec 2026 | After R7 (15 substance groups, appendix titles) | 46/94 | 8/20 | 12/19 | 2/2 | 1/1 |
+
+### Earlier score with a different method (6 Dec, `tools/compare_layout.py`)
+
+On `tasnim/ai` a second structure tool was built on 6 Dec, before the branches were merged. It counts differently
+(it skips photo grids and Word body text, and counts headings and tables in another way), so its numbers are **not
+comparable** with the table above. Kept for the record only.
+
+| Date | Step | Headings | Tables | Source Record heading | Source Record fields | Photo captions | Footer | Overall |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | Baseline, before any change (measured 6 Dec on the code before R3) | 24/44 | 9/17 | 0/1 | 2/19 | 0/3 | 0/1 | 35/85 (41%) |
+
+### Text (wording), added 1 Dec 2026
+
+Structure is not enough: a report can have the right headings and still say different things. `tools/compare_text.py`
+compares the sentences per chapter, after turning numbers into `#` and sample codes into `CODE`, so two different
+projects can be compared on their fixed wording. Only counts go in this file; `--show` prints the sentences for
+reading on your own screen and is never copied here.
+
+| Date | Step | Same | Close | Missing | Extra in James |
+| --- | --- | --- | --- | --- | --- |
+| 1 Dec 2026 | After R7 | 103/288 | 10 | 175 | 140 |
+
+Per chapter after R7: front pages 51 same / 6 close / 10 missing; chapter 2 32 / 3 / 121; chapter 3 14 / 0 / 0;
+chapter 4 0 / 0 / 13; chapter 5 6 / 1 / 7; appendices A–E 0 / 0 / 24.
+
+What the 121 missing sentences in chapter 2 are: about 39 are per-source recommendations and most of the rest are
+per-source descriptions, both written by the inspector for that project, so they should not match. 20 are four
+standard sentences that Rolf repeats in every substance group (the basis of the assessment, the status of the
+findings). Those James could write by itself: a candidate next step (R9), to agree with Rolf. Chapter 4 and the
+appendices differ because our template is older than his (R8).

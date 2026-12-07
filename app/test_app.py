@@ -92,7 +92,7 @@ class ServiceTests(unittest.TestCase):
         self.decide_all(rid)
         self.s.sign(rid, "B. Reviewer")
         info = dict(self.rep(rid)[0]["ihm"]["project"])
-        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1"))
+        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1.0"))
 
     def test_report_keeps_its_evidence(self):
         r, _ = self.rep()
@@ -417,7 +417,8 @@ class ConditionOfASource(unittest.TestCase):
         self.assertEqual(self.condition_of("MM-2"), "Damaged")            # same source, same condition
         self.s.update_sample("MM-2", {"condition": "Weathered"}, INSPECTOR, self.oid)
         self.assertEqual(self.condition_of("MM-1"), "Weathered")
-        self.assertEqual(self.s.view(None, self.oid)["conditions"], ["Good", "Damaged", "Weathered", "Unknown"])
+        self.assertEqual(self.s.view(None, self.oid)["conditions"],
+                         ["Generally intact", "Locally worn", "Slightly deteriorated", "Damaged", "Good", "Weathered", "Unknown"])
 
     def test_condition_needs_a_source_number_and_a_known_value(self):
         with self.assertRaisesRegex(ValueError, "enter the source number first"):

@@ -474,6 +474,62 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Tests:** new `app/test_intake.py` (13). Browser checks in local headless Chrome, demo data and the fixture template: 8 of 8.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review.
 
+## 2026-12-01: R2 and R3, measuring against Rolf's sample report and the first pages (made at Tasnim's request, for Ivan to review)
+
+- **R2, measuring stick:** `tools/compare_structure.py` compares an export with Rolf's sample report on structure only (headings, table header rows, Source Record field labels, caption patterns, footer) and prints one score. It never prints cell content, so the score can go in the repository. Baseline in `docs/real-report-gap.md` §8.
+- **R3, first pages** (`app/export_odt.py`, `app/server.py`):
+  - Cover: the vessel name under the title instead of the template word "Object"; label "Internal Authorization" instead of "Interne autorisatie"; the leftover word "Titelblad" removed (its page break stays); "On behalf of James: <technical responsible person>", and the date when the report is signed.
+  - Footer: "Project nr. <no> | <vessel> | <type>" as in Rolf's report; the tabs and page number stay.
+  - Units: m² and m³ instead of m2 and m3, L instead of l, in quantity and unit values.
+  - Vessel Type keeps the type only. Older projects wrote "General cargo · NL"; the flag is split off and used as Flag when no flag is stored.
+  - Report Version "1.0" for a first version (was "0" before signing, "1" after).
+  - **Bug fixed:** "No desk research documents recorded." landed under 1.2. The template has empty, self-closing headings (`<text:h …/>`), and the Appendix C and 2.2 patterns started at one of those. Patterns now start at real headings only. Found and tested with the real template, which also showed a second bug the fixture could not: the copied paragraph style kept a "/" and broke the XML. Fixed, with a test.
+- **Tests:** new `tests/test_compare_structure.py` (5), `app/test_export_first_pages.py` (7); `app/test_app.py` expects version "1.0".
+- **Agreed by:** Tasnim (asked for the R steps on 1 Dec). Ivan: to review.
+
+## 2026-12-01: R4, sources the way Rolf works (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap items 2 and 7 (`docs/real-report-gap.md`). Rolf numbers every source once (01–NN) and reports sources that were identified without a lab; he leaves "not detected" samples out of 2.3.
+- **Source numbers:** a source number never changes in James (every link and the log use it). So an older `B01` is **shown** as `01` (`app/source_record.display_no`); nothing is renamed. A new project's first source is `01`, then `02`, …; an existing project keeps its own format (`B12` after `B11`).
+- **New source fields** (additive columns on `source`, in `schema.sql` and `Store._upgrade`): application (the Source Record title), IHM part (I-1/I-2/I-3), IHM reference, hazardous material, identification method, identification status, accessibility, visual reference (for a source without a sample, such as "V01 – No sample taken"), reporting limit, and a photo note (why there is no photo). An old file gets the columns empty; tested twice on a file made before R4.
+- **Proposals, not facts** (`app/source_record.py`): when a field is empty, James proposes a value from the approved results and the field registration only (for example "Confirmed by laboratory analysis", "EU Annex I – Asbestos"). The page shows the proposal in grey; what the inspector types always wins. The terms come from Rolf's sample report and live in `app/source_fields.json`, marked "to confirm with Rolf".
+- **Status of a source:** confirmed, PCHM, not hazardous (every approved result below the threshold or not detected) or open (results still to classify). The bronbladen page shows a new pill "Not hazardous". Leaving negative sources out of 2.3 happens in the export (R5/R6), behind a setting (question 3 for Rolf).
+- **Sources without a sample:** allowed (equipment documentation, markings, documents). The link check asks no lab result for them. A source may give a reason instead of a photo ("No photographs available due to restricted access."); then the link check accepts it, as Rolf's report does.
+- **Conditions:** Rolf's terms added first (Generally intact, Locally worn, Slightly deteriorated, Damaged); the earlier values stay for older projects. Accessibility is a separate field (Accessible, Partially accessible, Inaccessible).
+- **Bronbladen page:** the fields in the order of Rolf's Source Record, with his phrases as suggestions; the heading reads "Source 01 – <application>".
+- **Demo:** source B11 (smoke detectors, identified from equipment documentation, no sample) and B10 with Rolf's PCHM wording. B09 (PBS-2, "< 2 mg/kg") now shows as not hazardous.
+- **Tests:** new `app/test_source_record.py` (10); three tests updated for the new demo source, the new conditions and B09's status.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the terms and the treatment of negatives (question 3).
+
+## 2026-12-01: R5/R6, the report in the layout of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap items 1, 3, 4 and 5. Rolf's report is built per SOURCE for the whole project; James built it per lab report.
+- **What:** new `app/export_sources.py`, used by `app/export_odt.export` when `report_options.json` has `source_layout: "sample_report"` (the new default). `"template"` gives the old export, unchanged (tested).
+  - 2.3.x: one Source Record per source ("Source 01 – Exhaust pipe"), its fields in Rolf's order, "Conclusions and Recommendations", "Photographic Record" with "Overview | MM-1" / "Detail | MM-1" captions, or the photo note.
+  - Part I tables I-1/I-2/I-3: one row per source, No. = source number, the code and finding in Remarks.
+  - Table 15 (counts per classification) and Table 16 (Table B sources, sorted by B line) rebuilt in the style of the template's Table 16. "A total of N source records have been established."
+  - Restrictions table: PCHM and partly accessible sources, R01, R02, …
+  - Appendix A (drawing references), B (certificates, including sources left out of 2.3), C (desk documents).
+- **Settings, for Rolf to decide:** `show_negative_sources` (false), `vessel_rows`, `desk_findings_table`, `appendix_c_list`, `summary_paragraph` (all false, as in his sample).
+- **Two new paragraph styles** (`JamesSourceH4`, `JamesSourceH5`) for the Source Record headings: the template's own heading prints like body text.
+- **Only approved results** reach the report; empty fields carry James's proposal from R4. Nothing is decided by the export.
+- **Score:** headings 35/94, tables 8/20, record fields 12/19 (was 21/94, 7/20, 1/19). The demo has 7 reportable sources against 33 in Rolf's sample.
+- **Tests:** new `app/test_export_sources.py` (12); `app/test_export.py` checks the new layout on the real template and keeps the old layout behind the setting.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the settings above.
+
+## 2026-12-01: R7, the 15 substance groups of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap item 6. Rolf's 2.3 has 15 sections (2.3.1 Asbestos … 2.3.15 Refrigerants (Non-ODS)); the template has 7, and James put everything else in one "Other" section.
+- **Export (new layout only):** `export_sources.add_rolf_sections` renames 2.3.2/2.3.4/2.3.5 as Rolf writes them (the template has them as plain paragraphs; they become headings) and copies 2.3.7 as 2.3.8–2.3.15. "2.3.16 Other Substances" appears only when a source fits none of the groups (TPH, VOC). An empty group says "No sources of this group were identified during the survey."
+- **Which section:** `rolf_section` looks at the approved findings first, then the sample code (PFAS-1 goes to 2.3.14, not to PFOS), then the hazardous material the inspector wrote, then the fieldwork tab.
+- **New substances** in `app/ihm.py` and `app/thresholds.json`: PBB 50, PBDE 1000, PCN 50, SCCP 10,000 mg/kg (Table B), PFAS and non-ODS refrigerants (no table). All marked **TO CONFIRM BY RVL**. New prefixes AF, PBB, PBDE, SCCP, PCN, REF; their fieldwork tab stays Other. PFAS keeps its PFOS tab (question 17) but gets its own report section.
+- **Appendix titles** A, B and D as in Rolf's report; also replaced in the table of contents text.
+- **Code style:** `report_options.json` `code_style` = "MM-1" (Rolf, 6 Nov). "MM01" is what his sample report writes. Only the first code of an empty group follows it; a project keeps its own style; the lab's code is never changed. Question for Rolf.
+- **Linker:** not changed. dev 8/0/2/2, dev2 8/0/2/1, dev3 8/0/2/0 (correct/wrong/abstained_ok/abstained_missed): zero wrong links, same as before. Hold-out not used.
+- **Score:** headings 46/94 (was 35).
+- **Tests:** `app/test_export_sources.py` now 22; `app/test_export.py` checks the new sections on the real template.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: thresholds, code style, section wording.
+
 ## 2026-12-01: Test data from Rolf (data_from_rolf/)
 
 - Rolf provided data_from_rolf/ for testing; stated fictional; consent given [week of 23 Nov] (Tasnim fills in the exact date).
@@ -508,3 +564,9 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **R6, EXIF in image drawings:** photos are re-saved without EXIF (`app/photos.py` lines 66–79), but a JPG or PNG filed as a drawing is stored exactly as received (`app/uploads.py` line 63), so it keeps its EXIF data, GPS included. Proposal: strip EXIF from image drawings as well (PDFs stay as they are).
 - **R10, plain-text passwords:** `JAMES_USERS` holds name:password pairs as plain text in `/etc/james.env` (`app/auth.py` lines 4–6; `docs/hosting-scaleway.md` line 19). The file is root-only and the comparison is constant-time, but a copy of the file reveals every password. Proposal: store only a password hash (for example PBKDF2 from the standard library) and compare against that.
 - **Agreed by:** Tasnim (asked for it to be logged). Ivan: to review.
+
+## 2026-12-07: Merged tasnim/rolf-report into tasnim/ai
+
+Merged tasnim/rolf-report into tasnim/ai on 7 Dec. The R3–R7 app/ changes are still waiting for Ivan's review before they go to the hosted version on Scaleway.
+
+Both branches had built a different `tools/compare_structure.py`. The 1 Dec version stays under that name (it measured R2–R7 and `tools/compare_text.py` uses it); the 6 Dec version is now `tools/compare_layout.py`. Their scores are not comparable.

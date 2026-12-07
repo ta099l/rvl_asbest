@@ -43,8 +43,21 @@ SHIP = {
         "B08": {"description": "Railing, Paint layer (3 coats)", "condition": "Weathered"},
         "B09": {"description": "Window, Window rubber", "condition": "Good"},
         "B10": {"description": "Pipe, Pipe insulation", "condition": "Unknown", "assessment": "PCHM",
+                "accessibility": "Inaccessible", "photo_note": "No photographs available due to restricted access.",
                 "conclusion": "No access: void space behind a welded panel. Treat as potentially containing "
                               "hazardous materials (PCHM) until sampled."},
+        # A source identified WITHOUT a lab sample, as in Rolf's sample report (equipment documentation).
+        "B11": {"substance_group": "radio", "application": "Smoke detectors (ionisation type)",
+                "description": "Ionisation smoke detectors, accommodation corridors",
+                "identification_method": "Equipment identification and review of manufacturer material information",
+                "identification_status": "Confirmed by equipment documentation", "assessment": "confirmed",
+                "visual_reference": "V01 – No sample taken", "ihm_part": "I-2",
+                "ihm_reference": "EU SRR Annex II | IMO Table B-8",
+                "hazardous_material": "Radioactive substances – americium-241 (fictitious)",
+                "quantity": "12", "unit": "pcs", "condition": "Generally intact", "accessibility": "Accessible",
+                "drawing": "GA-03 pos 2", "photo_note": "No photographs available: detectors in service (fictitious).",
+                "conclusion": "Radioactive source in each detector. Remove and hand in as radioactive waste before "
+                              "recycling (fictitious)."},
     },
     "reports": {
         "b1": {

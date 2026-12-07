@@ -41,7 +41,7 @@ if str(ROOT) not in sys.path:
 
 from ai.james_ai.ai_step import ReplayClient            # noqa: E402
 from ai.james_ai.contract import ContractError          # noqa: E402
-from app import export_odt, photos, uploads             # noqa: E402
+from app import export_odt, photos, source_record, uploads   # noqa: E402
 from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # noqa: E402
 from app.demo_data import SHIP                          # noqa: E402
 from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
@@ -50,7 +50,9 @@ from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, fin
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
 from james.store import (ASSESSMENTS, DOCUMENT_KINDS, EDITABLE, HM_PRESENT, LOCATION_PARTS, OBJECT_FIELDS,  # noqa: E402
-                         PROJECT_INFO, ROW_TABLES, SOURCE_PHOTO_ACTIONS, Store)
+                         PROJECT_INFO, ROW_TABLES, SOURCE_FIELDS, SOURCE_PHOTO_ACTIONS, Store)
+# The Source Record fields of Rolf's sample report (R4), sent to the bronbladen page as they are stored.
+RECORD_FIELDS = SOURCE_FIELDS[SOURCE_FIELDS.index("application"):]
 
 STATIC = Path(__file__).resolve().parent / "static"
 # The condition values of a source, in one place (to confirm with Rolf).
@@ -80,6 +82,16 @@ def _one_letter_apart(a: str, b: str) -> bool:
         return sum(x != y for x, y in zip(a, b)) == 1
     short, long_ = sorted((a, b), key=len)
     return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def split_vessel_type(kind: str, flag: str = "") -> tuple:
+    """Older projects (and the demo) wrote the flag into the type: 'General cargo · NL'. Rolf's report keeps
+    Vessel Type for the type only. Returns (type, flag); a flag stored on its own always wins."""
+    kind = (kind or "").strip()
+    m = re.match(r"^(.*\S)\s*·\s*([A-Z]{2,3})$", kind)
+    if m:
+        return m.group(1), (flag or m.group(2))
+    return kind, flag or ""
 
 
 def now() -> str:
@@ -123,7 +135,10 @@ class Service:
                                                             SHIP.get("info"))
             if known is None:
                 for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
-                    self.store.update_source(self.object_id, no, fields, "James (demo data)")
+                    if no not in self.store.sources(self.object_id):    # a source identified without a sample
+                        self.store.create_source(self.object_id, no, fields.get("substance_group"), "James (demo data)")
+                    self.store.update_source(self.object_id, no, {k: v for k, v in fields.items() if k != "substance_group"},
+                                             "James (demo data)")
             self.demo_object = self.object_id
             self.runs: Dict[int, HybridRun] = {}
             self.read_at: Dict[int, str] = {}                 # report id -> when the agent last read it
@@ -491,6 +506,7 @@ class Service:
                 view = dict(view, signed=None)
                 view["ihm"] = dict(view["ihm"], project=[(k, "Draft" if k == "Report Status" else v)
                                                         for k, v in view["ihm"]["project"]])
+            view = dict(view, source_model=self.source_model(self.report_object(rid)))
             data = export_odt.export(view)
             project = re.sub(r"[^A-Za-z0-9-]+", "_", dict(view["ihm"]["project"])["Project Number"] or "project")
             self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}).")
@@ -638,7 +654,9 @@ class Service:
         for no, codes in by_source.items():
             n = sum(1 for r in rows if r["stored_name"] and (r["source_no"] == no or r["sample_code"] in codes))
             fix = {"page": "fieldwork", "photos": True, "group": group(codes[0]) if codes else None}
-            if n == 0:
+            if n == 0 and (sources[no]["photo_note"] or "").strip():
+                pass                                   # the bronblad says why there is no photo (Rolf's report does too)
+            elif n == 0:
                 add("source_no_photo", "error", f"Source {no} has no photo yet" + (f" ({', '.join(codes)})." if codes else "."), fix, source=no)
             elif n > 4:
                 add("source_too_many", "error", f"Source {no} has {n} photos; a bronblad holds at most 4. Unlink the extra ones.", fix, source=no)
@@ -848,13 +866,15 @@ class Service:
                 base = {"report": rep_["id"], "report_label": rep_["report_ref"] or rep_["label"], "line": r["idx"] + 1,
                         "idx": r["idx"], "raw_id": r["raw_id"] or ""}
                 if d and d["state"] in ("approved", "corrected") and d["sample_code"] in codes:
+                    fs = findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
                     lab.append({**base, "state": "approved", "sample": d["sample_code"], "certificate": r["certificate"] or "",
                                 "method": r["method"] or "", "result": r["result"] or "", "remarks": r["remarks"] or "",
-                                "quantity": r["quantity"] or ""})
+                                "quantity": r["quantity"] or "",
+                                "findings": [{"key": f["key"], "status": f["status"]} for f in fs]})
                     results.append(f"{d['sample_code']}: {r['result']}")
                     if r["certificate"]:
                         certs.append(r["certificate"])
-                    finds += findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
+                    finds += fs
                 elif d and d["state"] == "rejected" and proposed in codes:
                     lab.append({**base, "state": "rejected", "sample": proposed})
                 elif d is None and proposed in codes:
@@ -863,23 +883,30 @@ class Service:
                             key=lambda r: (r["sort_order"] or 0, r["id"]))
             with_file = [r for r in linked if r["stored_name"]]
             mine = [i for i in issues if i.get("source") == no]
-            if (src["assessment"] in ("PCHM", "not accessible")
-                    or (samples and all(x.status == "not sampled" for x in samples))):
+            smp = [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
+                    "status": x.status, "restriction": x.restriction} for x in samples]
+            kind = source_record.status_of(src["assessment"], smp, finds, src["identification_status"])
+            prop = source_record.proposed(dict(src), smp, finds, kind)
+            if kind == "pchm":
                 status = "not_accessible"
             elif any(i["severity"] == "error" for i in mine):
                 status = "attention"
+            elif kind == "negative":
+                status = "not_hazardous"
             else:
                 status = "complete"
             auto = " ".join(f"This concerns {f['name']}: {f['note']}." for f in finds if f["key"]) or ""
             out.append({
-                "no": no, "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
+                "no": no, "display_no": source_record.display_no(no), "kind": kind, "proposed": prop,
+                "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
                 "description": src["description"] or "", "condition": src["condition"] or "", "quantity": src["quantity"] or "",
                 "unit": src["unit"] or "", "assessment": src["assessment"] or "", "conclusion": src["conclusion"] or "",
                 "drawing": src["drawing"] or "",
+                **{k: src[k] or "" for k in RECORD_FIELDS},
                 "description_auto": ", ".join(dict.fromkeys(", ".join(x for x in (x.part, x.material) if x) for x in samples)),
                 "conclusion_auto": auto,
-                "samples": [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
-                             "status": x.status, "restriction": x.restriction} for x in samples],
+                "samples": smp,
+                "findings": [{"key": f["key"], "name": f["name"], "status": f["status"], "text": f["text"]} for f in finds],
                 "certificates": list(dict.fromkeys(certs)), "results": results, "lab": lab,
                 "photos": [{"id": r["id"], "photo_no": r["photo_no"], "file": bool(r["stored_name"]),
                             "description": r["description"] or ""} for r in linked],
@@ -887,6 +914,39 @@ class Service:
             })
         out.sort(key=lambda b: (order.get(b["group"], 99), b["no"]))
         return out
+
+    def source_model(self, oid: int) -> List[dict]:
+        """Every source with what the report needs, in the layout of Rolf's sample report (R5/R6): the values the
+        inspector typed or, where empty, James's proposal; approved lab lines only; photos with their files.
+        Built from the bronbladen, so the page and the report never disagree."""
+        rows = {r["id"]: r for r in self.store.photos(oid)}
+        reg = {x.id: x for x in self.store.register(oid)}
+        model = []
+        for b in self.bronbladen(oid):
+            fields = {k: source_record.value(b, b["proposed"], k) for k in
+                      ("application", "ihm_part", "ihm_reference", "hazardous_material", "identification_method",
+                       "identification_status")}
+            fields.update({k: b[k] for k in ("description", "condition", "quantity", "unit", "conclusion", "drawing",
+                                             "accessibility", "visual_reference", "reporting_limit", "photo_note")})
+            fields["description"] = fields["description"] or b["description_auto"]
+            fields["conclusion"] = fields["conclusion"] or b["conclusion_auto"]
+            fields["drawing"] = fields["drawing"] or next((reg[x["code"]].drawing for x in b["samples"]
+                                                           if x["code"] in reg and reg[x["code"]].drawing), "")
+            pics = []
+            for p in b["photos"]:
+                r = rows.get(p["id"])
+                path = photos.photo_path(self.data_dir, oid, r["stored_name"]) if r and r["stored_name"] else None
+                pics.append({"photo_no": p["photo_no"], "sample": r["sample_code"] if r else None,
+                             "description": p["description"], "file": bool(path and path.is_file()),
+                             "sha": r["stored_name"] if r else None, "width": (r["width"] if r else None) or 4,
+                             "height": (r["height"] if r else None) or 3, "path": str(path) if path else None})
+            model.append({"no": b["no"], "display_no": b["display_no"], "kind": b["kind"], "group": b["group"],
+                          "section": group_section(b["group"]), "fields": fields,
+                          "samples": [{**x, "type": sample_type(x["code"]),
+                                       "drawing": reg[x["code"]].drawing if x["code"] in reg else ""} for x in b["samples"]],
+                          "lab": [x for x in b["lab"] if x["state"] == "approved"], "certificates": b["certificates"],
+                          "findings": b["findings"], "photos": pics})
+        return model
 
     def update_source(self, object_id, source_no: str, f: dict, by: str) -> None:
         """Save fields of one bronblad (autosave). Condition must be one of conditions.json."""
@@ -896,10 +956,15 @@ class Service:
             changes = {k: f[k] for k in SOURCE_FIELDS if k in f and k != "substance_group"}
             if changes.get("condition") and changes["condition"] not in CONDITIONS:
                 raise ValueError("condition must be one of: " + ", ".join(CONDITIONS))
+            if changes.get("accessibility") and changes["accessibility"] not in source_record.FIELDS["accessibility"]:
+                raise ValueError("accessibility must be one of: " + ", ".join(source_record.FIELDS["accessibility"]))
+            if changes.get("ihm_part") and changes["ihm_part"] not in source_record.FIELDS["ihm_parts"]:
+                raise ValueError("IHM part must be one of: " + ", ".join(source_record.FIELDS["ihm_parts"]))
             self.store.update_source(oid, (source_no or "").strip(), changes, by)
 
     def new_source(self, object_id, group: str, samples: List[str], photo_ids: List[int], by: str) -> str:
-        """Create B<next> in a group and link the chosen samples and photos that have no source yet."""
+        """Create the next source number in a group (01, 02 ... in a new project, or the project's own format)
+        and link the chosen samples and photos that have no source yet."""
         with self.lock:
             oid = self.oid(object_id)
             if group not in GROUP_LABEL:
@@ -916,7 +981,7 @@ class Service:
                     raise ValueError("unknown photo in this project")
                 if row["sample_code"] or row["source_no"]:
                     raise ValueError(f"photo {row['photo_no']} is already linked")
-            no = photos.next_number(self.store.sources(oid), first="B01")
+            no = photos.next_number(self.store.sources(oid), first="01")
             self.store.create_source(oid, no, group, by)
             for code in samples:
                 self.store.update_sample(oid, code, {"source": no}, by)
@@ -990,6 +1055,8 @@ class Service:
                    "bronbladen": None,
                    "photo_max_mb": photos.max_photo_bytes() // (1024 * 1024),
                    "conditions": CONDITIONS, "assessments": list(ASSESSMENTS),
+                   "source_fields": {k: source_record.FIELDS[k] for k in
+                                     ("identification_methods", "identification_statuses", "accessibility", "ihm_parts")},
                    "reports": reports, "report": None, "open_lines": open_lines,
                    "groups": self.groups_view(reg),
                    "asset": self.store.asset(oid),
@@ -1006,12 +1073,13 @@ class Service:
         """The fieldwork tabs: every substance group with its report section, how many samples it
         holds, and the next free code. The screen keeps no copy of this mapping."""
         codes = [s.id for s in reg]
+        style = export_odt.report_options().get("code_style", "MM-1")
         out = []
         for key, label, main, always in GROUPS:
             mine = [c for c in codes if group_for_code(c)["key"] == key]
             out.append({"key": key, "label": label, "section": group_section(key), "always": always,
                         "count": len(mine), "unknown": sum(group_for_code(c)["unknown"] for c in mine),
-                        "next_code": next_code(codes, key)})
+                        "next_code": next_code(codes, key, style)})
         return out
 
     def report_view(self, rid: int, reg) -> dict:
@@ -1113,14 +1181,15 @@ class Service:
         obj, info = self.store.object(oid), self.store.project_info(oid)
         signed = self.store.signoff(rid)
         versions = self.store.db.execute("SELECT COUNT(*) n FROM signoff WHERE report_id=?", (rid,)).fetchone()["n"]
+        vessel_type, flag = split_vessel_type(obj["kind"], info.get("flag", ""))
         project = [("Project Number", obj["project"]), ("Survey Location", obj["site"]), ("Vessel Name", obj["name"]),
-                   ("IMO Number", obj["ref"] or ""), ("Flag", info.get("flag", "")), ("Year Built", info.get("year_built", "")),
-                   ("Vessel Type", obj["kind"]), ("Client", info["client"]), ("Client Address", info["client_address"]),
+                   ("IMO Number", obj["ref"] or ""), ("Flag", flag), ("Year Built", info.get("year_built", "")),
+                   ("Vessel Type", vessel_type), ("Client", info["client"]), ("Client Address", info["client_address"]),
                    ("Owner", info["owner"]), ("Owner Address", info["owner_address"]), ("Contractor", "James"),
                    ("Survey Period", info["survey_period"] or obj["survey_date"] or ""),
                    ("Survey Conducted By", info["surveyor"]), ("Technical Responsible Person", info["technical_responsible"]),
                    ("Project Coordinator", info["project_coordinator"]),
-                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", str(versions or 0)),
+                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", f"{versions or 1}.0"),
                    ("Report Valid Until", "")]
         sections = {no: {"no": no, "title": title, "samples": [], "records": [], "lab": []} for no, title, _ in SECTIONS_2_3}
         sources = self.store.sources(oid)

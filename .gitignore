@@ -13,6 +13,6 @@ context/
 /data/
 /photos/
 
-# Test data from Rolf (stated fictional, not yet confirmed in writing). Never in git until decided.
+# Test data from Rolf (stated fictional, not yet confirmed in writing): kept out of Git, the repository is public.
 data_from_rolf/
 data_from_rolf*.zip

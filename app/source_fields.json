@@ -1,0 +1,58 @@
+{
+  "note": "Terms for the Source Record fields, taken from Rolf's sample report (1 Dec 2026). To confirm with Rolf: they are offered as suggestions, the inspector can always type other words.",
+  "identification_methods": [
+    "Material sampling and laboratory analysis",
+    "Visual assessment; no safe access for sampling",
+    "Equipment identification and review of manufacturer material information",
+    "Equipment documentation",
+    "Documentary evidence"
+  ],
+  "identification_statuses": [
+    "Confirmed by laboratory analysis",
+    "Confirmed",
+    "Confirmed by equipment documentation",
+    "Confirmed (documentary)",
+    "Confirmed (visual identification)",
+    "PCHM",
+    "Not hazardous: below the threshold"
+  ],
+  "accessibility": ["Accessible", "Partially accessible", "Inaccessible"],
+  "ihm_parts": ["I-1", "I-2", "I-3"],
+  "ihm_references": {
+    "asbestos": "EU Annex I – Asbestos",
+    "pcb": "EU Annex I – PCB",
+    "ods": "EU Annex I – ODS",
+    "tbt": "EU SRR Annex I | IMO Table A-4",
+    "pfos": "EU Annex I – PFOS",
+    "hbcdd": "EU SRR Annex II – HBCDD",
+    "cd": "EU SRR Annex II | IMO Table B-1",
+    "cr6": "EU SRR Annex II | IMO Table B-2",
+    "pb": "EU SRR Annex II | IMO Table B-3",
+    "hg": "EU SRR Annex II | IMO Table B-4",
+    "pbb": "EU SRR Annex II | IMO Table B-5",
+    "pbde": "EU SRR Annex II | IMO Table B-6",
+    "pcn": "EU SRR Annex II | IMO Table B-7",
+    "radio": "EU SRR Annex II | IMO Table B-8",
+    "sccp": "EU SRR Annex II | IMO Table B-9"
+  },
+  "hazardous_materials": {
+    "asbestos": "Asbestos",
+    "pcb": "Polychlorinated biphenyls (PCB)",
+    "ods": "Ozone-depleting substances (ODS)",
+    "tbt": "Organotin compounds (TBT)",
+    "pfos": "Perfluorooctane sulfonate (PFOS)",
+    "hbcdd": "Hexabromocyclododecane (HBCDD)",
+    "cd": "Cadmium (Cd) and cadmium compounds",
+    "cr6": "Hexavalent chromium (Cr(VI))",
+    "pb": "Lead (Pb) and lead compounds",
+    "hg": "Mercury (Hg) and mercury compounds",
+    "radio": "Radioactive substances",
+    "pbb": "Polybrominated biphenyls (PBB)",
+    "pbde": "Polybrominated diphenyl ethers (PBDE)",
+    "pcn": "Polychlorinated naphthalenes (PCN)",
+    "sccp": "Short-chain chlorinated paraffins (SCCP)",
+    "pah": "Polycyclic aromatic hydrocarbons (PAH)",
+    "pfas": "Per- and polyfluoroalkyl substances (PFAS)",
+    "refrigerant": "Refrigerants (non-ODS)"
+  }
+}

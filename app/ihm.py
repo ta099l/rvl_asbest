@@ -25,10 +25,19 @@ NAMES = {
     "hbcdd": r"HBCDD?",
     "radio": r"radioactiv",
     "pah": r"\bPAH\b|\bPAK\b|poly-?\s?aromati|polycyclic aromatic",   # not an IHM substance: no table
+    # R7: the other groups of Rolf's sample report (2.3.9-2.3.15). Thresholds in thresholds.json, to confirm.
+    "pbb": r"\bPBBs?\b|polybrominated biphenyl",
+    "pbde": r"\bPBDEs?\b|polybrominated diphenyl",
+    "sccp": r"\bSCCPs?\b|short[- ]chain chlorinated",
+    "pcn": r"\bPCNs?\b|polychlorinated naphthalen",
+    "pfas": r"\bPFAS\b|polyfluoroalkyl",
+    "refrigerant": r"\bHFCs?\b|\bR-?(?:134a|404A|407C|410A|507A?)\b",
 }
 # Sample code prefixes RVL uses, as a hint when the result itself names no substance.
 PREFIX_HINT = {"M": "asbestos", "MM": "asbestos", "KM": "asbestos", "PBS": "pcb", "SS": "pcb", "OS": "pcb",
-               "ODS": "ods", "PFOS": "pfos", "HBCDD": "hbcdd", "CH6": "cr6", "CR6": "cr6"}
+               "ODS": "ods", "PFOS": "pfos", "HBCDD": "hbcdd", "CH6": "cr6", "CR6": "cr6",
+               "TBT": "tbt", "AF": "tbt", "PBB": "pbb", "PBDE": "pbde", "SCCP": "sccp", "PCN": "pcn",
+               "PFAS": "pfas", "REF": "refrigerant"}
 # A result that names its own substance, e.g. "Zink (Zn) 18000 mg/kg". When that substance is not in
 # NAMES, it must not be guessed from the method or the sample code: zinc is not chromium-6.
 NAMED_SUBSTANCE = re.compile(r"[A-Za-z]{3,}\s*\([A-Z][a-z]?\)")
@@ -45,7 +54,8 @@ SECTIONS_2_3 = [
     ("2.3.5", "HBCDD", ["hbcdd"]),
     ("2.3.6", "Heavy metals (Lead - Pb + Chromium - Cr + Cadmium - Cd)", ["pb", "cr6", "cd", "hg"]),
     ("2.3.7", "Radioactive Materials", ["radio"]),
-    ("2.3.x", "Other substances (not a section in the template)", ["tbt", "pah", None]),
+    ("2.3.x", "Other substances (not a section in the template)",
+     ["tbt", "pah", "pbb", "pbde", "sccp", "pcn", "pfas", "refrigerant", None]),
 ]
 # The fixed lines of Table A (Table 15) and Table B (Table 16) in the RVL IHM template.
 # (label, table, substance keys, extra test on the source: None, "paint" or "battery")
@@ -89,6 +99,14 @@ PREFIX_GROUP = {
     "V": ("other", None, "visual registration, no lab sample (older notation, to check: Rolf question 14)"),
     "DR": ("other", None, "document review, no lab sample"),
     "EI": ("other", None, "equipment identification, no lab sample"),
+    # R7: prefixes for the groups of Rolf's sample report. Their own sections exist only in the new report
+    # layout (app/export_sources.py); the fieldwork tab stays Other. To confirm with Rolf (question 14).
+    "AF": ("other", "tbt", "anti-fouling system"),
+    "PBB": ("other", "pbb", "polybrominated biphenyls"),
+    "PBDE": ("other", "pbde", "polybrominated diphenyl ethers"),
+    "SCCP": ("other", "sccp", "short-chain chlorinated paraffins"),
+    "PCN": ("other", "pcn", "polychlorinated naphthalenes"),
+    "REF": ("other", "refrigerant", "refrigerant, not ozone depleting (HFC)"),
 }
 # The tabs, in order: (group, label, main prefix for a new sample, always shown)
 GROUPS = [
@@ -131,16 +149,17 @@ def group_section(group: str) -> str:
     return section_2_3(PREFIX_GROUP[main][1] if main else None)
 
 
-def next_code(codes: List[str], group: str) -> Optional[str]:
+def next_code(codes: List[str], group: str, style: str = "MM-1") -> Optional[str]:
     """The next free code for a new sample in a group, in the style the project already uses:
-    M03 after M02, PBS04 after PBS03, MM-6 after MM-5. An empty group starts with RVL's standard
-    form (MM-1). Other has no main prefix, so the inspector types the code."""
+    M03 after M02, PBS04 after PBS03, MM-6 after MM-5. An empty group starts in the house style:
+    "MM-1" (Rolf, 6 Nov) or "MM01" (his sample report); a setting until he chooses (report_options.json
+    code_style). Other has no main prefix, so the inspector types the code."""
     main = next(m for g, _, m, _ in GROUPS if g == group)
     if not main:
         return None
     same = [(p[2], c.strip()) for c in codes for p in [_std_parts(c)] if p and p[1] == main]
     if not same:
-        return f"{main}-1"
+        return f"{main}01" if style == "MM01" else f"{main}-1"
     n, last = max(same)
     m = re.match(r"^(.*?)(\d+)$", last)
     digits = m.group(2)
