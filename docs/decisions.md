@@ -501,3 +501,10 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Docs:** `docs/using-scaleway.md` rewritten with Ivan's setting names and the new fields.
 - **Tests:** `tests/` 196 (2 errors) → 195, all pass (14 old tests of the dropped client out; 7 new in `test_client_scaleway.py`, 6 in new `test_compare_usage.py`). `app/` 171, unchanged. No network, no key: Scaleway is faked.
 - **Agreed by:** Tasnim. Ivan: to review (`client_scaleway.py` is his code).
+
+## 2026-12-06: Two privacy gaps found by the DPIA quick scan (for Ivan to review, not fixed)
+
+- **Why:** found while writing `docs/report/05-dpia-quick-scan.md` (risks R6 and R10). Both are in `app/`, so they are Ivan's to decide and fix; nothing was changed.
+- **R6, EXIF in image drawings:** photos are re-saved without EXIF (`app/photos.py` lines 66–79), but a JPG or PNG filed as a drawing is stored exactly as received (`app/uploads.py` line 63), so it keeps its EXIF data, GPS included. Proposal: strip EXIF from image drawings as well (PDFs stay as they are).
+- **R10, plain-text passwords:** `JAMES_USERS` holds name:password pairs as plain text in `/etc/james.env` (`app/auth.py` lines 4–6; `docs/hosting-scaleway.md` line 19). The file is root-only and the comparison is constant-time, but a copy of the file reveals every password. Proposal: store only a password hash (for example PBKDF2 from the standard library) and compare against that.
+- **Agreed by:** Tasnim (asked for it to be logged). Ivan: to review.
