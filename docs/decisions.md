@@ -597,3 +597,15 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Seen on the way, not changed.** A value written "1,850" is read as unclear on purpose (Dutch comma = decimal, English comma = thousands), so the inspector reads the certificate. Rolf's sample report uses English thousands separators; question for Rolf: which style do his labs use?
 
 **Tests.** 3 new or extended tests (2 fail on the old code). `app/` 214 → 217 OK, `tests/` 209 OK. Rebuild: AF02 now "Cybutryne", Table A-4.
+
+## 2026-12-07: A % w/w value is read as mg/kg, checked against the mg/kg value on the same line (made at Tasnim's request, Ivan: to review)
+
+**Problem.** James took the first number of a lab result. "Total Pb: 98.0% w/w (980,000 mg/kg)" gave "units differ, inspector compares"; "Total Pb: 38,500 mg/kg (3.85% w/w)" gave "38,500 is unclear". In the local rebuild of Rolf's sample dataset this kept lead, cadmium, SCCP, PBB and PBDE sources open although the line itself holds the answer.
+
+**Decision** (`app/ihm.py`).
+- For a substance with a mg/kg threshold, a clear % value is read as mg/kg: 1 % = 10,000 mg/kg. Asbestos stays in %.
+- When the line also gives a mg/kg value, it must agree with the % (within 1 %), under either reading of its comma. "38,500 mg/kg (3.85%)" is therefore clear. If they disagree, the inspector reads the certificate.
+- A number that starts with 0 is never read as thousands: "0,010" is always 0.01 (it was "unclear" before, e.g. "PFOS: <0.010 mg/kg").
+- Unchanged: a line with only "1,850 mg/kg" stays unclear.
+
+**Tests.** 1 new test with 9 cases (fails on the old code). `app/` 217 → 218 OK, `tests/` 209 OK. Rebuild: confirmed sources 8 → 15; the 10 still open are PCB "detected" without a value (3), an unclear comma without a % (5: Cr(VI), HBCDD ×2, TBT, cybutryne) and PAH/PFAS, which are not in Table A/B (2). All are for the inspector, by design.

@@ -490,6 +490,22 @@ class IhmReading(unittest.TestCase):
         self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["status"], "below")
         self.assertEqual(self.one("TBT 3200 mg/kg", code="AF-1")["key"], "tbt")             # TBT still works
 
+    def test_a_percent_value_is_read_as_mg_per_kg(self):
+        """1 % w/w = 10,000 mg/kg. A second number on the line must agree, and it can settle a comma."""
+        f = self.one("Total Pb: 98.0% w/w (980,000 mg/kg)")
+        self.assertEqual((f["key"], f["status"], f["value"], f["unit"]), ("pb", "above", 980000, "mg/kg"))
+        f = self.one("Total Pb: 38,500 mg/kg (3.85% w/w)")                  # 38,500 alone would be unclear
+        self.assertEqual((f["status"], f["value"]), ("above", 38500))
+        self.assertEqual(self.one("SCCP (C10–C13): 21,000 mg/kg (2.10% w/w)")["status"], "above")   # limit 10,000
+        self.assertEqual(self.one("Total Cd: <0.001% w/w")["status"], "below")                        # 10 < 100
+        f = self.one("Total Pb: 38,500 mg/kg (0.39% w/w)")                  # the two numbers disagree
+        self.assertEqual(f["status"], "unknown")
+        self.assertIn("do not agree", f["note"])
+        self.assertEqual(self.one("Total Pb: 38,500 mg/kg")["status"], "unknown")            # no %: still unclear
+        self.assertEqual(self.one("PFOS: <0.010 mg/kg")["status"], "below")                  # a leading 0 is never thousands
+        f = self.one("Chrysotile 2–5%")                                      # asbestos stays in %
+        self.assertEqual((f["status"], f["unit"]), ("above", "%"))
+
     def test_an_anti_fouling_code_alone_never_means_tbt(self):
         """AF can be TBT or cybutryne: without a substance in the result, the inspector classifies."""
         f = self.one("3200 mg/kg", code="AF-1")

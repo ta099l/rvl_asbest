@@ -198,7 +198,7 @@ def load_thresholds(path: Path = THRESHOLDS) -> Dict[str, dict]:
     return {s["key"]: s for s in data["substances"]}
 
 
-AMBIGUOUS = re.compile(r"^\d{1,3}[.,]\d{3}$")       # 1,400 is 1400 in English and 1.4 in Dutch
+AMBIGUOUS = re.compile(r"^[1-9]\d{0,2}[.,]\d{3}$")   # 1,400 is 1400 in English and 1.4 in Dutch; 0,010 is always 0.01
 
 
 def _num(s: str) -> float:
@@ -238,19 +238,54 @@ def findings(result: str, method: str = "", code: str = "", table: Optional[Dict
     return out
 
 
+def _readings(s: str) -> set:
+    """Every way a number can be read: '38,500' is 38.5 (Dutch) or 38500 (English)."""
+    out = set()
+    for txt in (s.replace(",", "."), s.replace(",", "").replace(".", "") if AMBIGUOUS.match(s) else None):
+        try:
+            out.add(float(txt)) if txt else None
+        except ValueError:
+            pass
+    return out
+
+
+def _from_percent(seg: str):
+    """A % w/w value for a substance with a mg/kg threshold: 1 % = 10,000 mg/kg.
+
+    Returns (sign, mg/kg, "mg/kg"), None when there is no clear % value, or "disagree" when the line also
+    gives a mg/kg value that neither reading of matches. '38,500 mg/kg (3.85% w/w)' is clear: 38500."""
+    found = list(VALUE.finditer(seg))
+    pct = next((m for m in found if m.group(4) == "%" and not AMBIGUOUS.match(m.group(3) or m.group(2))), None)
+    if pct is None:
+        return None
+    value = _num(pct.group(3) or pct.group(2)) * 10000
+    for m in found:
+        if m.group(4).lower() in ("mg/kg", "ppm"):
+            if not any(abs(x - value) <= 0.01 * value for x in _readings(m.group(3) or m.group(2))):
+                return "disagree"
+    return pct.group(1), value, "mg/kg"
+
+
 def _judge(key: str, seg: str, t: dict) -> dict:
     f = {"key": key, "name": t["name"], "table": t["table"], "value": None, "unit": t["unit"], "text": seg,
          "threshold": t["threshold"], "status": "unknown", "note": ""}
     if NOT_DETECTED.search(seg):
         f.update(status="below", note="not detected")
         return f
+    via = _from_percent(seg) if t["unit"] == "mg/kg" else None
+    if via == "disagree":
+        f.update(note="the % and the mg/kg value on this line do not agree: the inspector reads the certificate")
+        return f
     m = VALUE.search(seg)
     if m:
         sign, lo, hi, unit = m.group(1), m.group(2), m.group(3), m.group(4).lower().replace("ppm", "mg/kg")
-        if AMBIGUOUS.match(hi or lo):
+        if via:
+            sign, value, unit = via
+        elif AMBIGUOUS.match(hi or lo):
             f.update(unit=unit, note=f"“{hi or lo}” can be read as thousands or as decimals: the inspector reads the certificate")
             return f
-        value = _num(hi or lo)
+        else:
+            value = _num(hi or lo)
         f.update(value=value, unit=unit)
         if sign in ("<", "≤"):
             f.update(status="below", note=f"below the detection limit ({seg})")
