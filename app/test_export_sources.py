@@ -119,6 +119,11 @@ class RolfSectionTests(unittest.TestCase):
                 s = src(1, findings=[], samples=[{"code": code, "type": ""}])
                 self.assertEqual(es.rolf_section(s), no)
 
+    def test_cybutryne_is_reported_under_anti_fouling(self):
+        s = src(6, findings=[{"key": "cybutryne", "status": "above", "text": "Cybutryne: 1,850 mg/kg"}],
+                samples=[{"code": "AF-2", "type": ""}])
+        self.assertEqual(es.rolf_section(s), "2.3.8")
+
     def test_source_without_sample_uses_the_hazardous_material(self):
         s = src(11, findings=[], samples=[], fields={"hazardous_material": "Radioactive substances"})
         self.assertEqual(es.rolf_section(s), "2.3.7")

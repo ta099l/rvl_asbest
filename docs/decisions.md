@@ -583,3 +583,17 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Not changed.** James does not suggest the substance for such a source (for example "smoke detector → radioactive"); the inspector still chooses it.
 
 **Tests.** 3 new tests in `app/test_source_record.py` (they fail on the old code). `app/` 211 → 214 OK, `tests/` 209 OK.
+
+## 2026-12-07: Cybutryne is its own substance; an AF code no longer means TBT (made at Tasnim's request, Ivan: to review)
+
+**Problem.** In the local rebuild of Rolf's sample dataset, source 06 (cybutryne, sample AF02) came out as "Organotin compounds (TBT)". James did not know the word cybutryne, so it fell back on the sample code, and `AF` was wired to TBT. It then compared the value with TBT's 2,500 mg/kg instead of cybutryne's 1,000 mg/kg. A wrong value that looks right: the worst kind of error (CLAUDE.md rule 2).
+
+**Decision.**
+- `app/ihm.py`: "cybutryne" and "Irgarol" are read as cybutryne. `AF` is removed from the code hints: an anti-fouling code can mean TBT or cybutryne, so without a substance in the result the inspector classifies. AF still sorts into section 2.3.8.
+- `app/thresholds.json`: cybutryne, Table A, 1,000 mg/kg, as in Rolf's sample report. **To confirm with Rolf**, like every threshold in that file.
+- `app/source_fields.json`: reference "EU SRR Annex I | IMO Table A-4", name "Cybutryne".
+- `app/export_sources.py` and the Part I table line A-4: cybutryne next to TBT. The A-4 label stays the template's wording ("… Organotin Compounds"): to update with Rolf.
+
+**Seen on the way, not changed.** A value written "1,850" is read as unclear on purpose (Dutch comma = decimal, English comma = thousands), so the inspector reads the certificate. Rolf's sample report uses English thousands separators; question for Rolf: which style do his labs use?
+
+**Tests.** 3 new or extended tests (2 fail on the old code). `app/` 214 → 217 OK, `tests/` 209 OK. Rebuild: AF02 now "Cybutryne", Table A-4.

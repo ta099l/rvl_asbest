@@ -21,11 +21,11 @@ SHOWN_KINDS = ("confirmed", "pchm", "open")
 # A source's IHM reference -> its Table B line ("B-3"), from "... | IMO Table B-3" or the substance key.
 TABLE_B = {"cd": "B-1", "cr6": "B-2", "pb": "B-3", "hg": "B-4", "pbb": "B-5", "pbde": "B-6", "pcn": "B-7",
            "radio": "B-8", "sccp": "B-9"}
-SHORT = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "pfos": "PFOS", "hbcdd": "HBCDD",
+SHORT = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "cybutryne": "Cybutryne", "pfos": "PFOS", "hbcdd": "HBCDD",
          "cd": "Cadmium (Cd)", "cr6": "Hexavalent Chromium (Cr VI)", "pb": "Lead (Pb)", "hg": "Mercury (Hg)",
          "radio": "Radioactive substances", "pah": "PAH", "pbb": "PBB", "pbde": "PBDE", "sccp": "SCCP",
          "pcn": "PCN", "pfas": "PFAS", "refrigerant": "Refrigerants (non-ODS)"}
-SYMBOL = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "pfos": "PFOS", "hbcdd": "HBCDD",
+SYMBOL = {"asbestos": "Asbestos", "pcb": "PCB", "ods": "ODS", "tbt": "TBT", "cybutryne": "Cybutryne", "pfos": "PFOS", "hbcdd": "HBCDD",
           "cd": "Cd", "cr6": "Cr(VI)", "pb": "Pb", "hg": "Hg", "radio": "Radioactive", "pah": "PAH", "pbb": "PBB",
           "pbde": "PBDE", "sccp": "SCCP", "pcn": "PCN", "pfas": "PFAS", "refrigerant": "Refrigerant"}
 FIBRES = re.compile(r"chrysotile|amosite|crocidolite|tremolite|actinolite|anthophyllite", re.I)
@@ -97,7 +97,7 @@ ROLF_SECTIONS = [
     ("2.3.5", "Hexabromocyclododecane (HBCDD)", ["hbcdd"]),
     ("2.3.6", None, ["pb", "cr6", "cd", "hg"]),
     ("2.3.7", None, ["radio"]),
-    ("2.3.8", "Anti-fouling Systems", ["tbt"]),
+    ("2.3.8", "Anti-fouling Systems", ["tbt", "cybutryne"]),
     ("2.3.9", "Polybrominated Biphenyls (PBB)", ["pbb"]),
     ("2.3.10", "Polybrominated Diphenyl Ethers (PBDE)", ["pbde"]),
     ("2.3.11", "Short-Chain Chlorinated Paraffins (SCCP)", ["sccp"]),

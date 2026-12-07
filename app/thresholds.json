@@ -35,6 +35,14 @@
       "detected_counts": false
     },
     {
+      "key": "cybutryne",
+      "name": "Cybutryne",
+      "table": "A",
+      "threshold": 1000,
+      "unit": "mg/kg",
+      "detected_counts": false
+    },
+    {
       "key": "pfos",
       "name": "PFOS",
       "table": "?",

@@ -481,6 +481,21 @@ class IhmReading(unittest.TestCase):
         self.assertEqual([x["key"] for x in f], ["pb", None])
         self.assertEqual(f[1]["name"], "Unknown substance")
 
+    def test_cybutryne_is_its_own_substance_with_its_own_threshold(self):
+        f = self.one("Cybutryne: 1850 mg/kg dry paint", code="AF-2")
+        self.assertEqual((f["key"], f["status"], f["table"]), ("cybutryne", "above", "A"))   # 1,000 mg/kg, not TBT's 2,500
+        f = self.one("Cybutryne: 1,850 mg/kg dry paint", code="AF-2")                       # 1.85 or 1850? never guessed
+        self.assertEqual((f["key"], f["status"]), ("cybutryne", "unknown"))
+        self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["key"], "cybutryne")
+        self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["status"], "below")
+        self.assertEqual(self.one("TBT 3200 mg/kg", code="AF-1")["key"], "tbt")             # TBT still works
+
+    def test_an_anti_fouling_code_alone_never_means_tbt(self):
+        """AF can be TBT or cybutryne: without a substance in the result, the inspector classifies."""
+        f = self.one("3200 mg/kg", code="AF-1")
+        self.assertEqual((f["key"], f["status"]), (None, "unknown"))
+        self.assertEqual(self.one("3200 mg/kg", code="TBT-1")["key"], "tbt")               # a TBT code still says it
+
     def test_pah_is_read_but_never_listed_as_ihm_material(self):
         f = self.one("Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg")
         self.assertEqual((f["key"], f["status"], f["table"]), ("pah", "below", None))

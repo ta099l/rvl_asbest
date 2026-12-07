@@ -17,6 +17,7 @@ NAMES = {
     "pcb": r"\bPCBs?\b",
     "ods": r"\bODS\b|\bH?CFC|halon",
     "tbt": r"\bTBT\b|organotin|tributyltin",
+    "cybutryne": r"cybutryn|irgarol",                     # anti-fouling biocide, Table A-4 (MEPC.379(80))
     "pfos": r"\bPFOS\b",
     "cd": r"\bCd\b|cadmium",
     "cr6": r"Cr\s*\(?VI\)?|CrVI|Cr6|chroo?m\w*[- ]?6|hexavalent",          # Dutch: Chroom-6
@@ -34,9 +35,10 @@ NAMES = {
     "refrigerant": r"\bHFCs?\b|\bR-?(?:134a|404A|407C|410A|507A?)\b",
 }
 # Sample code prefixes RVL uses, as a hint when the result itself names no substance.
+# AF (anti-fouling) is deliberately absent: it can be TBT or cybutryne, so the lab result must say which.
 PREFIX_HINT = {"M": "asbestos", "MM": "asbestos", "KM": "asbestos", "PBS": "pcb", "SS": "pcb", "OS": "pcb",
                "ODS": "ods", "PFOS": "pfos", "HBCDD": "hbcdd", "CH6": "cr6", "CR6": "cr6",
-               "TBT": "tbt", "AF": "tbt", "PBB": "pbb", "PBDE": "pbde", "SCCP": "sccp", "PCN": "pcn",
+               "TBT": "tbt", "PBB": "pbb", "PBDE": "pbde", "SCCP": "sccp", "PCN": "pcn",
                "PFAS": "pfas", "REF": "refrigerant"}
 # A result that names its own substance, e.g. "Zink (Zn) 18000 mg/kg". When that substance is not in
 # NAMES, it must not be guessed from the method or the sample code: zinc is not chromium-6.
@@ -55,7 +57,7 @@ SECTIONS_2_3 = [
     ("2.3.6", "Heavy metals (Lead - Pb + Chromium - Cr + Cadmium - Cd)", ["pb", "cr6", "cd", "hg"]),
     ("2.3.7", "Radioactive Materials", ["radio"]),
     ("2.3.x", "Other substances (not a section in the template)",
-     ["tbt", "pah", "pbb", "pbde", "sccp", "pcn", "pfas", "refrigerant", None]),
+     ["tbt", "cybutryne", "pah", "pbb", "pbde", "sccp", "pcn", "pfas", "refrigerant", None]),
 ]
 # The fixed lines of Table A (Table 15) and Table B (Table 16) in the RVL IHM template.
 # (label, table, substance keys, extra test on the source: None, "paint" or "battery")
@@ -63,7 +65,7 @@ TABLE_LINES = [
     ("A-1 Asbestos", "A", ["asbestos"], None),
     ("A-2 Polychlorinated Biphenyls (PCB)", "A", ["pcb"], None),
     ("A-3 Ozone Depleting Substances (ODS)", "A", ["ods"], None),
-    ("A-4 Anti-fouling Systems Containing Organotin Compounds", "A", ["tbt"], None),
+    ("A-4 Anti-fouling Systems Containing Organotin Compounds", "A", ["tbt", "cybutryne"], None),
     ("B1 Hexavalent Chromium, B2 Cadmium", "B", ["cr6", "cd"], None),
     ("B3 Lead – Paint", "B", ["pb"], "paint"),
     ("B3 Lead – Batteries", "B", ["pb"], "battery"),
