@@ -1,8 +1,8 @@
 # Problem analysis and advice
 
-James · AI-assisted linking of lab results for RVL Asbest · Version 2 · 17 November 2026
+James · AI-assisted linking of lab results for RVL Asbest · Version 3 · 7 December 2026
 
-**Status:** working document for the coach and RVL. Based on what is built and measured in the repository up to 17 November 2026. Items marked *to confirm* need RVL. All test data is fictional.
+**Status:** working document for the coach and RVL. Based on what is built and measured in the repository up to 17 November 2026; section 8 (literature) added on 7 December 2026. Items marked *to confirm* need RVL. All test data is fictional.
 
 ## 1. Summary
 
@@ -94,7 +94,19 @@ The one wrong link (dev4, g9): the code exists and the place fits, but the resul
 
 **Limits:** all lines are fictional and written by the team; 55 lines is small (one line moves a score by about 2 points); the hold-out set was last run on 26 October (rules: 6 correct, 0 wrong, 2 OK, 1 missed); no real lab report has been scored.
 
-## 8. Options and multi-criteria analysis
+## 8. Literature and trends
+
+Our own measurements (section 7) are small and fictional, so we also looked at what outside research says. The sources support the reasoning behind James's design; they do not prove our results.
+
+**AI extraction from inspection reports.** Zhang et al. (2024) built a database from real bridge inspection reports. A large language model (LLM) prepared training data, and a smaller extraction model, trained on that data, ran in a hybrid pipeline that first selected the relevant parts of each report. On real reports this targeted step was more precise than the LLM alone. *For James:* a narrow, targeted step is a sound pattern, and it is consistent with keeping the AI to the few lines the rules cannot settle.
+
+**Accuracy and hallucination of language models.** Dagdelen et al. (2024) showed that fine-tuned LLMs can turn free text into structured records with a fixed schema, such as JSON. Ji et al. (2023) reviewed how text-generating models can produce fluent output that is not supported by their input, and how this is measured and reduced. *For James:* the AI answers only in a fixed JSON contract, anything else becomes "no link", and a proposed code must exist in the sample list, because a fluent but wrong answer is the main danger.
+
+**Human-in-the-loop and automation bias.** Parasuraman and Manzey (2010) found that people over-rely on automated aids, experts as much as novices, that practice alone does not remove this, and that an imperfect aid leads to both missed and wrong decisions. *For James:* every link needs a named approval, the AI's reason is shown next to it, and a wrong link counts as the worst outcome in every test.
+
+**EU AI Act.** The AI Act (Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744) sets duties by risk level; the 2026 amendment moved the obligations for high-risk systems listed in Annex III to 2 December 2027. *For James:* human oversight and documentation are built in as design choices, and the risk level is assessed in section 4 of the DPIA quick scan (`05-dpia-quick-scan.md`).
+
+## 9. Options and multi-criteria analysis
 
 Team assessment, to confirm with RVL. Scores 1 (weak) to 5 (strong); for cost and risk a higher score means lower cost or risk.
 
@@ -107,9 +119,9 @@ Team assessment, to confirm with RVL. Scores 1 (weak) to 5 (strong); for cost an
 | Cost, privacy, dependency | 15% | 5 | 5 | 2 |
 | **Weighted score (of 5)** | 100% | **3.80** | **4.35** | **3.60** |
 
-Option B scores highest: it delivers structure, traceability and the report without sending data to an outside service. Option C has more potential for messy lines (the AI correctly read "lead" to choose a heavy-metals sample where the rules could not), but it has not yet shown fewer wrong links and it needs RVL's approval of the provider and data.
+Option B scores highest: it delivers structure, traceability and the report without sending data to an outside service. Option C has more potential for messy lines (the AI correctly read "lead" to choose a heavy-metals sample where the rules could not), but it has not yet shown fewer wrong links and it needs RVL's approval of the provider and data. This matters because a fluent but unsupported AI answer is a known weakness of language models (Ji et al., 2023), and people tend to over-rely on an automated aid that is usually right (Parasuraman & Manzey, 2010).
 
-## 9. Risks
+## 10. Risks
 
 | Risk | Effect | Measure |
 | --- | --- | --- |
@@ -120,11 +132,23 @@ Option B scores highest: it delivers structure, traceability and the report with
 | Thresholds or report layout wrong | Wrong classification in Table A/B | Thresholds marked "to confirm by RVL"; unknown substances go to the inspector |
 | Hosted copy loses data | Rework | Paid plan with disk; backups still to arrange |
 
-## 10. Advice and next steps
+## 11. Advice and next steps
 
-1. Keep option B as the core and build the missing rule: a result must fit the test of the sample code.
-2. Measure prompt v3 three times on all test sets; adopt AI help only if the hybrid makes no more wrong links than the rules and links more lines correctly.
+1. Keep option B as the core and build the missing rule: a result must fit the test of the sample code. Research on inspection reports found a targeted extraction step more precise than a general LLM (Zhang et al., 2024); James's rules-first design follows the same idea.
+2. Measure prompt v3 three times on all test sets; adopt AI help only if the hybrid makes no more wrong links than the rules and links more lines correctly. Every AI proposal stays subject to a named approval, because automation bias does not go away with practice (Parasuraman & Manzey, 2010).
 3. Run the extractor on real lab reports locally, without AI, and record only counts (lines read, lines linked).
-4. Ask RVL to decide: approved AI provider and data scope; where PAH results go in the report; whether a lab code "PCB-01" means PBS, SS or OS; the threshold values.
+4. Ask RVL to decide (as deployer under the AI Act, Regulation (EU) 2024/1689): approved AI provider and data scope; where PAH results go in the report; whether a lab code "PCB-01" means PBS, SS or OS; the threshold values.
 5. Measure the time per report with and without James on a few surveys (K5) and run a short usability test (K8).
 6. Run the hold-out set once, on the final version only.
+
+## References
+
+Dagdelen, J., Dunn, A., Lee, S., Walker, N., Rosen, A. S., Ceder, G., Persson, K. A., & Jain, A. (2024). Structured information extraction from scientific text with large language models. *Nature Communications, 15*, Article 1418. https://doi.org/10.1038/s41467-024-45563-x
+
+Ji, Z., Lee, N., Frieske, R., Yu, T., Su, D., Xu, Y., Ishii, E., Bang, Y. J., Madotto, A., & Fung, P. (2023). Survey of hallucination in natural language generation. *ACM Computing Surveys*. https://doi.org/10.1145/3571730
+
+Parasuraman, R., & Manzey, D. H. (2010). Complacency and bias in human use of automation: An attentional integration. *Human Factors, 52*(3), 381–410. https://doi.org/10.1177/0018720810376055
+
+Regulation (EU) 2024/1689 (Artificial Intelligence Act), OJ L, 2024/1689, 12.7.2024, as amended by Regulation (EU) 2026/1744. https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+
+Zhang, C., Lei, X., Xia, Y., & Sun, L. (2024). Automatic bridge inspection database construction through hybrid information extraction and large language models. *Developments in the Built Environment, 20*, Article 100549. https://doaj.org/article/284119b07f3d4d57966912c3f3f7e58e
