@@ -570,3 +570,16 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 Merged tasnim/rolf-report into tasnim/ai on 7 Dec. The R3–R7 app/ changes are still waiting for Ivan's review before they go to the hosted version on Scaleway.
 
 Both branches had built a different `tools/compare_structure.py`. The 1 Dec version stays under that name (it measured R2–R7 and `tools/compare_text.py` uses it); the 6 Dec version is now `tools/compare_layout.py`. Their scores are not comparable.
+
+## 2026-12-07: A source without a lab sample follows the inspector's choice (made at Tasnim's request, Ivan: to review)
+
+**Problem.** A source registered with a "not sampled" sample (for example `EI-1`, smoke detectors identified from their marking) was always PCHM. James checked "every sample not sampled" before it looked at the inspector's own identification status, so an inspector's "Confirmed by equipment documentation" was overruled. Found in the run-through of the fictional Zeemeeuw kit and in the local rebuild of Rolf's sample dataset (6 equipment/document sources that Rolf reports as confirmed came out as PCHM).
+
+**Decision.**
+- `app/source_record.py` `status_of`: an inspector's "PCHM" still wins first; then, for a source without lab results, an inspector's "Confirmed …" (or assessment "confirmed") makes it confirmed; without such a choice it stays PCHM. James never confirms by itself.
+- `proposed`: the identification method follows the code family: `EI` → "Equipment identification and review of manufacturer material information", `DR` → "Documentary evidence", others keep "Visual assessment; no safe access for sampling".
+- `app/ihm.py` `SAMPLE_TYPES`: `EI`, `DR` and `VI` get "… no material sample taken" instead of "Bulk material sample".
+
+**Not changed.** James does not suggest the substance for such a source (for example "smoke detector → radioactive"); the inspector still chooses it.
+
+**Tests.** 3 new tests in `app/test_source_record.py` (they fail on the old code). `app/` 211 → 214 OK, `tests/` 209 OK.

@@ -33,6 +33,25 @@ class Pure(unittest.TestCase):
         self.assertEqual(sr.status_of(None, [], [], "PCHM"), "pchm")
         self.assertEqual(sr.status_of(None, [], []), "open")
 
+    def test_the_inspectors_confirmation_wins_for_a_source_without_a_lab_sample(self):
+        """Equipment identified by its marking or papers (EI-1, V01): PCHM by default, confirmed only by a named choice."""
+        ei = [{"code": "EI-1", "status": "not sampled"}]
+        self.assertEqual(sr.status_of(None, ei, []), "pchm")                                         # careful default
+        self.assertEqual(sr.status_of(None, ei, [], "Confirmed by equipment documentation"), "confirmed")
+        self.assertEqual(sr.status_of("confirmed", ei, []), "confirmed")
+        self.assertEqual(sr.status_of(None, ei, [], "PCHM"), "pchm")
+        self.assertEqual(sr.status_of("not accessible", ei, [], "Confirmed by equipment documentation"), "pchm")
+
+    def test_the_code_family_gives_the_method_and_type_of_a_source_without_a_lab_sample(self):
+        from app.ihm import sample_type
+        method = lambda code, kind: sr.proposed({}, [{"code": code, "status": "not sampled"}], [], kind)["identification_method"]
+        self.assertEqual(method("EI-1", "confirmed"), "Equipment identification and review of manufacturer material information")
+        self.assertEqual(method("DR-2", "confirmed"), "Documentary evidence")
+        self.assertEqual(method("EI-1", "pchm"), "Equipment identification and review of manufacturer material information")
+        self.assertEqual(method("V05", "pchm"), "Visual assessment; no safe access for sampling")
+        self.assertEqual(sample_type("EI-1"), "Equipment identification; no material sample taken")
+        self.assertEqual(sample_type("MM-1"), "Bulk material sample")
+
     def test_proposals_come_from_the_approved_results(self):
         smp = [{"part": "Flange", "material": "Gasket", "location": "Steering gear room"}]
         p = sr.proposed({}, smp, [{"key": "asbestos", "status": "above"}], "confirmed")
@@ -98,6 +117,22 @@ class WithTheApp(unittest.TestCase):
         for bad in ({"accessibility": "Sometimes"}, {"ihm_part": "I-4"}):
             with self.assertRaises(ValueError):
                 self.s.update_source(self.oid, "B01", bad, BY)
+
+    def test_confirmed_equipment_without_a_sample_reaches_the_report_as_confirmed(self):
+        from app.export_sources import record_rows
+        oid = self.s.new_project({"name": "MV Test (fictitious)", "project": "26-T-002", "loc_port": "Testport", "kind": "Tanker"})
+        self.s.add_sample({"code": "EI-1", "source": "09", "location": "Corridors", "part": "Smoke detector",
+                           "material": "Ionisation chamber", "status": "not sampled",
+                           "restriction": "Marking read on site"}, BY, oid)
+        rec = lambda: next(s for s in self.s.source_model(oid) if s["no"] == "09")
+        self.assertEqual(rec()["kind"], "pchm")                                   # no choice yet: careful default
+        self.s.update_source(oid, "09", {"identification_status": "Confirmed by equipment documentation"}, BY)
+        rows = dict(record_rows(rec()))
+        self.assertEqual(rec()["kind"], "confirmed")
+        self.assertEqual(rows["Identification method"],
+                         "Equipment identification and review of manufacturer material information")
+        self.assertEqual(rows["Sample / visual reference"], "EI-1 | Equipment identification; no material sample taken")
+        self.assertNotIn("PCHM", rows["Analysis method / result"])
 
     def test_a_new_project_numbers_its_sources_like_rolf(self):
         oid = self.s.new_project({"name": "MV Test (fictitious)", "project": "26-T-001", "loc_port": "Testport", "kind": "Tanker"})

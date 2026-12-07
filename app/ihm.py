@@ -288,7 +288,9 @@ def part_i(material: str, part: str, location: str = "") -> str:
 
 # Sample type from the code family in the RVL Sample Identification Key.
 SAMPLE_TYPES = {"KM": "Asbestos dust sample", "SS": "PCB surface wipe sample", "OS": "PCB oil sample",
-                "V": "Visual registration"}
+                "V": "Visual registration", "VI": "Visual inspection; no material sample taken",
+                "EI": "Equipment identification; no material sample taken",
+                "DR": "Document review; no material sample taken"}
 
 
 def sample_type(code: str) -> str:

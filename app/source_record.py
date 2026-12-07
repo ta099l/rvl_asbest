@@ -37,10 +37,14 @@ def status_of(assessment: Optional[str], samples: List[dict], finds: List[dict],
     finds: the findings of the source's APPROVED lab lines (app.ihm.findings), each with a status
     above / at / below / unknown.
     """
-    if assessment in PCHM_ASSESSMENTS or (samples and all(s.get("status") == "not sampled" for s in samples)):
+    own = (identification_status or "").strip().lower()
+    if assessment in PCHM_ASSESSMENTS or own.startswith("pchm"):
         return "pchm"
-    if (identification_status or "").strip().upper().startswith("PCHM"):
-        return "pchm"
+    not_sampled = bool(samples) and all(s.get("status") == "not sampled" for s in samples)
+    if not_sampled and not finds and (own.startswith("confirmed") or assessment == "confirmed"):
+        return "confirmed"            # the inspector confirmed it from equipment, markings or documents
+    if not_sampled:
+        return "pchm"                 # careful default: no lab result and no inspector's choice
     statuses = [f["status"] for f in finds if f.get("key")]
     if any(s in ("above", "at") for s in statuses):
         return "confirmed"
@@ -59,6 +63,17 @@ def substance_keys(finds: List[dict]) -> List[str]:
     return list(dict.fromkeys(f["key"] for f in finds if f.get("key") and f.get("status") in ("above", "at", "unknown")))
 
 
+# How a source without a lab sample was identified, from its code family (RVL Sample Identification Key).
+NO_SAMPLE_METHODS = {"EI": FIELDS["identification_methods"][2],   # "Equipment identification and review of ..."
+                     "DR": FIELDS["identification_methods"][4]}   # "Documentary evidence"
+
+
+def no_sample_method(samples: List[dict]) -> str:
+    """EI and DR codes say how the source was identified; anything else is a visual assessment without access."""
+    m = re.match(r"[A-Za-z]+", (samples[0].get("code") or "").strip()) if samples else None
+    return NO_SAMPLE_METHODS.get(m.group(0).upper(), NO_ACCESS_METHOD) if m else NO_ACCESS_METHOD
+
+
 def proposed(src: Dict[str, Optional[str]], samples: List[dict], finds: List[dict], status: str) -> Dict[str, str]:
     """The values James proposes for the Source Record fields the inspector left empty."""
     first = samples[0] if samples else {}
@@ -67,7 +82,8 @@ def proposed(src: Dict[str, Optional[str]], samples: List[dict], finds: List[dic
     part = part_i(first.get("material") or "", first.get("part") or "", first.get("location") or "") if samples else ""
     refs = [FIELDS["ihm_references"][k] for k in keys if k in FIELDS["ihm_references"]]
     materials = [FIELDS["hazardous_materials"][k] for k in keys if k in FIELDS["hazardous_materials"]]
-    method = (LAB_METHOD if finds else NO_ACCESS_METHOD if status == "pchm" else "")
+    method = LAB_METHOD if finds else no_sample_method(samples) if status in ("pchm", "confirmed") and samples else (
+        NO_ACCESS_METHOD if status == "pchm" else "")
     ident = {"confirmed": "Confirmed by laboratory analysis" if finds else "", "pchm": "PCHM",
              "negative": NEGATIVE_STATUS, "open": ""}[status]
     return {"application": application, "ihm_part": part, "ihm_reference": "; ".join(refs),
