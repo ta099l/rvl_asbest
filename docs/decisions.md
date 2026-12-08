@@ -641,3 +641,11 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Tests.** 3 new tests in `tests/test_lab_columns.py`, one with a PDF in this layout (2 fail on the old code). `tests/` 209 → 212 OK, `app/` 222 OK. Both demo lab reports read as before.
 
 **To do.** app.james.report runs the old code: Ivan has to put this version on the server before Rolf can try again there.
+
+## 2026-12-08: upload.sh never sends Rolf's data to the server (made at Tasnim's request, Ivan: to review)
+
+**Problem.** `deploy/scaleway/upload.sh` packs the whole project folder with `tar`, which also packs files that git ignores. On Tasnim's computer that included `data_from_rolf/`, `data_from_rolf.zip` (Rolf's test data, not approved for use outside this computer) and the local `photos/` folder. Found before anyone ran it.
+
+**Decision.** `upload.sh` excludes `*data_from_rolf*` and `./photos` (besides `data`, `.db`, `.git`, `context`, `.venv`), and checks the package before copying: if it still holds Rolf's data, local uploads or a database, it stops and copies nothing. `docs/hosting-scaleway.md` says so.
+
+**Checked.** Dry run without copying: 232 files, none of Rolf's data. With the exclusion removed on purpose, the check stopped and removed the package.
