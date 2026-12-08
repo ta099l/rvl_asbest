@@ -200,6 +200,7 @@
   .group-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
              margin: var(--s-5) 0 var(--s-2); }
   .group-h b { font-size: var(--fs-sm); font-weight: 600; }
+  .decided-pile > summary { cursor: pointer; list-style-position: inside; }
   .group-h span { font-size: var(--fs-xs); color: var(--text-3); }
   .prop { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s-3) var(--s-4); background: var(--surface);
           box-shadow: inset 3px 0 0 var(--text-3); }
@@ -418,6 +419,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&l
 let S = null;             // last state from the server
 let inspector = "";       // the name that signs every decision
 const reopened = new Set();  // decided lines whose buttons are shown again ("Change decision")
+let decidedOpen = false;     // the folded "Decided" pile on Lab results: open or shut, as the inspector left it
+// The line to show after a decision: the next open one below it; after the last one, the first open one; else none.
+function nextOpen(order, current) {
+  const i = order.indexOf(current), rest = order.filter(x => x !== current);
+  if (!rest.length) return null;
+  return i >= 0 && i < rest.length ? rest[i] : rest[0];
+}
 let currentReport = null;
 let pending = 0;          // requests in flight: drives the progress bar at the top
 
@@ -1231,6 +1239,7 @@ function wireLab() {
   const op = $("#open-paste"); if (op) op.onclick = () => $("#paste").showModal();
   const pr = $("#practice"); if (pr) pr.onclick = () => post("/api/practice", {}, toLab).catch(() => {});
   const up = $("#upload"); if (up) up.onchange = () => uploadPdf(up.files[0]);
+  const pile = $("#decided"); if (pile) pile.ontoggle = () => { decidedOpen = pile.open; };
   document.querySelectorAll(".prop").forEach(box => {
     const idx = Number(box.dataset.idx), anchor = `.prop[data-idx="${idx}"]`;
     const cb = box.querySelector("[data-cert]");
@@ -1245,10 +1254,22 @@ function wireLab() {
       if (needName()) return;
       const act = btn.dataset.act, sample = box.querySelector(".pick-sample").value, note = box.querySelector(".note").value;
       if (act === "correct" && !sample) return toast("Choose the sample to link to first.");
+      const order = [...document.querySelectorAll("#to-decide .prop")].map(el => Number(el.dataset.idx));
+      const next = nextOpen(order, idx);
       post("/api/decide", { report_id: currentReport, idx, action: act, by: inspector, sample, note },
-           { anchor, clear: ["note-" + idx, "pick-" + idx], onOk: () => reopened.delete(idx) }).catch(() => {});
+           { clear: ["note-" + idx, "pick-" + idx], onOk: () => reopened.delete(idx) })
+        .then(() => showLine(next)).catch(() => {});
     });
   });
+}
+// Bring a lab line to the top of the screen, under the sticky bar, with its Approve button ready.
+function showLine(idx) {
+  const el = idx === null ? $("#to-decide") : $(`#to-decide .prop[data-idx="${idx}"]`);
+  if (!el) return;
+  const head = $(".sticky-head"), top = el.getBoundingClientRect().top + window.scrollY - (head ? head.offsetHeight : 0) - 12;
+  window.scrollTo(0, Math.max(0, top));
+  const btn = el.querySelector('[data-act="approve"]:not([disabled])');
+  if (btn) btn.focus({ preventScroll: true });
 }
 function wirePick(page) { const pick = $("#pick"); if (pick) pick.onchange = () => go(href(page, route.oid, +pick.value)); }
 
@@ -1303,7 +1324,8 @@ function screen(r) {
     const st = d ? `<span class="pill p-${d.state}">${d.state}</span>` : "";
     return `<tr><td class="code">${esc(x.raw_id || "–")}</td><td>${esc(x.description)}</td><td>${esc(x.method)}</td><td>${esc(x.result)}</td><td>${x.certificate ? esc(x.certificate) : '<span class="miss">–</span>'}</td><td>${st}</td></tr>`;
   }).join("");
-  const attention = r.rows.filter(x => x.proposal.label !== "certain"), certain = r.rows.filter(x => x.proposal.label === "certain");
+  const open = r.rows.filter(x => !x.decision || reopened.has(x.idx)), decided = r.rows.filter(x => x.decision && !reopened.has(x.idx));
+  const attention = open.filter(x => x.proposal.label !== "certain"), certain = open.filter(x => x.proposal.label === "certain");
   const lineFlags = {}; r.flags.forEach(f => { if (f.line) (lineFlags[f.line] = lineFlags[f.line] || []).push(f); });
   const otherFlags = r.flags.filter(f => !f.line);
   return `
@@ -1334,8 +1356,14 @@ function screen(r) {
         </div>
         ${r.ai_note ? `<p class="small" style="margin-top:8px">${esc(r.ai_note)}</p>` : ""}
         ${practiceScore(r)}
-        ${attention.length ? `<div class="group-h"><b>Needs your attention</b><span>The agent is unsure or the evidence conflicts</span></div>${attention.map(x => prop(x, lineFlags[x.n])).join("")}` : ""}
-        ${certain.length ? `<div class="group-h"><b>Certain links</b><span>Exact ID and the description agrees — still your decision</span></div>${certain.map(x => prop(x, lineFlags[x.n])).join("")}` : ""}
+        <div id="to-decide">
+          ${open.length ? `<div class="group-h"><b>To decide (${open.length})</b><span>One line at a time; after each decision the next one comes up</span></div>` : ""}
+          ${attention.length ? `<div class="group-h"><b>Needs your attention</b><span>The agent is unsure or the evidence conflicts</span></div>${attention.map(x => prop(x, lineFlags[x.n])).join("")}` : ""}
+          ${certain.length ? `<div class="group-h"><b>Certain links</b><span>Exact ID and the description agrees — still your decision</span></div>${certain.map(x => prop(x, lineFlags[x.n])).join("")}` : ""}
+          ${!open.length && r.rows.length ? `<div class="callout">All ${r.rows.length} lines decided. Next: the <a href="${href("bronbladen")}">Source Records</a>.</div>` : ""}
+        </div>
+        ${decided.length ? `<details id="decided" class="decided-pile" ${decidedOpen ? "open" : ""}><summary class="group-h"><b>Decided (${decided.length} of ${r.rows.length})</b><span>Open to check or change a decision</span></summary>
+          ${decided.map(x => prop(x, lineFlags[x.n])).join("")}</details>` : ""}
       </div>
     </section>
   </div>`;

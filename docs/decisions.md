@@ -617,3 +617,15 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Decision** (`app/ihm.py`, `NOT_DETECTED`). "n.d." / "nd" counts only as a word of its own. "niet aangetoond", "niet gedetecteerd" and "no … detected" (Rolf's "No asbestos detected") are named explicitly; "absent" only as a whole word.
 
 **Tests.** 1 new test with 9 cases (fails on the old rule). `app/` 218 → 219 OK, `tests/` 209 OK. Demo rehearsal: HBCDD01 and HBCDD02 no longer "not hazardous".
+
+## 2026-12-08: Lab results: open lines first, decided lines fold away, the next line comes up (made at Tasnim's request, Ivan: to review)
+
+**Problem.** After approving a line it stayed where it was and the page kept it in place, so with 25 lines the inspector had to keep scrolling down to find the next open one. Tiring in a real report and in the demo.
+
+**Decision** (`app/static/index.html`, Lab results).
+- "To decide (n)" at the top holds only lines without a decision (still "Needs your attention" first, then "Certain links").
+- "Decided (n of total)" at the bottom, folded shut (it stays open if the inspector opened it). "Change decision" still works from there and moves the line back up.
+- After approve, link or reject, the page shows the next open line under the top bar, with its Approve button focused. After the last one: the first open line. When all are decided: "All n lines decided" with a link to the Source Records.
+- Unchanged: one decision per line, signed. No "approve all" (DPIA risk R2, over-trust); a test guards that.
+
+**Tests.** New `app/test_lab_page.py` (3 tests; the "next line" rule runs in Node, skipped when Node is missing). `app/` 219 → 222 OK, `tests/` 209 OK. Checked in a test James with 6 of 25 lines approved: 19 to decide on top, 6 in the folded pile.
