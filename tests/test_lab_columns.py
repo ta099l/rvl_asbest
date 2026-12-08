@@ -114,6 +114,45 @@ class PdfWithExtraColumns(unittest.TestCase):
                          [("M01", "Chrysotile 10%", "C-0001"), ("M02", "Not detected", "C-0002")])
 
 
+class CertificateForTheWholeReport(unittest.TestCase):
+    """Most lab reports have one certificate number above the table, not one per line (8 Dec 2026)."""
+
+    def test_a_certificate_above_the_table_belongs_to_every_line(self):
+        _, rows = parse_report("Certificate: DEMO-0001\n---\nM01 | White insulation | Chrysotile 10%\nM02 | Floor tile | Not detected")
+        self.assertEqual([r.extra["certificate"] for r in rows], ["DEMO-0001", "DEMO-0001"])
+
+    def test_a_certificate_column_always_wins(self):
+        _, rows = parse_report("Certificate: DEMO-0001\n" + TEXT.split("\n", 1)[1].replace("Report: L-TEST-1\n", ""))
+        self.assertEqual([r.extra["certificate"] for r in rows], ["C-0001", ""])
+
+
+class DemoLaboratoryLayout(unittest.TestCase):
+    """The layout Rolf tested with on 8 Dec: Sample | Source | Material | Simulated result, one certificate in the header.
+    James read 0 lines from it. Fictional values only."""
+
+    def test_the_demo_laboratory_layout_is_read(self):
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table
+        from james.extract import extract_lab_text
+        path = os.path.join(tempfile.mkdtemp(), "demo-lab.pdf")
+        st = getSampleStyleSheet()
+        rows = [["Sample", "Source", "Material", "Simulated result"],
+                ["MM-1", "B1", "Exhaust insulation", "Chrysotile 10-15%"],
+                ["MM-2", "B2", "Flange gasket", "Chrysotile 2-5%"],
+                ["MM-3", "B3", "Cable penetration seal", "Not detected"]]
+        SimpleDocTemplate(path, pagesize=A4).build([
+            Paragraph("DEMO LABORATORY (fictional)", st["Title"]),
+            Paragraph("Certificate: DEMO-2026-0001<br/>Project: 26 DEMO", st["Normal"]), Spacer(1, 12),
+            Table(rows, colWidths=[70, 60, 160, 150])])
+        _, got = parse_report(extract_lab_text(path).text)
+        self.assertEqual([(r.raw_id, r.desc, r.result) for r in got],
+                         [("MM-1", "Exhaust insulation", "Chrysotile 10-15%"), ("MM-2", "Flange gasket", "Chrysotile 2-5%"),
+                          ("MM-3", "Cable penetration seal", "Not detected")])          # "B1" is not glued onto the code
+        self.assertEqual({r.extra["source"] for r in got}, {"B1", "B2", "B3"})
+        self.assertEqual({r.extra["certificate"] for r in got}, {"DEMO-2026-0001"})
+
+
 class OldDatabaseFile(unittest.TestCase):
     def test_a_database_from_before_the_new_columns_is_upgraded(self):
         d = tempfile.mkdtemp()

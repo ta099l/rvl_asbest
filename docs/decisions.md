@@ -629,3 +629,15 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 - Unchanged: one decision per line, signed. No "approve all" (DPIA risk R2, over-trust); a test guards that.
 
 **Tests.** New `app/test_lab_page.py` (3 tests; the "next line" rule runs in Node, skipped when Node is missing). `app/` 219 → 222 OK, `tests/` 209 OK. Checked in a test James with 6 of 25 lines approved: 19 to decide on top, 6 in the folded pile.
+
+## 2026-12-08: More lab column names, and one certificate for the whole report (made at Tasnim's request; `james/extract.py` with Tasnim's consent, Ivan: to review)
+
+**Problem.** Rolf tested app.james.report with a fictional lab certificate (columns Sample | Source | Material | Simulated result, "Certificate: …" above the table). James read 0 lines: it finds the results table by its column names and knew neither "Material" nor "Simulated result". With those renamed, the unknown "Source" column (B1, B2) was glued onto the sample code ("MM-1 B1"), so the link would fail.
+
+**Decision.**
+- `james/extract.py`: "Material" is a description column; any header that ends in "result" ("Simulated result", "Test result", "Resultaat") is the result column; "Source" is a column of its own.
+- `ai/james_ai/linker.py`: a certificate above the table ("Certificate:", "Certificate number:", "Certificaat:") belongs to every line when the table has no certificate column. A certificate column always wins.
+
+**Tests.** 3 new tests in `tests/test_lab_columns.py`, one with a PDF in this layout (2 fail on the old code). `tests/` 209 → 212 OK, `app/` 222 OK. Both demo lab reports read as before.
+
+**To do.** app.james.report runs the old code: Ivan has to put this version on the server before Rolf can try again there.

@@ -70,12 +70,20 @@ def _group_lines(words: List[Word]) -> List[List[Word]]:
 # are joined first, so "analysisresult" and "analysismethod" stay two columns.
 HEADER_NAMES = {
     "id": "id", "sample": "id", "sampleid": "id", "samplenumber": "id", "sampleno": "id",
-    "description": "description", "materialuse": "description",
+    "description": "description", "materialuse": "description", "material": "description",
     "method": "method", "analysismethod": "method",
     "result": "result", "results": "result", "analysisresult": "result", "analysisresults": "result",
     "certificate": "certificate", "certificatenumber": "certificate", "certificateno": "certificate",
     "quantity": "quantity", "remarks": "remarks",
+    "source": "source", "sourceno": "source", "sourcenumber": "source",   # kept apart, never glued onto the sample code
 }
+RESULT_WORDS = ("result", "results", "resultaat")    # "Simulated result", "Test result": any header ending in result
+
+
+def _column(t: str) -> Optional[str]:
+    return HEADER_NAMES.get(t) or ("result" if t.endswith(RESULT_WORDS) else None)
+
+
 Columns = List[Tuple[float, str]]          # (left edge x, column name), left to right
 
 
@@ -94,7 +102,7 @@ def _header_cells(line: List[Word]) -> List[Tuple[float, str]]:
 def _find_columns(lines: List[List[Word]]) -> Optional[Tuple[int, Columns]]:
     """Return (header line index, columns) from the first line that has a description and a result header."""
     for i, ln in enumerate(lines):
-        cols = [(x - 3, HEADER_NAMES[t]) for x, t in _header_cells(ln) if t in HEADER_NAMES]
+        cols = [(x - 3, _column(t)) for x, t in _header_cells(ln) if _column(t)]
         names = [n for _, n in cols]
         if "description" in names and "result" in names:
             if names[0] != "id":                    # the first column holds the sample ID, named or not

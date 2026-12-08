@@ -150,13 +150,15 @@ def pct(x: float) -> str:
 # SampleNumber | CertificateNumber | AnalysisMethod | AnalysisResult | Remarks | Quantity.
 COLUMN_NAMES = {
     "id": "id", "sample": "id", "sampleid": "id", "samplenumber": "id", "sampleno": "id",
-    "description": "description", "materialuse": "description",
+    "description": "description", "materialuse": "description", "material": "description",
     "method": "method", "analysis": "method", "analysismethod": "method", "analysisfor": "method",
     "result": "result", "analysisresult": "result", "analysisresults": "result",
     "certificate": "certificate", "certificatenumber": "certificate", "certificateno": "certificate",
     "quantity": "quantity", "remarks": "remarks",
 }
 DEFAULT_COLUMNS = ["id", "description", "result"]
+REPORT_CERTIFICATE = ("certificate", "certificate no", "certificate no.", "certificate number", "certificaat",
+                      "certificaatnummer")
 
 
 def parse_columns(spec: str) -> List[str]:
@@ -202,6 +204,12 @@ def parse_report(text: str):
             extra = {k: v for k, v in cells.items() if k not in ("id", "description", "result")}
             rows.append(LabRow(len(rows), ln, cells.get("id", ""), cells.get("description", ""),
                                cells.get("result", ""), extra))
+    # One certificate for the whole report ("Certificate: DEMO-2026-FW01" above the table, no certificate
+    # column): it belongs to every line, as on most lab reports. A certificate column always wins.
+    whole = next((head[k] for k in REPORT_CERTIFICATE if head.get(k)), None)
+    if whole and "certificate" not in cols:
+        for r in rows:
+            r.extra = {**(r.extra or {}), "certificate": whole}
     return head, rows
 
 
