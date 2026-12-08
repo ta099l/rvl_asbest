@@ -490,6 +490,16 @@ class IhmReading(unittest.TestCase):
         self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["status"], "below")
         self.assertEqual(self.one("TBT 3200 mg/kg", code="AF-1")["key"], "tbt")             # TBT still works
 
+    def test_the_letters_nd_inside_a_word_are_not_a_not_detected_result(self):
+        """'and', 'found', 'band' once read as 'n.d.': HBCDD at 1500 mg/kg came out 'not hazardous' (8 Dec 2026)."""
+        f = self.one("Total HBCDD (a-, b- and g-HBCDD): 1500 mg/kg")
+        self.assertEqual((f["key"], f["status"]), ("hbcdd", "above"))
+        self.assertEqual(self.one("Chrysotile found in band 5%")["status"], "above")
+        for text in ("Asbest niet aangetoond", "Asbestos not detected", "No asbestos detected", "PCB n.d.",
+                     "PCB nd", "PCB N.D.", "Asbestos absent"):
+            with self.subTest(text=text):
+                self.assertEqual(self.one(text)["status"], "below")
+
     def test_a_percent_value_is_read_as_mg_per_kg(self):
         """1 % w/w = 10,000 mg/kg. A second number on the line must agree, and it can settle a comma."""
         f = self.one("Total Pb: 98.0% w/w (980,000 mg/kg)")

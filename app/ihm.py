@@ -43,7 +43,9 @@ PREFIX_HINT = {"M": "asbestos", "MM": "asbestos", "KM": "asbestos", "PBS": "pcb"
 # A result that names its own substance, e.g. "Zink (Zn) 18000 mg/kg". When that substance is not in
 # NAMES, it must not be guessed from the method or the sample code: zinc is not chromium-6.
 NAMED_SUBSTANCE = re.compile(r"[A-Za-z]{3,}\s*\([A-Z][a-z]?\)")
-NOT_DETECTED = re.compile(r"not\s+detected|n\.?d\.?\b|none\s+detected|absent", re.I)
+# "n.d." only as a word of its own: inside "and", "found" or "aangetoond" it is not a result (bug of 8 Dec 2026).
+NOT_DETECTED = re.compile(r"not\s+detected|\bno\s+(?:\w+\s+)?detected|niet\s+aangetoond|niet\s+gedetecteerd"
+                          r"|\bn\.?d\.?(?![a-z0-9])|none\s+detected|\babsent\b", re.I)
 DETECTED = re.compile(r"detected|present|positive", re.I)
 VALUE = re.compile(r"(<|≤|>|≥)?\s*(\d[\d.,]*)(?:\s*[–-]\s*(\d[\d.,]*))?\s*(%|mg/kg|ppm)", re.I)
 

@@ -609,3 +609,11 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 - Unchanged: a line with only "1,850 mg/kg" stays unclear.
 
 **Tests.** 1 new test with 9 cases (fails on the old code). `app/` 217 → 218 OK, `tests/` 209 OK. Rebuild: confirmed sources 8 → 15; the 10 still open are PCB "detected" without a value (3), an unclear comma without a % (5: Cr(VI), HBCDD ×2, TBT, cybutryne) and PAH/PFAS, which are not in Table A/B (2). All are for the inspector, by design.
+
+## 2026-12-08: "n.d." only counts as a word of its own (made at Tasnim's request, Ivan: to review)
+
+**Problem.** The rule for "not detected" also matched the letters "nd" inside ordinary words. "Total HBCDD (α-, β- **and** γ-HBCDD): 1,500 mg/kg" was read as not detected, so two HBCDD sources came out "not hazardous" in the rehearsal of the James Discovery demo. The same would happen with "found", "band", "sand". A wrong answer that looks right, turning a hazardous material into a harmless one (CLAUDE.md rule 2). The Dutch "Asbest niet aangetoond" was only recognised *because of* this bug ("aangetoo**nd**").
+
+**Decision** (`app/ihm.py`, `NOT_DETECTED`). "n.d." / "nd" counts only as a word of its own. "niet aangetoond", "niet gedetecteerd" and "no … detected" (Rolf's "No asbestos detected") are named explicitly; "absent" only as a whole word.
+
+**Tests.** 1 new test with 9 cases (fails on the old rule). `app/` 218 → 219 OK, `tests/` 209 OK. Demo rehearsal: HBCDD01 and HBCDD02 no longer "not hazardous".
