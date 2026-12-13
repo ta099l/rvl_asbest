@@ -733,6 +733,26 @@ The rule that stays: decisions are never erased. What was approved is withdrawn 
 
 **Files.** `james/store.py` (`_who_why`, `_because`), `app/server.py` (preview text), `app/static/index.html` (label, no check), `app/test_remove.py` (the "refused without a reason" tests now check that it works and the log line has no reason), `docs/report/05-dpia-quick-scan.md` and `docs/report/06-how-james-works.md` (+ PDFs). Tests: `app/` 255 → 256 OK, `tests/` 214 OK.
 
+## 2026-12-13: A calm Lab results page (Tasnim's design, Ivan: to review)
+
+**Change.** The Lab results page shows each line as one card with only what the inspector needs to decide. The card has a title ("Line 3 · M-03 → MM-3"), the result, one "why" sentence, the facts (source, certificate, photo), and the buttons Approve, "Link to another sample" and "Reject". A note is asked for only after "Link" or "Reject", and it is then required. The checks go behind "Details". Every line has one status: Approved (green), To review (no colour), Needs check (amber: notation, description, certificate, confidence or the AI step does not add up), No match (amber), Rejected and Withdrawn (grey). A line linked by hand shows as Approved with "Linked by hand to …". Colour means status only. One font, two weights, one radius, no shadows. The light theme is the default, with a dark theme. Both are built from the same CSS variables and every text pair meets WCAG AA (lowest contrast 5.06).
+
+**Technical text hidden.** The linker reason, "AI call failed", the "%" scores and the prompt fingerprints are no longer shown to inspectors. A team-only debug mode (Settings, off by default) shows them inside Details. A failed AI step is invisible to the inspector; the line keeps the rules' proposal and its normal status.
+
+**The "why" sentence** is built in `app/line_review.py` from facts the line already has: the code the lab wrote, the register, the linker's flags and the description score. It says "matches" only when the score is at least 0.5, "only partly matches" from 0.2, and otherwise "does not match".
+
+**Files.** `app/line_review.py` (new), `app/server.py` (the fields status, why and debug, and the counts to_review, needs_check and no_match; the decision routes are unchanged), `app/static/index.html` (tokens, Settings with theme and debug mode kept in localStorage, the new card, the table without the Analysis column), `app/render_cards.js` (new: renders the cards with the page's own code, for tests and screenshots), `app/test_line_review.py` (new, 13 tests: every sentence template, and no template says more than the facts), `app/test_lab_page.py` (5 new: no technical text with debug off, debug text only inside Details, the theme kept after a reload). Tests: `app/` 256 → 274 OK, `tests/` 214 → 214 OK.
+
+**Open for Ivan:** the other pages still use the old look (step 3, one page at a time after Tasnim's feedback). render_cards.js needs Node for its tests; without Node they skip.
+
+**Follow-up, 14 Dec (Tasnim's feedback on the live site).** The Settings panel looked messy: the general form styles made the theme list and the checkbox large and "Debug mode" broke over two lines. Now:
+- **Sun / moon button** in the top bar, next to Settings: a moon in the light theme ("Switch to dark theme"), a sun in the dark theme. One click switches; the choice is still remembered in the browser. The icons are inline SVG, with an aria-label and a tooltip.
+- **Settings panel** holds only Debug mode, on one line, with a small on/off switch (still a real checkbox, `role="switch"`) and the help text below it.
+- **Remove buttons** were grey text without a border. All five (photo, document, sample, source, lab report) now share one style: red text and a thin red border, light red on hover. The last button in the Remove and Delete-project dialogs is solid red, so the colour gets stronger step by step. Edit and Remove… sit side by side at the same height.
+- **Focus ring** (the frame that shows where the keyboard is) is now 2px in James's green instead of black, still at least 3:1 against the background.
+
+Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it sits next to Settings and the panel has no theme list; every Remove button has the same style and only the dialogs are solid red; the new colours meet WCAG AA in both themes). `app/` 290 → 294 OK, `tests/` 214 OK.
+
 ## 2026-12-14: RVL's new templates (V.01), English and Dutch, and an export that refuses instead of dropping (Tasnim's decision, Ivan: to review)
 
 **Change.** James now fills RVL's new final-draft templates "IHM 26-Studenten" V.01, one English and one Dutch. The report language is a choice per download, next to the download button (English by default). The file name ends in `_EN.odt` or `_NL.odt`. The Source Record layout is unchanged: the one from Rolf's sample report (about 15 fields). The new templates have a shorter 7-row record; side-by-side test pages for both layouts (both languages) went to Tasnim so she can ask Rolf which one he wants.

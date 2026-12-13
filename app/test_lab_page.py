@@ -61,5 +61,147 @@ class UploadIntoAnEmptyProject(unittest.TestCase):
         self.assertEqual((row["proposal"]["sample"], row["certificate"]), ("MM-1", "DEMO-0001"))
 
 
+def fictional_view():
+    """Three lab lines: one plain, one in older notation whose AI step failed, one with an unknown code."""
+    from app.server import Service
+    s = Service(":memory:")
+    oid = s.new_project({"name": "MV Test (fictitious)", "project": "26-T", "loc_port": "Testport", "kind": "Ship"})
+    for code, material, location in (("MM-1", "Exhaust insulation", "Engine room"), ("MM-2", "Floor tile", "Mess room")):
+        s.add_sample({"code": code, "source": "B1", "location": location, "material": material}, "T", oid)
+    rid = s.ingest("Demo lab (fictitious)", "Certificate: DEMO-0001\n---\nMM-1 | Exhaust insulation, engine room | Chrysotile 10%\n"
+                   "M-02 | Floor tile mess room | Asbestos not detected\nZM-7 | Window seal | Not detected", object_id=oid)
+    return s.view(rid, oid)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TechnicalTextOnlyInDebugMode(unittest.TestCase):
+    """Inspectors see one sentence per line; the team sees the linker and AI details inside Details, in debug mode."""
+    TECHNICAL = ["AI call failed", "NoRecordedAnswer", "rules (AI not used)", "Description agrees", "(100%)", "dda9ac4b"]
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.view = fictional_view()
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.file = Path(cls.dir.name) / "view.json"
+        cls.file.write_text(json.dumps(cls.view), encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def cards(self, debug):
+        out = subprocess.run(["node", str(Path(__file__).parent / "render_cards.js"), str(self.file), debug],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+
+    def test_the_data_really_contains_an_ai_failure(self):
+        self.assertIn("NoRecordedAnswer", json.dumps(self.view))
+
+    def test_debug_off_shows_no_technical_text(self):
+        for card in self.cards("off"):
+            for word in self.TECHNICAL:
+                self.assertNotIn(word, card)
+        self.assertIn("The lab wrote M-02 (older notation).", self.cards("off")[1])
+
+    def test_debug_on_shows_it_inside_details_only(self):
+        html = Path(self.dir.name) / "cards.html"
+        subprocess.run(["node", str(Path(__file__).parent / "render_cards.js"), str(self.file), "on", "light", str(html)],
+                       check=True)
+        cards = html.read_text(encoding="utf-8").split('<article class="prop"')[1:]
+        card = cards[1]                                      # the line whose AI step failed
+        details = card.index('<details class="line-details"')
+        for word in ("NoRecordedAnswer", "rules (AI not used)", "Description agrees"):
+            self.assertIn(word, card)
+            self.assertGreater(card.index(word), details, word)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class ThemeIsRemembered(unittest.TestCase):
+    """The theme and debug switches are kept in the browser (localStorage) and read back after a reload."""
+
+    def test_a_reload_reads_back_what_was_chosen(self):
+        write = re.search(r"function writePref\(.*\n", PAGE).group(0)        # a one-line function
+        script = js_function("readPref") + write + """
+            const store = { d: {}, getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.d[k] = String(v); } };
+            const out = [readPref(store, "james-theme", ["light", "dark"], "light")];     // first visit: light
+            writePref(store, "james-theme", "dark");
+            out.push(readPref(store, "james-theme", ["light", "dark"], "light"));          // after a reload: dark
+            store.setItem("james-theme", "purple");
+            out.push(readPref(store, "james-theme", ["light", "dark"], "light"));          // nonsense stored: light
+            out.push(readPref({ getItem() { throw new Error("blocked"); } }, "james-debug", ["on", "off"], "off"));
+            console.log(JSON.stringify(out));"""
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["light", "dark", "light", "off"])
+
+    def test_the_page_uses_the_stored_theme_and_debug_is_off_by_default(self):
+        self.assertIn('readPref(PREFS, "james-theme", ["light", "dark"], "light")', PAGE)
+        self.assertIn('readPref(PREFS, "james-debug", ["on", "off"], "off")', PAGE)
+        self.assertIn("document.documentElement.dataset.theme = theme", PAGE)
+
+
+def tokens(theme: str) -> dict:
+    """The colour variables of one theme: light is :root, dark adds its own on top."""
+    light = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", re.search(r":root \{(.*?)\n  \}", PAGE, re.S).group(1)))
+    if theme == "light":
+        return light
+    dark = re.search(r':root\[data-theme="dark"\] \{(.*?)\n  \}', PAGE, re.S).group(1)
+    return {**light, **dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", dark))}
+
+
+def contrast(a: str, b: str) -> float:
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+class TopBarAndRemove(unittest.TestCase):
+    """14 Dec 2026: a sun/moon button next to Settings, a calm Settings panel, and clear Remove buttons."""
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_the_button_shows_where_a_click_takes_you(self):
+        script = js_function("nextTheme") + js_function("themeButton") + """
+            console.log(JSON.stringify([nextTheme("light"), nextTheme("dark"), themeButton("light"), themeButton("dark")]));"""
+        nxt_l, nxt_d, light, dark = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True,
+                                                                check=True).stdout)
+        self.assertEqual((nxt_l, nxt_d), ("dark", "light"))
+        self.assertIn('aria-label="Switch to dark theme"', light)     # light theme: a moon (no circle)
+        self.assertNotIn("<circle", light)
+        self.assertIn('aria-label="Switch to light theme"', dark)     # dark theme: a sun (a circle with rays)
+        self.assertIn("<circle", dark)
+        for b in (light, dark):
+            self.assertIn('id="theme-toggle"', b)
+            self.assertIn('type="button"', b)
+
+    def test_the_button_sits_next_to_settings_and_the_panel_has_no_theme_list(self):
+        top = PAGE[PAGE.index('<div class="topbar-user">'):]
+        self.assertLess(top.index("${themeButton(theme)}"), top.index('<details class="settings">'))
+        self.assertNotIn('id="set-theme"', PAGE)
+        self.assertIn('role="switch" class="switch" id="set-debug"', PAGE)
+        self.assertIn('writePref(PREFS, "james-theme", theme)', js_function("wireTheme"))
+
+    def test_every_remove_button_looks_the_same_and_only_the_dialog_is_solid_red(self):
+        buttons = re.findall(r'<button class="([^"]*)" data-remove="(\w+)"', PAGE)
+        self.assertEqual(sorted(k for _, k in buttons), ["document", "lab_report", "photo", "sample", "source"])
+        self.assertEqual({c for c, _ in buttons}, {"remove"})
+        self.assertIn('<button class="danger-solid" id="remove-ok">', PAGE)
+        self.assertIn('<button class="danger-solid" id="delete-ok" disabled>', PAGE)
+
+    def test_the_new_colours_are_readable_in_both_themes(self):
+        for theme in ("light", "dark"):
+            t = tokens(theme)
+            with self.subTest(theme=theme):
+                self.assertGreaterEqual(contrast(t["bad"], t["surface"]), 4.5)        # Remove… text
+                self.assertGreaterEqual(contrast(t["bad"], t["bad-soft"]), 4.5)       # Remove… on hover
+                self.assertGreaterEqual(contrast(t["on-bad"], t["bad"]), 4.5)         # the solid red button
+                self.assertGreaterEqual(contrast(t["on-bad"], t["bad-hover"]), 4.5)
+                self.assertGreaterEqual(contrast(t["brand"], t["bg"]), 3)             # the focus ring
+                self.assertGreaterEqual(contrast(t["brand"], t["surface"]), 3)
+                self.assertGreaterEqual(contrast(t["text-2"], t["surface"]), 4.5)     # the sun / moon icon
+
+
 if __name__ == "__main__":
     unittest.main()

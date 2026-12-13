@@ -50,6 +50,7 @@ from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, fin
                      sum_quantities, table_line)
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
+from app import line_review                             # noqa: E402
 from james.store import (ASSESSMENTS, DOCUMENT_KINDS, EDITABLE, HM_PRESENT, LOCATION_PARTS, OBJECT_FIELDS,  # noqa: E402
                          PROJECT_INFO, ROW_TABLES, SOURCE_FIELDS, SOURCE_PHOTO_ACTIONS, Store)
 # The Source Record fields of Rolf's sample report (R4), sent to the bronbladen page as they are stored.
@@ -1268,6 +1269,7 @@ class Service:
         rep = self.store.db.execute("SELECT * FROM lab_report WHERE id=?", (rid,)).fetchone()
         decisions = self.store.current_decisions(rid)
         ship = self.store.object(rep["object_id"])["name"]
+        sampled = [s for s in reg if s.status != "not sampled"]
         rows = []
         for r, p in zip(self.store.rows(rid), run.response["proposals"]):
             n = r["idx"] + 1
@@ -1292,11 +1294,20 @@ class Service:
                      else "No certificate number"},
                 ]
             d = decisions.get(r["idx"])
+            kinds = line_review.flag_kinds(r["flags"])
+            dec = None if d is None else {"state": d["state"], "note": d["note"]}
+            found = findings(r["result"], r["method"] or "", raw, self.thresholds)
             rows.append({
                 "n": n, "idx": r["idx"], "raw_line": r["raw_line"], "raw_id": raw, "description": r["description"],
                 "result": r["result"], "method": r["method"] or "", "certificate": r["certificate"] or "",
                 "quantity": r["quantity"] or "", "remarks": r["remarks"] or "",
-                "findings": findings(r["result"], r["method"] or "", raw, self.thresholds),
+                "findings": found,
+                # what the inspector sees: one status and one sentence from facts only; the rest is for debug mode
+                "status": line_review.status(dec, sample, raw, r["description"] or "", p["confidence"], src,
+                                             r["certificate"] or "", found),
+                "why": line_review.why(raw, sample, kinds, r["description"] or "", sampled),
+                "debug": line_review.debug(p["reason"], src, r["method"] or "", p["confidence"], kinds, sample,
+                                           r["description"] or ""),
                 "proposal": {"sample": p["sample"], "confidence": p["confidence"], "label": label,
                              "reason": p["reason"], "source": src, "sent_to_ai": n in run.sent},
                 "chain": None if sample is None else {"sample": sample.id, "source": sample.source, "deck": sample.deck,
@@ -1309,7 +1320,11 @@ class Service:
         flags = self.flags(rid, rows, reg, shots)
         report = self.ihm_sections(rid, rows, reg_by, shots)
         total = len(rows)
+        open_rows = [r for r in rows if r["decision"] is None]
         counts = {"total": total,
+                  "to_review": sum(r["status"] == "to_review" for r in open_rows),
+                  "needs_check": sum(r["status"] == "needs_check" for r in open_rows),
+                  "no_match": sum(r["status"] == "no_match" for r in open_rows),
                   "certain": sum(r["proposal"]["label"] == "certain" for r in rows),
                   "check": sum(r["proposal"]["label"] == "check" for r in rows),
                   "none": sum(r["proposal"]["label"] == "none" for r in rows),
