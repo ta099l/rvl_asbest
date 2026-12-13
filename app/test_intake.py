@@ -86,7 +86,7 @@ class DeskResearch(unittest.TestCase):
         self.assertEqual((len(v["documents"]), len(v["consultation"]), v["desk_findings"]), (1, 1, []))
         page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("Not built yet", page)
-        card = page[page.index("function deskCard()"):page.index("function dashboardPage()")]
+        card = page[page.index("function deskStatus()"):page.index("const MISSING_WORDS")]          # was deskCard (dashboard of 14 Dec)
         for key in ("S.documents", "S.consultation", "S.desk_findings"):
             self.assertIn(key, card)
 

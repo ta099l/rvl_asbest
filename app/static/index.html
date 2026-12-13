@@ -146,10 +146,7 @@
   .topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
   a.brand { color: inherit; text-decoration: none; }
   .topbar-inner { display: flex; align-items: center; gap: var(--s-4); min-height: 56px; flex-wrap: wrap; padding-top: var(--s-2); padding-bottom: var(--s-2); }
-  .brand { display: flex; align-items: center; gap: var(--s-2); font-weight: 500; }
-  .brand-mark { width: 24px; height: 24px; border-radius: var(--r-sm); background: var(--brand); color: var(--on-brand);
-                display: grid; place-items: center; font-size: var(--fs-sm); font-weight: 500; }
-  .brand-sub { color: var(--text-3); font-weight: 400; font-size: var(--fs-sm); }
+  .brand { font-weight: 600; font-size: var(--fs-lg); letter-spacing: -0.01em; }     /* a text logo until there is a real one */
   .topbar-divider { width: 1px; height: 20px; background: var(--border); }
   .topbar-project { display: flex; align-items: center; gap: var(--s-2); }
   .topbar-project select { max-width: 320px; }
@@ -157,8 +154,7 @@
   .topbar-user input { width: 200px; }
   .topbar-user b { color: var(--text); font-weight: 500; }
 
-  .notice { border-bottom: 1px solid var(--border); background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-2); }
-  .notice .container { padding-top: 6px; padding-bottom: 6px; }
+  .app-foot { font-size: var(--fs-xs); color: var(--text-3); padding-top: var(--s-6); padding-bottom: var(--s-5); }
 
   main.container { padding-top: var(--s-5); padding-bottom: 96px; }
 
@@ -229,7 +225,7 @@
   .group-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
              margin: var(--s-5) 0 var(--s-2); }
   .group-h b { font-size: var(--fs-sm); font-weight: 500; }
-  .decided-pile > summary { cursor: pointer; list-style-position: inside; }
+  .decided-pile > summary { cursor: pointer; }
   .group-h span { font-size: var(--fs-xs); color: var(--text-3); }
   /* ---------- Lab line card (13 Dec 2026): status, one sentence, facts, actions, Details ---------- */
   .prop { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s-4); background: var(--surface); }
@@ -350,13 +346,45 @@
   .tab[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); }
   .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
            background: var(--warn-soft); color: var(--warn); font-size: var(--fs-xs); font-weight: 500; }
-  .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-4); margin-bottom: var(--s-5); }
-  .status { display: grid; gap: 2px; align-content: start; padding: var(--s-4); background: var(--surface); border: 1px solid var(--border);
-            border-radius: var(--r-md); color: var(--text); text-decoration: none; }
-  .status:hover { border-color: var(--border-strong); }
-  .status.done { box-shadow: inset 3px 0 0 var(--ok); }
-  .status.open { box-shadow: inset 3px 0 0 var(--warn); }
-  .status.todo b { color: var(--text-3); font-weight: 500; }
+  /* ---------- Dashboard (14 Dec 2026): a header, one "Next step", the steps as a checklist ---------- */
+  .dash-head { align-items: flex-end; }
+  .dash-meta { margin-top: var(--s-1); font-size: var(--fs-sm); color: var(--text-2); }
+  .next-step { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-5); }
+  .next-step .next-text { font-size: var(--fs-lg); font-weight: 500; color: var(--text); margin-top: 2px; }
+  .next-step .small { margin-top: 2px; }
+  .next-step button { flex: none; }
+  .next-step button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .next-step button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .steps-panel { padding: 0; overflow: hidden; }
+  ol.steps { list-style: none; margin: 0; padding: 0; }
+  ol.steps li + li { border-top: 1px solid var(--border); }
+  .step-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 16px; align-items: center; gap: var(--s-3);
+              padding: var(--s-3) var(--s-5); color: var(--text); text-decoration: none; }
+  .step-row:hover { background: var(--surface-2); }
+  .step-icon { display: grid; color: var(--text-3); }
+  .step-icon svg { width: 20px; height: 20px; }
+  .step-icon.done { color: var(--ok); }
+  .step-icon.attention { color: var(--warn); }
+  .step-main { display: grid; gap: 1px; min-width: 0; }
+  .step-main b { font-weight: 500; }
+  .step-main span { font-size: var(--fs-sm); color: var(--text-2); }
+  .step-status { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+  .step-status.attention { color: var(--warn); font-weight: 500; }
+  .step-row .chev { width: 16px; height: 16px; color: var(--text-3); }
+  .quiet-links { display: grid; gap: var(--s-2); margin-top: var(--s-4); }
+  details.quiet > summary { font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); cursor: pointer; width: max-content; padding: var(--s-1) 0; }
+  details.quiet > summary:hover { color: var(--text); }
+  details.quiet[open] { padding-bottom: var(--s-3); }
+  details.quiet > :not(summary) { margin-top: var(--s-2); }
+  @media (max-width: 640px) { .next-step { flex-direction: column; align-items: stretch; } .step-row { padding: var(--s-3) var(--s-4); } }
+  /* Every fold-open item gets the same drawn chevron instead of the browser's triangle (not the Settings button) */
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details:not(.settings) > summary::before { content: ""; display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 6px;
+    vertical-align: -1px; background: currentColor; opacity: .75; transition: transform .12s;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5l4.5 4.5L6 12.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5l4.5 4.5L6 12.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+  details[open]:not(.settings) > summary::before { transform: rotate(90deg); }
   details.fold > summary { padding: var(--s-4) var(--s-5); cursor: pointer; font-weight: 500; }
   details.fold[open] > summary { padding-bottom: var(--s-3); }
   .btn-link { font-size: var(--fs-sm); font-weight: 500; }
@@ -436,7 +464,6 @@
     .regform .wide, .form-grid .span-2, .form-section { grid-column: auto; }
     .topbar-project { width: 100%; }
     .topbar-project select { flex: 1; max-width: none; }
-    .brand-sub { display: none; }
     .log > div { grid-template-columns: 64px 1fr; }
     .log > div span { grid-column: 1 / -1; }
     .sig { grid-template-columns: minmax(0, 1fr); }
@@ -574,7 +601,7 @@ function localTime(ts) { return new Date(ts.replace(" ", "T") + "Z").toLocaleTim
 // #/projects  or  #/p/<object id>/<page>[/<report id>]. The open project lives in the URL of this
 // browser tab, so two windows can work on two projects, and back, forward and refresh just work.
 const PAGES = [["dashboard", "Dashboard"], ["upload", "Upload"], ["intake", "Intake"], ["desk-research", "Desk research"],
-               ["fieldwork", "Fieldwork"], ["lab", "Lab results"], ["bronbladen", "Bronbladen"], ["report", "Report"]];
+               ["fieldwork", "Fieldwork"], ["lab", "Lab results"], ["bronbladen", "Source records"], ["report", "Report"]];
 const WITH_REPORT = ["lab", "report"];       // pages that may name a lab report in the URL
 let route = { page: "projects", oid: null, rid: null };
 let loadSeq = 0;                             // only the newest page load may draw
@@ -687,7 +714,8 @@ function restoreDrafts() {
 
 // ---------- Drawing: top bar and tabs once per page, the page itself after every action ----------
 function draw() {
-  if (!$("#page")) $("#app").innerHTML = `<div class="sticky-head"><div id="top"></div><div id="tabs"></div><div id="batchbar"></div></div><main class="container" id="page"></main>`;
+  if (!$("#page")) $("#app").innerHTML = `<div class="sticky-head"><div id="top"></div><div id="tabs"></div><div id="batchbar"></div></div><main class="container" id="page"></main>
+    <footer class="app-foot container">Concept prototype · fictitious data only · the agent proposes, the inspector decides.</footer>`;
   renderBatch();
   drawTop(); drawTabs(); drawPage();
 }
@@ -730,7 +758,7 @@ function topbar() {
     : `<label for="inspector">Inspector</label><input id="inspector" class="${inspector ? "" : "need"}" placeholder="Your name (signs every decision)" value="${esc(inspector)}" autocomplete="name">`;
   return `<header class="topbar">
       <div class="container topbar-inner">
-        <a class="brand" href="#/projects"><span class="brand-mark" aria-hidden="true">J</span>James <span class="brand-sub">IHM lab agent</span></a>
+        <a class="brand" href="#/projects">James</a>
         <span class="topbar-divider" aria-hidden="true"></span>
         <div class="topbar-project">
           <label for="objpick" class="sr-only">Project</label>
@@ -744,8 +772,7 @@ function topbar() {
             <p class="small">For the project team only: shows the technical details of each lab line under Details.</p>
           </div></details></div>
       </div>
-    </header>
-    <div class="notice"><div class="container">Concept prototype · fictitious data only · the agent proposes, the inspector decides.</div></div>`;
+    </header>`;
 }
 function wireTheme() {
   const th = $("#theme-toggle");
@@ -790,7 +817,7 @@ function projectsPage() {
       : `<div class="empty">No projects yet. Start with "New project".</div>`}</div></section>
     ${(S.deleted_projects || []).length ? `<section class="panel">${panelHead("", "Deleted projects", "Read-only: one line per deleted project. Nothing else of these projects is kept.")}
       <div class="panel-body"><div class="table-frame tscroll"><table><thead><tr><th>Project number</th><th>Deleted by</th><th>When</th><th>What it held</th><th>Signed report</th></tr></thead><tbody>
-      ${S.deleted_projects.map(d => `<tr><td class="code">${esc(d.project)}</td><td>${esc(d.by)}</td><td>${new Date(d.at.replace(" ", "T") + "Z").toLocaleString("en-GB")}</td>
+      ${S.deleted_projects.map(d => `<tr><td class="code">${esc(d.project)}</td><td>${esc(d.by)}</td><td>${fmtStamp(d.at)}</td>
         <td class="small">${Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${esc(k)}`).join(", ") || "empty"}</td><td>${d.had_signed ? "yes" : "no"}</td></tr>`).join("")}
       </tbody></table></div></div></section>` : ""}`;
 }
@@ -817,55 +844,180 @@ const intakeValue = (k) => { if (route.page === "new") return ""; const o = S.ob
 const PROJECT_LOG = "(project)";
 
 // The Desk research tile: how many documents and consultations the project has (it used to be a placeholder).
-function deskCard() {
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const docs = (S.documents || []).filter(d => d.status !== "ask"), waiting = (S.documents || []).length - docs.length;
-  const cons = (S.consultation || []).length, finds = (S.desk_findings || []).length;
-  if (!docs.length && !cons && !waiting) return ["desk-research", "Nothing added yet", "Drawings, documents and consultations of the object.", "todo"];
-  const detail = waiting ? `${plural(waiting, "file")} waiting for your answer` : `${plural(finds, "desk finding")}`;
-  return ["desk-research", `${plural(docs.length, "document")} · ${plural(cons, "consultation")}`, detail, waiting ? "open" : "done"];
+// ---------- Step status (14 Dec 2026): one function per step. The dashboard and the step's own page use the same
+// function, so a number can never differ between two places. ----------
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+function intakeStatus() {
+  const missing = INTAKE_REQUIRED.filter(([k]) => !intakeValue(k)).map(f => f[1]);
+  return { total: INTAKE_REQUIRED.length, filled: INTAKE_REQUIRED.length - missing.length, missing };
 }
+function deskStatus() {
+  const all = S.documents || [], waiting = all.filter(d => d.status === "ask").length;
+  const cons = (S.consultation || []).length, finds = (S.desk_findings || []).length;
+  return { docs: all.length - waiting, waiting, cons, finds, empty: !all.length && !cons && !finds };
+}
+const MISSING_WORDS = { source: "without a source", deck: "without a deck", photo: "without a photo", drawing: "without a drawing position" };
+function fieldworkStatus(reg) {
+  const count = k => reg.filter(s => s.missing.includes(k)).length;
+  const parts = Object.keys(MISSING_WORDS).filter(k => count(k)).map(k => `${count(k)} ${MISSING_WORDS[k]}`);
+  const unknown = reg.filter(s => s.group && s.group.unknown).length;
+  if (unknown) parts.unshift(plural(unknown, "unknown code"));
+  return { samples: reg.length, gaps: parts.length > 0, text: parts.join(" · ") };
+}
+// What the link check really found, in plain words (the rules come from the server's link check)
+const LINK_WORDS = {
+  photo_unlinked: ["photo not linked", "photos not linked"],
+  source_no_photo: ["source without a photo", "sources without a photo"],
+  source_too_many: ["source with more than 4 photos", "sources with more than 4 photos"],
+  sample_no_source: ["sample without a source", "samples without a source"],
+  sample_no_result: ["sample without an approved result", "samples without an approved result"],
+  result_no_certificate: ["result without a certificate", "results without a certificate"],
+  code_not_in_register: ["lab code not in the register", "lab codes not in the register"],
+  same_sample_twice: ["sample registered twice", "samples registered twice"],
+  prefix_only: ["code pair to double-check", "code pairs to double-check"],
+};
+function linkSummary(issues) {
+  const list = Array.isArray(issues) ? issues : [], known = Object.keys(LINK_WORDS);
+  const n = rule => list.filter(i => i.rule === rule).length;
+  const parts = known.filter(n).map(k => `${n(k)} ${LINK_WORDS[k][n(k) === 1 ? 0 : 1]}`);
+  const other = list.filter(i => !known.includes(i.rule)).length;
+  if (other) parts.push(plural(other, "other link problem"));
+  const errors = list.filter(i => i.severity === "error").length;
+  return { total: list.length, errors, warnings: list.length - errors, text: parts.join(" · ") };
+}
+// Lab lines without a decision over ALL lab reports of the project (not only the selected one); the same numbers as
+// the badge on the Lab results tab. "No match" is counted for the selected report only (the Lab results counter).
+function labStatus() {
+  const reps = S.reports || [], open = reps.filter(r => r.open);
+  return { reports: reps.length, open: S.open_lines || 0, openReports: open.length, first: open[0] || null,
+           noMatch: S.report && S.report.counts ? S.report.counts.no_match || 0 : 0 };
+}
+function dashboardSteps() {
+  const it = intakeStatus(), dk = deskStatus(), fw = fieldworkStatus(S.register || []), lab = labStatus();
+  const ln = linkSummary(S.link_check), r = S.report;
+  const sources = Array.isArray(S.bronbladen) ? S.bronbladen.length : (S.sources || []).length;
+  const step = (id, name, state, status, text, extra) => ({ id, name, state, status, text, ...(extra || {}) });
+  return [
+    step("intake", "Project details", it.filled === it.total ? "done" : "todo", it.filled === it.total ? "Done" : "To do",
+      it.filled === it.total ? `All ${it.total} report fields filled`
+        : `${plural(it.total - it.filled, "report field")} missing: ${it.missing.slice(0, 3).join(", ")}${it.missing.length > 3 ? ` and ${it.missing.length - 3} more` : ""}`,
+      { missing: it.total - it.filled }),
+    step("desk-research", "Desk research", dk.waiting ? "attention" : dk.empty ? "todo" : "done",
+      dk.waiting ? "Needs check" : dk.empty ? "To do" : "Done",
+      dk.waiting ? `${plural(dk.waiting, "file")} to sort: lab report or drawing?`
+        : dk.empty ? "No drawings, documents or consultations yet"
+        : [dk.docs && plural(dk.docs, "document"), dk.cons && plural(dk.cons, "consultation"), dk.finds && plural(dk.finds, "finding")].filter(Boolean).join(" · "),
+      { waiting: dk.waiting }),
+    step("fieldwork", "Fieldwork", !fw.samples ? "todo" : fw.gaps ? "attention" : "done",
+      !fw.samples ? "To do" : fw.gaps ? "Needs check" : "Done",
+      !fw.samples ? "No samples registered yet" : `${plural(fw.samples, "sample")}${fw.gaps ? " · " + fw.text : ", all complete"}`,
+      { gaps: fw.text }),
+    step("lab", "Lab results", !lab.reports ? "todo" : lab.open ? "attention" : "done",
+      !lab.reports ? "To do" : lab.open ? `${lab.open} to review` : "Done",
+      !lab.reports ? "No lab report yet"
+        : lab.open ? `${plural(lab.open, "line")} without a decision${lab.reports > 1 ? ` (in ${lab.openReports} of ${lab.reports} lab reports)` : ""}`
+        : `Every line decided${lab.reports > 1 ? ` in all ${lab.reports} lab reports` : ""}`,
+      { rid: lab.first ? lab.first.id : null, report: lab.first, open: lab.open }),
+    step("bronbladen", "Source records", ln.total ? "attention" : !sources ? "todo" : "done",
+      ln.total ? "Needs check" : !sources ? "To do" : "Done",
+      ln.total ? ln.text : !sources ? "No sources yet" : `${plural(sources, "source")}, all links complete`, { links: ln.text }),
+    step("report", "Report", !r ? "todo" : r.signed ? (ln.errors ? "attention" : "done") : "todo",
+      !r ? "To do" : r.signed ? (ln.errors ? "Needs check" : "Final") : "Draft",
+      !r ? "Needs a lab report first" : r.signed ? (ln.errors ? "Signed, but links are broken: the file stays a draft" : "Signed and final")
+        : "Not signed yet"),
+  ];
+}
+// The most urgent open step. A problem (amber) first, in this order; otherwise the first step not started, in
+// working order; otherwise the report. Exception: lab lines with No match while the fieldwork is incomplete point
+// to Fieldwork, because those lines cannot be linked until the samples exist.
+const URGENCY = ["lab", "bronbladen", "fieldwork", "desk-research", "intake", "report"];
+function nextStep(steps, noMatch) {
+  const by = id => steps.find(x => x.id === id), fw = by("fieldwork");
+  if (noMatch && fw.state !== "done")
+    return { id: "fieldwork", text: "Register the missing samples, then review the lab lines.",
+             detail: `${plural(noMatch, "lab line")} found no sample in the register.`, button: "Open fieldwork" };
+  const urgent = URGENCY.map(by).find(x => x.state === "attention");
+  if (urgent) return NEXT_TEXT[urgent.id].attention(urgent);
+  const todo = steps.find(x => x.state === "todo" && x.id !== "report");
+  if (todo) return NEXT_TEXT[todo.id].todo(todo);
+  const rep = by("report");
+  if (rep.status === "Draft")
+    return { id: "report", ready: true, text: "Ready to sign.", detail: "Every step is done. Check the report and sign it.", button: "Open the report" };
+  if (rep.status === "Final")
+    return { id: "report", text: "The report is signed and final.", detail: "Download it on the Report page.", button: "Open the report" };
+  return { id: "lab", text: "Upload the lab report.", detail: "James reads it and proposes a link for every line.", button: "Upload files", page: "upload" };
+}
+const NEXT_TEXT = {
+  lab: { attention: x => ({ id: "lab", rid: x.rid, button: "Review lab lines",
+           text: `${plural(x.report.open, "lab line")} in ${x.report.report_ref || x.report.label} still need${x.report.open === 1 ? "s" : ""} a decision.`,
+           detail: x.open > x.report.open ? `${plural(x.open, "line")} without a decision over all lab reports.` : "" }),
+         todo: () => ({ id: "lab", page: "upload", text: "Upload the lab report.", detail: "James reads it and proposes a link for every line.", button: "Upload files" }) },
+  bronbladen: { attention: x => ({ id: "bronbladen", text: "Fix the source records.", detail: x.links, button: "Open source records" }),
+                todo: () => ({ id: "bronbladen", text: "Complete the source records.", detail: "", button: "Open source records" }) },
+  fieldwork: { attention: x => ({ id: "fieldwork", text: "Complete the fieldwork.", detail: x.gaps, button: "Open fieldwork" }),
+               todo: () => ({ id: "fieldwork", text: "Register the samples from site.", detail: "Every sample with its source, location, photo and drawing position.", button: "Open fieldwork" }) },
+  "desk-research": { attention: x => ({ id: "desk-research", text: `Sort ${plural(x.waiting, "file")}: lab report or drawing?`, detail: "", button: "Open desk research" }),
+                     todo: () => ({ id: "desk-research", text: "Add the desk research.", detail: "Drawings, documents and consultations of the object.", button: "Open desk research" }) },
+  intake: { attention: x => NEXT_TEXT.intake.todo(x),
+            todo: x => ({ id: "intake", text: "Fill in the project details.", detail: x.text, button: "Open project details" }) },
+  report: { attention: () => ({ id: "bronbladen", text: "Fix the broken links.", detail: "The signed report stays a draft until they are fixed.", button: "Open source records" }),
+            todo: () => ({ id: "report", text: "Open the report.", detail: "", button: "Open the report" }) },
+};
+// Dates as "1 Jan 2027". Text the inspector typed is only shown that way when it clearly is a date; it is saved as typed.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_WORDS = { jan: 0, feb: 1, mar: 2, mrt: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11 };
+function fmtDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
+function fmtStamp(ts) { const d = new Date(ts.replace(" ", "T") + "Z"); return `${fmtDate(d)}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; }
+function showDate(text) {
+  const t = String(text || "").trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${+m[3]} ${MONTHS[+m[2] - 1] || m[2]} ${m[1]}`;
+  m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
+  if (m && +m[2] >= 1 && +m[2] <= 12) return `${+m[1]} ${MONTHS[+m[2] - 1]} ${m[3]}`;
+  m = t.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/);
+  if (m && m[2].toLowerCase() in MONTH_WORDS) return `${+m[1]} ${MONTHS[MONTH_WORDS[m[2].toLowerCase()]]} ${m[3]}`;
+  return t;
+}
+const STEP_ICON = {
+  done: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 10.3l2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  attention: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 5.8v5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14" r="1.1" fill="currentColor"/></svg>',
+  todo: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.6 2.4"/></svg>',
+};
+const CHEVRON = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function dashboardPage() {
-  const o = S.object, r = S.report, reg = S.register, n = S.open_lines || 0;
-  const filled = INTAKE_REQUIRED.filter(([k]) => intakeValue(k)).length, gaps = reg.filter(s => s.missing.length).length;
-  const unknownCodes = reg.filter(s => s.group && s.group.unknown).length;
-  const cards = [
-    ["upload", "Drop all files", "Lab reports, photos and drawings of the survey in one go; James sorts and reads them.", "todo"],
-    ["intake", `${filled} of ${INTAKE_REQUIRED.length} report fields filled`, "Assignment, project, vessel and survey location.", filled === INTAKE_REQUIRED.length ? "done" : "open"],
-    deskCard(),
-    ["fieldwork", `${reg.length} sample${reg.length === 1 ? "" : "s"} registered`, !reg.length ? "Register the samples from site"
-      : [unknownCodes ? `${unknownCodes} with an unknown code` : "", gaps ? `${gaps} with missing fields` : "No missing fields"].filter(Boolean).join(" · "),
-      reg.length && !gaps && !unknownCodes ? "done" : "open"],
-    ["lab", `${S.reports.length} lab report${S.reports.length === 1 ? "" : "s"}`, !S.reports.length ? "No lab report yet" : n ? `${n} line${n === 1 ? "" : "s"} without a decision` : "Every line decided", S.reports.length && !n ? "done" : "open"],
-    ["bronbladen", !Array.isArray(S.link_check) ? "Link check" : S.link_check.length ? `${S.link_check.length} link issue${S.link_check.length === 1 ? "" : "s"}` : "All links complete",
-     `${(S.photos || []).filter(p => p.file).length} photo${(S.photos || []).filter(p => p.file).length === 1 ? "" : "s"} with a file`,
-     Array.isArray(S.link_check) && !S.link_check.length ? "done" : "open"],
-    ["report", r ? (r.signed ? "Final (signed)" : "Draft") : "No report yet", r ? `${esc(r.ref || r.label)}: ${r.counts.decided} of ${r.counts.total} lines decided` : "Needs a lab report first", r && r.signed ? "done" : "open"],
-  ].map(([id, value, detail, state]) => `<a class="status ${state}" href="${href(id, o.id, currentReport)}">
-      <span class="eyebrow">${PAGES.find(p => p[0] === id)[1]}</span><b>${value}</b><span class="small">${detail}</span></a>`).join("");
+  const o = S.object, r = S.report, steps = dashboardSteps(), next = nextStep(steps, labStatus().noMatch);
+  const reportWord = !r ? "No report yet" : steps[5].status === "Final" ? "Report final" : "Report draft";
+  const meta = [o.site, o.survey_date ? showDate(o.survey_date) : "", reportWord].filter(Boolean).map(esc).join(" · ");
+  const rows = steps.map(x => `<li><a class="step-row ${x.state}" href="${href(x.id, o.id, x.rid || currentReport)}">
+      <span class="step-icon ${x.state}">${STEP_ICON[x.state]}</span>
+      <span class="step-main"><b>${x.name}</b><span>${esc(x.text)}</span></span>
+      <span class="step-status ${x.state}">${esc(x.status)}</span>${CHEVRON}</a></li>`).join("");
   const c = r ? r.counts : null;
-  return `<div class="page-head">
-      <div><div class="crumb">Project ${esc(o.project)}</div><h1>${esc(o.name)}</h1></div>
-      <dl class="meta">
-        <div><dt>Object code</dt><dd>${esc(o.ref || "–")}</dd></div>
-        <div><dt>Type</dt><dd>${esc(o.kind || "–")}</dd></div>
-        <div><dt>Survey location</dt><dd>${esc(o.site || "–")}</dd></div>
-        <div><dt>Survey date</dt><dd>${esc(o.survey_date || "–")}</dd></div>
-      </dl>
+  return `<div class="page-head dash-head">
+      <div><div class="crumb">Project ${esc(o.project)}${o.kind ? " · " + esc(o.kind) : ""}</div><h1>${esc(o.name)}</h1>
+        ${meta ? `<p class="dash-meta">${meta}</p>` : ""}</div>
+      <button id="dash-upload">Upload files</button>
     </div>
-    <div class="status-grid">${cards}</div>
-    <details class="panel fold">
-      <summary>History of this object <span class="small">· approved results saved per version, so the next survey can compare</span></summary>
-      <div class="panel-body">${historyTable()}</div>
-      <div class="panel-foot"><button id="save-history" ${c && c.linked && !r.practice ? "" : "disabled"}>Save approved lines${r ? " of " + esc(r.ref || r.label) : ""} to the history</button></div>
-    </details>
-    <details class="panel fold">
-      <summary>Audit log <span class="small">· ${r ? esc(r.ref || r.label) + ", every action with a time, append-only" : "no lab report yet"}</span></summary>
-      <div class="panel-body"><div class="log">${r && r.audit.length ? r.audit.map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.text)}</span></div>`).join("") : `<div class="empty">Nothing logged yet.</div>`}</div></div>
-    </details>`;
+    <section class="panel next-step${next.ready ? " ready" : ""}" aria-labelledby="next-h">
+      <div><div class="eyebrow" id="next-h">Next step</div><p class="next-text">${esc(next.text)}</p>${next.detail ? `<p class="small">${esc(next.detail)}</p>` : ""}</div>
+      <button class="primary" id="next-go" data-page="${next.page || next.id}" data-rid="${next.rid || ""}">${esc(next.button)}</button>
+    </section>
+    <section class="panel steps-panel" aria-label="Steps"><ol class="steps">${rows}</ol></section>
+    <div class="quiet-links">
+      <details class="quiet"><summary>View history</summary>
+        <p class="small">Approved results saved per version, so the next survey can compare.</p>${historyTable()}
+        <div class="actions" style="margin-top:12px"><button id="save-history" ${c && c.linked && !r.practice ? "" : "disabled"}>Save the approved lines to the history</button></div>
+      </details>
+      <details class="quiet"><summary>View audit log</summary>
+        <p class="small">${r ? `Lab report ${esc(r.ref || r.label)}: every action with a time, append-only.` : "No lab report yet."}</p>
+        <div class="log">${r && r.audit.length ? r.audit.map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.text)}</span></div>`).join("") : `<div class="empty">Nothing logged yet.</div>`}</div>
+      </details>
+    </div>`;
 }
 function wireDashboard() {
   const sh = $("#save-history"); if (sh) sh.onclick = () => { if (needName()) return; post("/api/save-history", { report_id: currentReport, by: inspector }).catch(() => {}); };
+  const up = $("#dash-upload"); if (up) up.onclick = () => go(href("upload"));
+  const nx = $("#next-go"); if (nx) nx.onclick = () => go(href(nx.dataset.page, route.oid, nx.dataset.rid ? +nx.dataset.rid : currentReport));
 }
 
 function intakePage(isNew) {
@@ -880,7 +1032,8 @@ function intakePage(isNew) {
       <details class="more"><summary>More</summary><div class="form-grid">${more.map(field).join("")}</div></details></div>`).join("");
   return (isNew ? `<div class="page-head"><div><div class="crumb">James</div><h1>New project</h1>
         <p class="panel-desc">Fill in the assignment, project, vessel and survey location. Vessel name, RVL project number and the port or country are needed to save.</p></div></div>`
-      : pageHead("Intake", "The project details for the title page of the IHM report. Every change is signed and logged."))
+      : pageHead("Intake", "The project details for the title page of the IHM report. Every change is signed and logged.",
+                 `<span class="small">${esc(dashboardSteps()[0].text)}</span>`))
     + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)">${sections}
       <div class="actions" style="margin-top:16px"><button class="primary" id="in-save">${isNew ? "Create project" : "Save intake"}</button></div>
       ${log ? `<div class="log" style="margin-top:20px"><span class="log-title">Latest changes to the project details</span>${log}</div>` : ""}
@@ -1046,7 +1199,7 @@ function summaryLines(results) {
     lines.push({ text: `${ph.length} photo${ph.length === 1 ? "" : "s"}: ${linked} linked, ${ph.length - linked} need${ph.length - linked === 1 ? "s" : ""} you`, button: "Review photos", fix: { page: "fieldwork", photos: true } }); }
   const dr = results.filter(r => r.kind === "drawing").length;
   if (dr) lines.push({ text: `${dr} drawing${dr === 1 ? "" : "s"} filed`, button: "Open desk research", go: href("desk-research") });
-  if (Array.isArray(S.link_check)) lines.push({ text: S.link_check.length ? `Link check: ${S.link_check.length} issue${S.link_check.length === 1 ? "" : "s"}` : "Link check: all links complete", button: "Open bronbladen", go: href("bronbladen") });
+  if (Array.isArray(S.link_check)) lines.push({ text: linkSummary(S.link_check).total ? `Link check: ${linkSummary(S.link_check).text}` : "Link check: all links complete", button: "Open source records", go: href("bronbladen") });
   return lines;
 }
 function uploadPage() {
@@ -1196,11 +1349,11 @@ function issueList(issues, attr) {
     ${i.fix.confirm ? `<button data-confirm="${n}">Mark as checked</button>` : `<button class="primary" ${attr}="${n}">Fix</button>`}</div>`).join("")}</div>`;
 }
 function bronbladenPage() {
-  const head = pageHead("Bronbladen", "One Source Record per source, laid out as in the IHM report. Lab values come only from approved lab lines. Changes save by themselves.");
-  if (!Array.isArray(S.bronbladen)) return head + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)"><div class="empty">The bronbladen need the James app.</div></div></section>`;
-  const issues = S.link_check || [], errors = issues.filter(i => i.severity === "error").length;
+  const head = pageHead("Source records", "One Source Record per source, laid out as in the IHM report. Lab values come only from approved lab lines. Changes save by themselves.");
+  if (!Array.isArray(S.bronbladen)) return head + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)"><div class="empty">The source records need the James app.</div></div></section>`;
+  const issues = S.link_check || [], ls = linkSummary(issues);
   const check = `<details class="panel fold" id="linkcheck"><summary>Link check: ${issues.length
-      ? `${issues.length} issue${issues.length === 1 ? "" : "s"} <span class="small">· ${errors} to fix, ${issues.length - errors} to check</span>`
+      ? `${esc(ls.text)} <span class="small">· ${ls.errors} to fix, ${ls.warnings} to check</span>`
       : `all links complete`}</summary><div class="panel-body">${issues.length ? issueList(issues, "data-fix")
       : `<div class="callout ok"><b>All links complete.</b> Every photo, source, sample, lab result and certificate is linked.</div>`}</div></details>`;
   const list = S.bronbladen, b = currentSource();
@@ -1240,7 +1393,7 @@ function bronblad(b) {
                : `<div class="ph-missing">Photo missing<span class="small">no file yet</span></div>`}
       <figcaption><label class="bb-foto">Foto ${esc(p.photo_no)} |<input class="bb-photo-desc" data-id="${p.id}" value="${esc(p.description)}" placeholder="Description"></label></figcaption></figure>`).join("")}</div>
     ${more > 0 || showAllPhotos.has(b.no) && b.photos.length > 4 ? `<button class="ghost" id="bb-more">${more > 0 ? `+${more} more: show all ${b.photos.length} photos` : "Show the first 4 only"}</button>` : ""}
-    ${b.too_many_photos ? `<div class="callout warn" style="margin-top:8px">A bronblad holds at most 4 photos; this source has ${b.photo_files}. Unlink the extra ones on <button class="linkish" id="bb-photos-fix">Fieldwork</button>.</div>` : ""}`
+    ${b.too_many_photos ? `<div class="callout warn" style="margin-top:8px">A source record holds at most 4 photos; this source has ${b.photo_files}. Unlink the extra ones on <button class="linkish" id="bb-photos-fix">Fieldwork</button>.</div>` : ""}`
     : none("No photos linked to this source yet.");
   const title = b.application || prop.application || "";
   return `<div class="panel-head bb-head"><div><div class="eyebrow">${esc(b.group_label)} · ${i + 1} of ${list.length}${b.display_no && b.display_no !== b.no ? ` · stored as ${esc(b.no)}` : ""}</div><h2>Source ${esc(b.display_no || b.no)}${title ? " – " + esc(title) : ""}</h2></div>
@@ -1556,7 +1709,7 @@ function registration() {
   const regLog = S.register_log.filter(e => e.code !== PROJECT_LOG);     // project details show on Intake
   const log = regLog.slice(-5).reverse().map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.code)} ${esc(e.action)}: ${esc(e.detail)}</span></div>`).join("");
   return `<section class="panel">
-    ${panelHead("Step 1", "Sources and samples", "What the inspector records on site: every sample with its source, location, material, photo and drawing position. A place that could not be sampled is registered too, with the reason. A sample code never changes once registered; every change is logged. The tabs are views on one register: the code decides the tab, and the tab matches the section of the IHM report.", `<span class="small">${reg.length} registered</span>`)}
+    ${panelHead("Step 1", "Sources and samples", "What the inspector records on site: every sample with its source, location, material, photo and drawing position. A place that could not be sampled is registered too, with the reason. A sample code never changes once registered; every change is logged. The tabs are views on one register: the code decides the tab, and the tab matches the section of the IHM report.", `<span class="small">${esc(dashboardSteps()[2].text)}</span>`)}
     <div class="panel-body">
       ${warn}
       ${tabsHtml}
@@ -1603,7 +1756,7 @@ const missing = (v) => v ? esc(v) : '<span class="miss">missing</span>';
 
 function reportCard(r) {
   const m = r.ihm, signed = r.signed;
-  const linkIssues = (S.link_check || []).length, linkErrors = (S.link_check || []).filter(i => i.severity === "error").length;
+  const ls = linkSummary(S.link_check), linkIssues = ls.total, linkErrors = ls.errors;
   const empty = (t) => `<div class="empty">${t}</div>`;
   const insp = (v) => v ? esc(v) : '<span class="small">inspector</span>';
   const project = tbl(["Project Information", "Details"], m.project.map(([k, v]) => [esc(k), v ? esc(v) : '<span class="small">–</span>']));
@@ -1651,7 +1804,7 @@ function reportCard(r) {
         "Laid out like the RVL IHM template. Classification, Part I list and thresholds are proposals the inspector checks. " + esc(S.thresholds_note || ""),
         `<div class="actions"><span class="pill ${signed && !linkErrors ? "p-approved" : "p-check"}">${signed && !linkErrors ? "Final" : "Draft"}</span>${r.practice ? "" : `<label class="small" for="export-lang">Report language</label><select id="export-lang"><option value="en" selected>English</option><option value="nl">Nederlands</option></select><button id="export" class="primary">${signed && !linkErrors ? "Download IHM report (.odt)" : "Export as draft (.odt)"}</button>`}</div>`)}
     ${Array.isArray(S.link_check) ? `<div class="panel-body" style="padding-bottom:0"><div class="callout ${linkIssues ? "warn" : "ok"}">${linkIssues
-        ? `<b>Link check: ${linkIssues} issue${linkIssues === 1 ? "" : "s"}</b> (${linkErrors} to fix). ${linkErrors ? "The export stays a draft until they are fixed." : ""} <button class="linkish" id="to-bronbladen">Open the bronbladen</button>`
+        ? `<b>Link check: ${linkIssues} issue${linkIssues === 1 ? "" : "s"}</b> (${linkErrors} to fix). ${linkErrors ? "The export stays a draft until they are fixed." : ""} <button class="linkish" id="to-bronbladen">Open the source records</button>`
         : "<b>Link check: all links complete.</b>"}</div></div>` : ""}
     <div class="panel-body">
       <p class="small">The download is RVL's IHM template filled with the approved lines${signed ? "" : ", marked as DRAFT until it is signed"}. Word and LibreOffice open .odt files. Other chapters (desk research, consultation, VSCP) stay for the surveyor to write.</p>

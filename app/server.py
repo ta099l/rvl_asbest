@@ -713,7 +713,7 @@ class Service:
             elif n == 0:
                 add("source_no_photo", "error", f"Source {no} has no photo yet" + (f" ({', '.join(codes)})." if codes else "."), fix, source=no)
             elif n > 4:
-                add("source_too_many", "error", f"Source {no} has {n} photos; a bronblad holds at most 4. Unlink the extra ones.", fix, source=no)
+                add("source_too_many", "error", f"Source {no} has {n} photos; a source record holds at most 4. Unlink the extra ones.", fix, source=no)
         for s in reg:
             if not (s.source or "").strip():
                 add("sample_no_source", "error", f"Sample {s.id} has no source number.",
@@ -1195,10 +1195,15 @@ class Service:
             reg = self.store.register(oid)
             sources = self.store.sources(oid)
             shots = self.photos_with_file(oid, reg)
-            # lab lines without a decision, over every report of this project (badge on the Lab results tab)
-            open_lines = self.store.db.execute(
-                "SELECT COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
-                "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id)", (oid,)).fetchone()[0]
+            # lab lines without a decision, per report and over every report of this project (the badge on the
+            # Lab results tab and the dashboard both use these; the total is the sum, so they cannot disagree)
+            per_report = dict(self.store.db.execute(
+                "SELECT r.report_id, COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
+                "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id) "
+                "GROUP BY r.report_id", (oid,)).fetchall())
+            for r in reports:
+                r["open"] = per_report.get(r["id"], 0)
+            open_lines = sum(per_report.values())
             out = {"object": obj,
                    "objects": [{"id": o["id"], "name": o["name"], "project": o["project"]} for o in self.store.objects()],
                    "deleted_projects": self.store.deletions(),
