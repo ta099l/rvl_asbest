@@ -709,3 +709,18 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Tests.** 9 new tests in `app/test_remove.py` (32 in all): deleting A leaves B and its files untouched; no row or file of A remains; one deletion_log line with counts and no vessel name; a wrong or missing number or name deletes nothing; a signed project warns and is logged; a deleted number is never reused; the fallback and the demo come back; a second inspector gets 410 with who and when (over HTTP, including the preview route). `app/` 246 → 255 OK, `tests/` 214 OK. Checked in a test James on port 8001 with the Zeemeeuw kit: 23 files and both folders gone, the demo project untouched, the second window got the message, Deleted projects shows the line. An older database file gets the new table automatically.
 
 **Found during the check:** the preview route crashed (no report number set), because the tests called the code directly. Fixed, and the HTTP test now also calls the preview route.
+
+## 2026-12-13: Removing mistakes, phase 4: documents, and an overview of the four phases (Ivan: to review)
+
+**Overview for Ivan's review.** Rolf asked (13 Dec) to delete projects and remove mistakes. Built in three phases on `tasnim/ai`, each with its own entry above and its own commit:
+1. Remove a photo, a document or drawing, a lab report (soft removal when it has decisions) — commit `7313724`.
+2. Remove a sample or a source; the Unlinked photos list; numbers and codes never reused — commit `6e69890`.
+3. Delete a whole project with a typed project number; the Deleted projects list; a second window told who deleted it — commit `0498551`.
+
+The rule that stays: decisions are never erased. What was approved is withdrawn by a new logged decision; what is in a signed report cannot be removed. Every removal needs a named inspector and a reason, and writes one log line without file content.
+
+**Documents updated.**
+- `docs/report/05-dpia-quick-scan.md` (+ PDF): risk R7 down from High to Medium (deletion by hand exists; retention periods still open); new section 8 "Removing and deleting"; open questions for Rolf: retention period for signed reports, how long the deleted-projects list is kept, how a signed report should be corrected; backups: "removed from James at once, removed from backups when they expire after a period still to be set (to confirm with Ivan)".
+- `docs/report/06-how-james-works.md` (+ PDF): version 2 with section 6 "Removing mistakes and deleting a project"; the screen table, the certificate (read from the top of a lab report since 8 Dec) and the smoke-detector route (since 7 Dec) brought up to date.
+
+**Open for Ivan:** the backup and snapshot retention period (for the DPIA); review of the six removal-related app/ and james/ changes; putting this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).

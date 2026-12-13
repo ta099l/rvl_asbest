@@ -1,6 +1,6 @@
 # How James works: what it fills in, and what you still type
 
-Version 1, 7 December 2026 · Tasnim (with Claude Code) · For Rolf van Leeuwen (RVL Asbest) and the project team
+Version 2, 13 December 2026 (new: removing mistakes and deleting a project, section 6) · Tasnim (with Claude Code) · For Rolf van Leeuwen (RVL Asbest) and the project team
 
 **In one sentence:** you enter what you saw on site once, you upload the lab report, photos and drawings, and James builds the IHM report from that. It proposes every link from lab result to sample to source, and nothing is final until a named inspector approves it.
 
@@ -22,12 +22,12 @@ The **Dashboard** shows at any moment what is done and what still needs you.
 
 | Screen | What it is for | What James does by itself | What you do |
 | --- | --- | --- | --- |
-| New project / Intake | Title page and project details | Copies the vessel details from an earlier survey with the same IMO number | Type the client, project number, vessel, survey period and location (16 fields marked "in the report") |
-| Fieldwork | The register of samples and sources | Proposes the next free code in each group (MM-1, MM-2 ...); puts each code in its substance group; warns about unknown codes and about codes that differ only by prefix (MM-12 / HM-12) | Register each sample: source, deck, location, part, material, drawing position, quantity, condition. A place you could not sample is registered too, with the reason |
+| New project / Intake | Title page and project details | Copies the vessel details from an earlier survey with the same IMO number | Type the client, project number, vessel, survey period and location (16 fields marked "in the report"). At the bottom: "Delete this project…" (section 6) |
+| Fieldwork | The register of samples and sources | Proposes the next free code in each group (MM-1, MM-2 ...); puts each code in its substance group; warns about unknown codes and about codes that differ only by prefix (MM-12 / HM-12) | Register each sample: source, deck, location, part, material, drawing position, quantity, condition. A place you could not sample is registered too, with the reason. "Remove…" next to each sample; photos are split into "Unlinked photos" and "Linked photos" |
 | Upload | Drop every file of the survey at once | Sorts each file: lab report, photo or drawing. Reads the lab table. Numbers the photos and links a photo to a sample when its file name carries the code (`MM-1.jpg`). Removes location data from photos | Drop the files. Answer when James asks "lab report or drawing?" for a PDF without a results table |
 | Desk research | GA drawings, previous IHMs, SDS, MD/SDoC, consultations | Files each document under the kind you chose; counts them on the Dashboard | Choose the kind of each document; add who was consulted and what they said |
-| Lab results | Link every lab line to a sample | Reads the lab's code, also older notations (`M-02` → MM-2, `CH6` → CR6). Proposes a sample with a reason and a confidence. Compares each result with the IHM threshold (above / below / not detected). Proposes **no link** when the evidence is missing or conflicting | Approve, correct or reject every line. Nothing is approved without your name |
-| Bronbladen | The Source Record per source, as in the IHM report | Fills most fields from the approved results and the fieldwork (see section 3). Runs the **link check**: a photo without a sample, a result without a certificate number, a source without a photo | Fill in what only you know; fix what the link check lists |
+| Lab results | Link every lab line to a sample | Reads the lab's code, also older notations (`M-02` → MM-2, `CH6` → CR6). Proposes a sample with a reason and a confidence. Compares each result with the IHM threshold (above / below / not detected). Proposes **no link** when the evidence is missing or conflicting | Approve, correct or reject every line. Nothing is approved without your name. Open lines come first; a decided line folds away into "Decided" and the next open line comes up |
+| Bronbladen | The Source Record per source, as in the IHM report | Fills most fields from the approved results and the fieldwork (see section 3). Runs the **link check**: a photo without a sample, a result without a certificate number, a source without a photo | Fill in what only you know; fix what the link check lists. "Remove source…" on each Source Record |
 | Report | Sign-off and download | Lists open items. Builds the report in RVL's layout: Source Records, tables, Part I tables, appendices. "Draft" until signed with no link errors, then "Final" | Sign; download the .odt |
 
 ## 3. The Source Record: who fills each field
@@ -43,7 +43,7 @@ The labels are those of RVL's own Source Records.
 | Material / use | from Fieldwork | part and material |
 | Identification method | **James** | sampled → "Material sampling and laboratory analysis" |
 | Sample / type | **James** | the code, and its type from the prefix (MM = bulk, OS = oil, SS = swipe) |
-| Laboratory certificate / evidence | you, today | the certificate number of the lab line (see section 5, item 1) |
+| Laboratory certificate / evidence | James when the lab report has it, else you | from a certificate column, or the certificate number at the top of the lab report (section 5, item 2) |
 | Analysis method / result | **James** | the approved lab line only |
 | Reporting limit | you, today | could come from the lab line (item 5) |
 | Identification status | **James** | "Confirmed by laboratory analysis", "Not hazardous: below the threshold" or "PCHM" |
@@ -88,23 +88,48 @@ What went well:
 Things the inspector typed that James could have known, ranked by how much typing they save:
 
 1. **Fieldwork in one go.** Paste the sample list from Excel (or the list you already make on site) instead of entering each sample in a form. This saves most of the 78 fields. *Question for Rolf: how do you record samples on site today?*
-2. **Certificate number.** It was typed 8 times. In our test lab report it is the report number in the header, and James could take it from there. *Question for Rolf: is the certificate number on a lab line always the lab report number?*
+2. **Certificate number.** It was typed 8 times. *Since 8 Dec:* a certificate number at the top of a lab report ("Certificate: …") is given to every line automatically, unless the table has its own certificate column. *Question for Rolf: is the certificate number on a lab line always the lab report number?*
 3. **Accessibility.** It was set 9 times. A place where a sample was taken was accessible, so "Accessible" could be the default for sampled sources.
 4. **Lab descriptions in Dutch.** Every line was marked "low, please check", because the lab writes Dutch and the register is English, so the descriptions never match. The codes did match. Comparing across the two languages would turn most of these into "certain" and save a check per line.
 5. **Reporting limit.** "DL 2 mg/kg" was in the lab line, but had to be typed.
 6. **Standard conclusion texts per substance,** approved once by Rolf, instead of one short generated line.
 7. **Overview and Detail photos.** James uses the upload order, so `MM-1 detail.jpg` became the Overview. The file name already says which is which.
-8. **Equipment identified from its marking** (for example ionisation smoke detectors). Today James treats any source without a lab sample as "PCHM / no safe access". It needs its own route: method "equipment identification", status "confirmed".
+8. **Equipment identified from its marking** (for example ionisation smoke detectors). *Since 7 Dec:* the inspector's "Confirmed" now wins for a source without a lab sample (without that choice it stays PCHM), and the method follows the code (EI → equipment identification, DR → documentary evidence).
 9. **Elements that are not IHM substances** (for example zinc next to lead) should be marked "not in IHM" by James instead of asking the inspector.
 
 **What we will not automate:** the approval itself. James proposes and the inspector decides, line by line. An "approve all" button would save clicks, but it is exactly how people start trusting a system without checking it (see the DPIA quick scan, risk R2). If RVL wants it, it is RVL's decision; our advice is no.
 
-## 6. Small things noticed
+## 6. Removing mistakes and deleting a project (since 13 December)
+
+Before, James deleted almost nothing on purpose: every decision is kept, so it can always be checked who approved what. Now you can remove mistakes without losing that trail.
+
+**How it works.** Every "Remove…" or "Delete…" button first shows exactly what will go, with counts. You give a reason (required), and James writes one line in the project log: who, when, what and why. Your inspector name is needed, as for every other action.
+
+| What | Where | What happens |
+| --- | --- | --- |
+| A photo | Fieldwork → Photos, "Remove…" on the photo | the photo and its file go |
+| A document or drawing | Desk research, "Remove…" in its row | the document and its file go; desk findings keep their text |
+| A lab report | Lab results, "Remove this lab report…" | without decisions: it goes. With decisions: it disappears from every screen and the report, its approvals are withdrawn by a new logged decision, and its lines stay hidden for the audit trail until the project is deleted. The same PDF can then be uploaded again |
+| A sample | Fieldwork, "Remove…" next to "Edit" | the sample goes; its photos stay, under "Unlinked photos", so you can link or remove them |
+| A source | Bronbladen, "Remove source…" | you choose: move its samples to another source, or remove them too |
+| A whole project | Intake, "Delete this project…" | you type the project number; everything of the project goes, files included. One line stays under "Deleted projects" on the projects page: number, who, when, what it held |
+
+**What cannot be removed straight away, and what to do:**
+- **A sample linked to a lab result** (approved or corrected, also a correction on another line): first withdraw the link on Lab results → Change decision → Reject or link elsewhere. Then remove it.
+- **Anything in a signed report:** a signed report is locked. Correcting a signed report is not possible in James yet: ask the team. *(Open question for Rolf: how should a signed report be corrected?)*
+
+**Numbers are never reused.** A removed source number is never given out again, so the report keeps the gap (01, 02, 04). A removed sample code is not suggested again; if you type it yourself, the log says "code reused after removal".
+
+**If a colleague deletes a project you have open,** your next click shows "This project was deleted by <name> at <time>" and takes you back to the projects list.
+
+**What James cannot delete:** reports people downloaded to their own computer, and backups of the server. A deleted project disappears from backups only when they expire (period to confirm with the team).
+
+## 7. Small things noticed
 
 - Uploading an SDS shows the message "filed as a drawing", although it is stored correctly as an SDS.
 - The cover of the report still shows the template's picture, not a photo of the vessel.
 
-## 7. Limits
+## 8. Limits
 
 - Fictional data only. A real lab report from another lab may have a different layout, and James's reader may then miss lines.
 - The counts come from one survey of 9 sources; a real ship has more. The ratio (Fieldwork is most of the typing) is the useful part.

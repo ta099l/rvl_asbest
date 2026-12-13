@@ -1,6 +1,6 @@
 # DPIA quick scan and AI impact assessment
 
-James · RVL Asbest · version 6 December 2026 · Tasnim (James project team) · quick scan, not a full DPIA, and not legal advice
+James · RVL Asbest · version 13 December 2026 (update: removing and deleting) · Tasnim (James project team) · quick scan, not a full DPIA, and not legal advice
 
 ## About this document
 
@@ -8,7 +8,7 @@ James · RVL Asbest · version 6 December 2026 · Tasnim (James project team) ·
 
 **For whom.** Rolf van Leeuwen (RVL), the coach and the teacher. No knowledge of the code is needed. Each statement points to a file or setting, so a developer can check it. "To confirm with RVL" marks what only RVL can decide.
 
-**Scope.** James as it is on branch `tasnim/ai` on 6 December 2026, hosted on Scaleway. Until now James has only been used with **fictional data** (project rule 6 in `CLAUDE.md`).
+**Scope.** James as it is on branch `tasnim/ai` on 13 December 2026, hosted on Scaleway. Until now James has only been used with **fictional data** (project rule 6 in `CLAUDE.md`).
 
 **Words used.**
 - **Personal data:** any information about an identifiable person, such as a name, or a photo of a face.
@@ -119,7 +119,7 @@ Likelihood and impact are our estimate: Low, Medium or High. "Still needed" list
 | R4 | **The AI key leaks** | Low | Medium | Key only in the environment, `/etc/james.env` readable by root only; hidden in error messages (`client_scaleway.py`, `_redact`); tests prove it is never in a usage record (`tests/test_client_scaleway.py`) | Key on RVL's own account; replace the key at handover and delete the old one (`docs/hosting-scaleway.md` line 36) |
 | R5 | **AI cost runs away** (a bug, a loop, or a leaked key) | Low | Medium | Hard limits: 300 calls and 400,000 tokens a day, 40 calls a minute (`client_scaleway.py`, settings `JAMES_AI_DAILY_*`); every test run saves its cost (`ai/james_ai/compare.py`, `usage_fields`) | A budget alert in the Scaleway console of the RVL account (the limits do not stop a leaked key used elsewhere: `docs/hosting-scaleway.md` line 27) |
 | R6 | **Photos with faces or GPS** | Medium | Medium | Photos are saved again as new files, so EXIF and GPS are dropped (`app/photos.py` lines 66–79) | **Drawings in JPG or PNG keep their EXIF, GPS included** (`app/uploads.py` line 63): strip it too, **owner: Ivan**. Instruction to inspectors: no people in photos |
-| R7 | **Data kept with no end date**, including full PDFs that could not be read | High | Medium | Readable lab PDFs are not kept, only their text and fingerprint (`app/server.py` lines 738–750) | No deletion exists anywhere in the code. RVL sets a retention period (section 6); then a way to delete a project with its files and backups |
+| R7 | **Data kept with no end date**, including full PDFs that could not be read | Medium (was High) | Medium | Readable lab PDFs are not kept, only their text and fingerprint. **Since 13 Dec:** an inspector can remove a photo, document, lab report, sample or source, and delete a whole project with all its files; one line per deleted project stays (number, who, when, counts). See section 8 | RVL still sets the retention periods (section 6): there is no automatic deletion after a period. Backups are outside James (section 8) |
 | R8 | **Scaleway as a processor without an agreement** on an RVL-owned account | High (today) | Medium | Hosting and AI in the EU (Amsterdam and Paris) | RVL opens its own Scaleway account, accepts Scaleway's data processing agreement under RVL's name, and moves server and key there |
 | R9 | **The GitHub repository is public:** anything committed by mistake (real data, a key, Rolf's files) is visible to anyone | Medium | High | `.gitignore` keeps out `data_from_rolf/`, `data_from_rolf*.zip`, `/data/` and `/photos/` (lines 13–18); keys only in the environment; a scan for keys and Rolf's data before each commit (done by hand on 6 Dec 2026) | Make the repository private, or add an automatic check before every push |
 | R10 | **Passwords stored as plain text** in `JAMES_USERS` | Low | High | File readable by root only; password compared in constant time (`app/auth.py` lines 77–79); 5 wrong passwords within a minute from one address make **that address** wait (a limit per address, not an account lock-out: `app/auth.py` lines 27–28, 66–83); signed session cookie that expires after 12 hours (line 26) | Store only a hash of each password, **owner: Ivan**; remove accounts of people who leave |
@@ -127,12 +127,16 @@ Likelihood and impact are our estimate: Low, Medium or High. "Still needed" list
 
 ## 6. Open decisions for Rolf
 
-1. **Retention period.** How long does RVL keep a project in James (data, photos, kept files, backups)? Is it the same as for the report itself? James can only delete once this is decided.
+1. **Retention period.** How long does RVL keep a project in James (data, photos, kept files)? Is it the same as for the report itself? James can now delete a project by hand (section 8); deleting automatically after a period needs this decision first.
+   - **Retention period for signed reports.** Must RVL keep a signed IHM report for a legal or contractual period? James allows deleting a project with a signed report (with a warning to keep the exported .odt first).
+   - **The list of deleted projects** keeps one line per project (number, who, when, counts) without an end date. How long should that list be kept?
+   - **Backups** (to confirm with Ivan): how long are backups and Scaleway snapshots kept? A deleted project is removed from James at once, and from backups only when they expire after that period.
 2. **Real (anonymised) data.** May James be tested with real lab reports, and if so: anonymised how, with the AI on or off? Until then: fictional data only.
 3. **An RVL-owned Scaleway account and a processor agreement.** RVL opens the account, accepts Scaleway's data processing agreement in its own name, and the server and AI key move there. Also: does RVL want a budget alert, and at what amount?
 4. **The third-party photos in the test data.** Two Source Record files in the test data Rolf sent contain photos and results from another company's 2019 report on a real installation. May we use them at all? Until Rolf answers, we do not.
 5. **Accounts.** Who may log in, and who removes an account when someone leaves?
 6. **Lawful basis** (section 3) and whether a **full DPIA** is needed once real data is used.
+7. **Correcting a signed report.** A signed report is locked in James: no unsign, no new version. How should a mistake found after signing be corrected (a new report version, a correction letter, something else)? Until then James says "not possible in James yet: ask the team".
 
 ## 7. How each risk led to a design choice
 
@@ -148,9 +152,33 @@ This table shows that the risks were not only listed, but shaped how James was b
 | R4 key leak | Key only from the environment; hidden in errors; never in a usage record | `client_scaleway.py`; `tests/test_client_scaleway.py` |
 | R5 cost | A hard spending guard in code; every run saves calls, tokens and euro cost | `client_scaleway.py` (`_Budget`), `compare.py` (`usage_fields`) |
 | R6 GPS in photos | Photos re-saved as new files without EXIF | `app/photos.py` lines 66–79 |
-| R7 data kept | A readable lab PDF is not stored, only its text and fingerprint | `app/server.py` lines 738–750 |
+| R7 data kept | A readable lab PDF is not stored, only its text and fingerprint | `app/server.py` (`process_pdf`) |
+| R7 data kept | Remove an item (with a reason, logged) or delete a whole project with its files; nothing of a deleted project stays except one line in the deleted-projects list | `james/store.py` (`remove_*`, `delete_project`), `app/server.py` (`/api/remove`, `/api/project-delete`); `app/test_remove.py` |
 | R9 public repository | Data from Rolf and uploaded files can never be committed | `.gitignore` lines 13–18 |
 | R10 password guessing | A limit per address and a 12-hour signed session | `app/auth.py` |
 | All | Every decision and change is logged, append-only, so it can be checked later | `schema.sql` (`decision`, `register_log`, `signoff`) |
 
-**Gaps found by this scan, not fixed here:** EXIF in image drawings (R6) and plain-text passwords (R10), both **owner: Ivan** and logged in `docs/decisions.md` as "Ivan: to review"; no deletion or retention (R7); a public repository (R9).
+**Gaps found by this scan, not fixed here:** EXIF in image drawings (R6) and plain-text passwords (R10), both **owner: Ivan** and logged in `docs/decisions.md` as "Ivan: to review"; no retention periods yet (R7, deletion by hand now exists); a public repository (R9).
+
+## 8. Removing and deleting (update of 13 December 2026)
+
+Rolf asked for a way to remove mistakes and delete test projects. This closes part of R7.
+
+**What an inspector can do now.** Every action needs a named inspector; one line goes into the project log (who, when, what, why), never the content of a file.
+
+| Action | What goes | What stays |
+| --- | --- | --- |
+| Remove a photo or document | the row and its file | the log line; desk findings keep their text |
+| Remove a lab report without decisions | the report and its lines | the log line |
+| Remove a lab report with decisions | hidden from every screen and the report | its lines and decisions (approvals withdrawn by a new logged decision), until the project is deleted |
+| Remove a sample or source | the row; its photos are unlinked, not deleted | the log line; the code or number is never reused |
+| Delete a project (typed project number) | every row and every file of the project, at once | one line in the deleted-projects list: number, who, when, counts, had a signed report |
+
+**Protected.** Anything that is part of a signed report cannot be removed; correcting a signed report is an open question (section 6, item 7).
+
+**Where else project data can be** (checked 13 December 2026):
+- **Exported reports (.odt):** made in memory at download, never stored on the server. Copies people downloaded are on their own computers: outside James.
+- **Temporary files** while reading a PDF: deleted right after reading.
+- **AI usage file and usage log:** only dates, counts, tokens and a fingerprint; no names, no text, no report number.
+- **Server log:** request logging is switched off; only a crash writes program lines.
+- **Backups:** `deploy/scaleway/backup.sh` copies everything to the computer of whoever runs it; Scaleway snapshots are not switched on yet. **A deleted project is removed from James at once, and from backups when they expire after a period still to be set (to confirm with Ivan).**
