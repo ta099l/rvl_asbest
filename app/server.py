@@ -542,8 +542,11 @@ class Service:
             self.store.sign(rid, by, view["open_items"])
             self.log(rid, f"Signed by {by.strip()} as Technical Responsible Person. Report status: Final.")
 
-    def export(self, rid: int):
-        """The report filled into RVL's IHM template: (bytes, file name). Practice reports are refused."""
+    def export(self, rid: int, lang: str = "en"):
+        """The report filled into RVL's IHM template, English (default) or Dutch: (bytes, file name).
+        Practice reports are refused."""
+        from app.report_lang import norm
+        lang = norm(lang)
         with self.lock:
             if self.store.db.execute("SELECT 1 FROM lab_report WHERE id=?", (rid,)).fetchone() is None:
                 raise ValueError("unknown report")
@@ -556,10 +559,11 @@ class Service:
                 view["ihm"] = dict(view["ihm"], project=[(k, "Draft" if k == "Report Status" else v)
                                                         for k, v in view["ihm"]["project"]])
             view = dict(view, source_model=self.source_model(self.report_object(rid)))
-            data = export_odt.export(view)
+            data = export_odt.export(view, lang=lang)
             project = re.sub(r"[^A-Za-z0-9-]+", "_", dict(view["ihm"]["project"])["Project Number"] or "project")
-            self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}).")
-            return data, f"IHM_{project}_{'final' if view['signed'] else 'DRAFT'}.odt"
+            self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}, "
+                          f"{'Dutch' if lang == 'nl' else 'English'}).")
+            return data, f"IHM_{project}_{'final' if view['signed'] else 'DRAFT'}_{lang.upper()}.odt"
 
     def save_history(self, rid: int, by: str) -> int:
         with self.lock:
@@ -1623,7 +1627,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 rid = int(q.get("report", ""))
                 with SERVICE.lock:
-                    data, name = SERVICE.export(rid)
+                    data, name = SERVICE.export(rid, q.get("lang", "en"))
             except (ValueError, KeyError, FileNotFoundError) as e:
                 return self.send_error_json(e)
             self.send_response(200)

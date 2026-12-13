@@ -16,3 +16,6 @@ context/
 # Test data from Rolf (stated fictional, not yet confirmed in writing): kept out of Git, the repository is public.
 data_from_rolf/
 data_from_rolf*.zip
+
+# RVL/James report templates (Rolf's property, sensitive): never in git. On the server via deploy/scaleway/upload.sh.
+templates/
