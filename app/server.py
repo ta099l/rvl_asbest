@@ -927,7 +927,7 @@ class Service:
                              f"its {rows} line(s) and {len(cur)} decision(s) are kept in the database for the audit trail"]
                     if linked and not self.is_practice(rep["id"]):
                         items.append(f"{linked} approval(s) are withdrawn by a new logged decision "
-                                     "(\"withdrawn: report removed – your reason\")")
+                                     "(\"withdrawn: report removed\", with your reason if you give one)")
                 return {"kind": kind, "id": rep["id"], "title": f"Remove lab report {rep['label']}?",
                         "items": items, "lock": self.store.report_lock(rep)}
             if kind == "sample":

@@ -724,3 +724,11 @@ The rule that stays: decisions are never erased. What was approved is withdrawn 
 - `docs/report/06-how-james-works.md` (+ PDF): version 2 with section 6 "Removing mistakes and deleting a project"; the screen table, the certificate (read from the top of a lab report since 8 Dec) and the smoke-detector route (since 7 Dec) brought up to date.
 
 **Open for Ivan:** the backup and snapshot retention period (for the DPIA); review of the six removal-related app/ and james/ changes; putting this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).
+
+## 2026-12-13: The reason for a removal is optional (Tasnim's decision, Ivan: to review)
+
+**Change.** Tasnim tried the remove dialog and decided the reason should not be required. The field stays, now marked "Reason (optional)". A named inspector is still required, the preview and the one log line stay. With a reason the log line ends in "reason: …"; without one it has no reason part. A lab report removed without a reason withdraws its approvals with the note "withdrawn: report removed".
+
+**Trade-off, for the record.** Without a reason the log says who removed what and when, but not why; that is less helpful when someone checks a removal later.
+
+**Files.** `james/store.py` (`_who_why`, `_because`), `app/server.py` (preview text), `app/static/index.html` (label, no check), `app/test_remove.py` (the "refused without a reason" tests now check that it works and the log line has no reason), `docs/report/05-dpia-quick-scan.md` and `docs/report/06-how-james-works.md` (+ PDFs). Tests: `app/` 255 → 256 OK, `tests/` 214 OK.

@@ -141,14 +141,23 @@ class Removal(unittest.TestCase):
                     self.s.remove_item(self.oid, kind, item, BY, "mistake")
         self.assertTrue(full.exists())
 
-    def test_without_a_name_or_a_reason_nothing_is_removed(self):
+    def test_without_a_name_nothing_is_removed(self):
         row, full, _ = self.photo()
         with self.assertRaisesRegex(ValueError, "inspector name"):
             self.s.remove_item(self.oid, "photo", row["id"], "", "wrong ship")
-        with self.assertRaisesRegex(ValueError, "reason"):
-            self.s.remove_item(self.oid, "photo", row["id"], BY, "  ")
         self.assertTrue(full.exists())
         self.assertEqual(len(self.s.store.photos(self.oid)), 1)
+
+    def test_a_reason_is_optional_and_the_log_line_then_has_none(self):
+        """Tasnim, 13 Dec 2026: the reason field is optional; the named inspector stays required."""
+        row, full, _ = self.photo()
+        self.s.remove_item(self.oid, "photo", row["id"], BY, "  ")
+        self.assertFalse(full.exists())
+        self.assertEqual(self.log("photo removed"), ["MM-1.jpg"])                    # no "reason:" part
+        rid = self.report()
+        self.s.decide(rid, 0, "approve", BY, None, "")
+        self.s.remove_item(self.oid, "lab_report", rid, BY, "")
+        self.assertEqual(self.s.store.audit_log(rid)[-1]["note"], "withdrawn: report removed")
 
     def test_an_item_of_another_project_cannot_be_removed(self):
         row, _, _ = self.photo()
@@ -253,13 +262,13 @@ class SamplesAndSources(unittest.TestCase):
         self.s.add_sample({"code": "MM-3", "source": "03", "location": "Engine room", "material": "Rope"}, BY, self.oid)
         self.assertIn("code reused after removal", self.log("added")[-1]["detail"])
 
-    def test_without_a_name_or_a_reason_no_sample_or_source_is_removed(self):
+    def test_without_a_name_no_sample_or_source_is_removed_and_a_reason_is_optional(self):
         for kind, item in (("sample", "MM-1"), ("source", "01")):
             with self.assertRaisesRegex(ValueError, "inspector name"):
                 self.s.remove_item(self.oid, kind, item, "", "x", move_to="02")
-            with self.assertRaisesRegex(ValueError, "reason"):
-                self.s.remove_item(self.oid, kind, item, BY, "", move_to="02")
         self.assertIn("MM-1", [x.id for x in self.s.store.register(self.oid)])
+        self.s.remove_item(self.oid, "sample", "MM-1", BY, "")
+        self.assertNotIn("reason", self.log("sample removed")[-1]["detail"])
 
 
 class DeleteProject(unittest.TestCase):

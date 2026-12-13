@@ -422,7 +422,7 @@ HM01 | Railing paint | Heavy metals | Lead 1000 mg/kg | C-4600-02</textarea></la
   <div class="dialog-foot"><button id="delete-cancel">Cancel</button><button class="reject" id="delete-ok" disabled>Delete project</button></div>
 </dialog>
 <dialog id="remove-dlg" aria-labelledby="remove-title">
-  <div class="dialog-head"><h2 id="remove-title">Remove?</h2><p>This is permanent. One line goes into the project log: who, when, what and why.</p></div>
+  <div class="dialog-head"><h2 id="remove-title">Remove?</h2><p>This is permanent. One line goes into the project log: who, when and what (and why, if you give a reason).</p></div>
   <div class="dialog-body">
     <div id="remove-lock" class="callout warn" hidden></div>
     <div id="remove-what"><b>What will be removed</b><ul id="remove-items"></ul>
@@ -431,7 +431,7 @@ HM01 | Railing paint | Heavy metals | Lead 1000 mg/kg | C-4600-02</textarea></la
           <select id="remove-move-to" aria-label="Move the samples to source"></select></label><br>
         <label><input type="radio" name="remove-samples" value="remove" id="remove-samples-too"> Remove them too</label>
         <div id="remove-samples-lock" class="small" hidden></div></fieldset>
-      <label class="field" style="margin-top:12px">Reason (required)<input id="remove-reason" placeholder="e.g. uploaded to the wrong project"></label></div>
+      <label class="field" style="margin-top:12px">Reason (optional)<input id="remove-reason" placeholder="e.g. uploaded to the wrong project"></label></div>
   </div>
   <div class="dialog-foot"><button id="remove-cancel">Cancel</button><button class="reject" id="remove-ok">Remove</button></div>
 </dialog>
@@ -1695,7 +1695,6 @@ $("#delete-ok").onclick = async () => {
 $("#remove-cancel").onclick = () => $("#remove-dlg").close();
 $("#remove-ok").onclick = async () => {
   const reason = $("#remove-reason").value.trim();
-  if (!reason) { toast("Give a reason: every removal is logged with its reason."); $("#remove-reason").focus(); return; }
   if (!removing || needName()) return;
   const extra = {};
   if (!$("#remove-choice").hidden) {

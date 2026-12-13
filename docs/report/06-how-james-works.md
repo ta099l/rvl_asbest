@@ -103,7 +103,7 @@ Things the inspector typed that James could have known, ranked by how much typin
 
 Before, James deleted almost nothing on purpose: every decision is kept, so it can always be checked who approved what. Now you can remove mistakes without losing that trail.
 
-**How it works.** Every "Remove…" or "Delete…" button first shows exactly what will go, with counts. You give a reason (required), and James writes one line in the project log: who, when, what and why. Your inspector name is needed, as for every other action.
+**How it works.** Every "Remove…" or "Delete…" button first shows exactly what will go, with counts. You can add a reason (optional), and James writes one line in the project log: who, when and what, plus the reason if you gave one. Your inspector name is needed, as for every other action.
 
 | What | Where | What happens |
 | --- | --- | --- |

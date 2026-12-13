@@ -505,11 +505,15 @@ class Store:
 
     @staticmethod
     def _who_why(by: str, why: str) -> Tuple[str, str]:
+        """A named inspector is required; a reason is optional (Tasnim, 13 Dec 2026)."""
         if not (by or "").strip():
             raise ValueError("enter the inspector name first: every removal is signed")
-        if not (why or "").strip():
-            raise ValueError("give a reason: every removal is logged with its reason")
-        return by.strip(), why.strip()
+        return by.strip(), (why or "").strip()
+
+    @staticmethod
+    def _because(why: str, sep: str = "; reason: ") -> str:
+        """The reason part of a log line, or nothing when no reason was given."""
+        return f"{sep}{why}" if why else ""
 
     def photo_lock(self, object_id: int, row: sqlite3.Row) -> Optional[str]:
         """Why a photo cannot be removed, or None. A linked photo is part of a signed report's Source Records."""
@@ -543,7 +547,7 @@ class Store:
         with self.db:
             self.db.execute("DELETE FROM photo WHERE id=?", (photo_id,))
             self._log_register(object_id, row["photo_no"], "photo removed",
-                               f"{row['original_name'] or 'no file'}; reason: {why}", by)
+                               f"{row['original_name'] or 'no file'}" + self._because(why), by)
         return row["stored_name"]
 
     def remove_document_item(self, object_id: int, doc_id: int, by: str, why: str) -> str:
@@ -561,7 +565,7 @@ class Store:
             self.db.execute("DELETE FROM document WHERE id=?", (doc_id,))
             self._log_register(object_id, row["original_name"] or str(doc_id), "document removed",
                                f"{row['kind']}" + (f"; {n} desk finding(s) keep their text, link cleared" if n else "")
-                               + f"; reason: {why}", by)
+                               + self._because(why), by)
         return row["stored_name"]
 
     def removed_codes(self, object_id: int) -> set:
@@ -607,7 +611,7 @@ class Store:
                                f"{smp.material or '–'} at {smp.location or '–'}"
                                + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
                                + (f"; {placeholders} photo number(s) without a file removed" if placeholders else "")
-                               + f"; reason: {why}", by)
+                               + self._because(why), by)
         return {"unlinked": unlinked, "placeholders": placeholders}
 
     def source_lock(self, object_id: int, source_no: str, remove_samples: bool) -> Optional[str]:
@@ -638,7 +642,7 @@ class Store:
             raise ValueError(lock)
         for code in codes:                         # each step logged on its own, as for any other change
             if move_to is None:
-                self.remove_sample_item(object_id, code, by, f"removed with source {source_no}: {why}")
+                self.remove_sample_item(object_id, code, by, f"removed with source {source_no}" + self._because(why, ": "))
             else:
                 self.update_sample(object_id, code, {"source": move_to}, by)
         with self.db:
@@ -648,7 +652,7 @@ class Store:
             self._log_register(object_id, source_no, "source removed",
                                (f"{len(codes)} sample(s) " + (f"moved to {move_to}" if move_to else "removed too") if codes
                                 else "no samples") + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
-                               + f"; reason: {why}", by)
+                               + self._because(why), by)
         return {"samples": len(codes), "unlinked": unlinked}
 
     # ---------- deleting a whole project (13 Dec 2026) ----------
@@ -726,7 +730,7 @@ class Store:
                         if d["state"] in ("approved", "corrected"):
                             self.db.execute("INSERT INTO decision(lab_row_id,state,sample_code,decided_by,decided_at,note) "
                                             "VALUES (?,?,?,?,?,?)", (d["lab_row_id"], "rejected", None, by, _now(),
-                                                                     f"withdrawn: report removed – {why}"))
+                                                                     "withdrawn: report removed" + self._because(why, " – ")))
                             withdrawn += 1
                 self.db.execute("UPDATE lab_report SET removed_at=?, removed_by=?, removed_reason=? WHERE id=?",
                                 (_now(), by, why, report_id))
@@ -734,7 +738,7 @@ class Store:
             self._log_register(object_id, rep["label"], "lab report removed",
                                (f"{len(current)} decided line(s) kept" + (f", {withdrawn} approval(s) withdrawn"
                                 if kind == "soft" and not practice else "") if kind == "soft" else "no decisions; lines deleted")
-                               + f"; reason: {why}", by)
+                               + self._because(why), by)
         return kind
 
     def set_certificate(self, report_id: int, idx: int, certificate: str, by: str) -> None:

@@ -164,7 +164,7 @@ This table shows that the risks were not only listed, but shaped how James was b
 
 Rolf asked for a way to remove mistakes and delete test projects. This closes part of R7.
 
-**What an inspector can do now.** Every action needs a named inspector; one line goes into the project log (who, when, what, why), never the content of a file.
+**What an inspector can do now.** Every action needs a named inspector; one line goes into the project log (who, when, what, and the reason if one is given), never the content of a file.
 
 | Action | What goes | What stays |
 | --- | --- | --- |
