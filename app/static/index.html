@@ -88,6 +88,13 @@
   button.remove { height: 28px; padding: 0 10px; color: var(--bad); background: var(--surface);
                   border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
   button.remove:hover { background: var(--bad-soft); border-color: var(--bad); }
+  td.nowrap { white-space: nowrap; }
+  .lab-cert { font-size: var(--fs-sm); color: var(--text-2); margin-bottom: var(--s-2); }
+  .lab-cert b { color: var(--text); font-weight: 500; }
+  .lab-table td .sub { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--text-2); margin-top: 2px; }
+  .lab-table td .sub.miss { color: var(--bad); }
+  .lab-table td { overflow-wrap: anywhere; }
+  .lab-table td.nowrap { overflow-wrap: normal; }
   button.row-btn { height: 28px; padding: 0 10px; }
   .row-actions { white-space: nowrap; text-align: right; }
   .row-actions button + button { margin-left: var(--s-1); }
@@ -183,6 +190,8 @@
 
   /* ---------- Panels ---------- */
   .layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-5); align-items: start; }
+  /* medium screens: two equal halves, so the lab table fits (14 Dec 2026); below 1100px one column (further down) */
+  @media (max-width: 1320px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   .stack > * + * { margin-top: var(--s-5); }
   .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); min-width: 0; }
   .panel + .panel { margin-top: var(--s-5); }
@@ -504,6 +513,20 @@ let debugMode = readPref(PREFS, "james-debug", ["on", "off"], "off") === "on";
 })();
 document.documentElement.dataset.theme = theme;
 // The sun / moon button: it shows where a click takes you (a moon in the light theme, a sun in the dark one).
+// The lab report as it arrived (14 Dec 2026): four columns, so the table fits its half of the page. One certificate
+// for every line (the usual case) is shown once above the table; otherwise each line's certificate sits under its
+// code, and a missing one says so. Nothing is hidden.
+function labTable(rows) {
+  const certs = [...new Set(rows.map(x => x.certificate || ""))];
+  const shared = rows.length > 0 && certs.length === 1 && certs[0] !== "";
+  const cert = x => shared ? "" : x.certificate ? `<span class="sub">${esc(x.certificate)}</span>`
+                                                 : '<span class="sub miss">Certificate missing</span>';
+  const body = rows.map(x => `<tr><td class="code nowrap">${esc(x.raw_id || "–")}${cert(x)}</td><td>${esc(x.description)}</td>`
+    + `<td>${esc(x.result)}</td><td class="nowrap"><span class="stat-text ${x.status}">${STATUS_LABEL[x.status]}</span></td></tr>`).join("");
+  return (shared ? `<p class="lab-cert">Certificate: <b>${esc(certs[0])}</b></p>` : "")
+    + `<div class="table-frame tscroll"><table class="lab-table"><thead><tr><th>Lab code</th><th>Description</th><th>Result</th>`
+    + `<th>Status</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function nextTheme(t) { return t === "dark" ? "light" : "dark"; }
 function themeButton(t) {
   const label = t === "dark" ? "Switch to light theme" : "Switch to dark theme";
@@ -1454,10 +1477,6 @@ function buttons(r) {
 
 function screen(r) {
   const c = r.counts;
-  const rowsHtml = r.rows.map(x => {
-    const st = `<span class="stat-text ${x.status}">${STATUS_LABEL[x.status]}</span>`;
-    return `<tr><td class="code">${esc(x.raw_id || "–")}</td><td>${esc(x.description)}</td><td>${esc(x.result)}</td><td>${x.certificate ? esc(x.certificate) : '<span class="miss">–</span>'}</td><td>${st}</td></tr>`;
-  }).join("");
   const open = r.rows.filter(x => !x.decision || reopened.has(x.idx)), decided = r.rows.filter(x => x.decision && !reopened.has(x.idx));
   const attention = open.filter(x => x.status !== "to_review"), certain = open.filter(x => x.status === "to_review");
   const otherFlags = r.flags.filter(f => !f.line);
@@ -1468,7 +1487,7 @@ function screen(r) {
         ${panelHead("", `${esc(r.lab || "Lab report")}${r.ref ? ` <span class="muted" style="font-weight:400">· ${esc(r.ref)}</span>` : ""}`, "As it arrived from the lab.")}
         <div class="panel-body">
           ${r.stale ? `<div class="callout warn"><b>The field registration changed after this report was read.</b> The proposals may be out of date: choose "Let the agent read again". Decisions already made stay in the log.</div>` : ""}
-          <div class="table-frame tscroll"><table><thead><tr><th>Lab code</th><th>Description</th><th>Result</th><th>Certificate</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+          ${labTable(r.rows)}
           ${evidence(r.evidence)}
         </div>
         <div class="panel-foot">${buttons(r)}</div>

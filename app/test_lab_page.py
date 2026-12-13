@@ -203,5 +203,41 @@ class TopBarAndRemove(unittest.TestCase):
                 self.assertGreaterEqual(contrast(t["text-2"], t["surface"]), 4.5)     # the sun / moon icon
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class LabTableFitsItsColumn(unittest.TestCase):
+    """14 Dec 2026: the lab table on Lab results was cut off on a laptop. One shared certificate goes above the table."""
+
+    def render(self, certs):
+        esc = re.search(r"const esc = .*\n", PAGE).group(0)
+        labels = re.search(r"const STATUS_LABEL = \{.*?\};\n", PAGE, re.S).group(0)
+        rows = [{"raw_id": f"MM-{i + 1}", "description": "Exhaust insulation", "result": "Chrysotile 10-15%",
+                 "certificate": c, "status": "to_review"} for i, c in enumerate(certs)]
+        script = esc + labels + js_function("labTable") + f"console.log(labTable({json.dumps(rows)}));"
+        return subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+
+    def test_one_shared_certificate_is_shown_once_above_four_columns(self):
+        html = self.render(["DEMO-2026-FW01"] * 3)
+        self.assertEqual(html.count("DEMO-2026-FW01"), 1)
+        self.assertLess(html.index("Certificate: <b>DEMO-2026-FW01</b>"), html.index("<table"))
+        self.assertEqual(re.findall(r"<th>(.*?)</th>", html), ["Lab code", "Description", "Result", "Status"])
+
+    def test_different_certificates_sit_under_each_code(self):
+        html = self.render(["C-1", "C-2"])
+        self.assertNotIn("lab-cert", html)
+        self.assertEqual(re.findall(r"<th>(.*?)</th>", html), ["Lab code", "Description", "Result", "Status"])
+        self.assertIn('MM-1<span class="sub">C-1</span>', html)
+        self.assertIn('MM-2<span class="sub">C-2</span>', html)
+
+    def test_a_missing_certificate_is_said_out_loud(self):
+        html = self.render(["C-1", ""])
+        self.assertIn('MM-1<span class="sub">C-1</span>', html)
+        self.assertIn('MM-2<span class="sub miss">Certificate missing</span>', html)
+
+    def test_codes_and_status_never_break(self):
+        html = self.render(["C-1", "C-2"])
+        self.assertIn('<td class="code nowrap">MM-1<span class="sub">C-1</span></td>', html)
+        self.assertIn('<td class="nowrap"><span class="stat-text to_review">To review</span></td>', html)
+
+
 if __name__ == "__main__":
     unittest.main()
