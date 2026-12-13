@@ -25,6 +25,7 @@ import hashlib
 import binascii
 import json
 import os
+import shutil
 import re
 import sys
 import tempfile
@@ -107,6 +108,10 @@ def minutes_between(a: str, b: str) -> float:
     return round((datetime.strptime(b, fmt) - datetime.strptime(a, fmt)).total_seconds() / 60, 1)
 
 
+class ProjectDeleted(ValueError):
+    """The request names a project that was deleted (by another inspector, in another window)."""
+
+
 class Service:
     """All state of one demo session. One lock: the demo has one user at a time."""
 
@@ -130,15 +135,7 @@ class Service:
             # A database file (--db) keeps the demo ship between runs: reuse it instead of adding a copy each start.
             known = next((o["id"] for o in self.store.objects()
                           if (o["name"], o["ref"], o["project"]) == (SHIP["name"], SHIP["ref"], SHIP["project"])), None)
-            self.object_id = known or self.store.add_object(SHIP["name"], SHIP["kind"], SHIP["ref"], SHIP["site"],
-                                                            SHIP["project"], SHIP["samples"], SHIP.get("survey_date", ""),
-                                                            SHIP.get("info"))
-            if known is None:
-                for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
-                    if no not in self.store.sources(self.object_id):    # a source identified without a sample
-                        self.store.create_source(self.object_id, no, fields.get("substance_group"), "James (demo data)")
-                    self.store.update_source(self.object_id, no, {k: v for k, v in fields.items() if k != "substance_group"},
-                                             "James (demo data)")
+            self.object_id = known or self._add_demo_ship()
             self.demo_object = self.object_id
             self.runs: Dict[int, HybridRun] = {}
             self.read_at: Dict[int, str] = {}                 # report id -> when the agent last read it
@@ -158,6 +155,54 @@ class Service:
             if known is None:
                 self.load_demo("b1")
 
+    def _add_demo_ship(self) -> int:
+        oid = self.store.add_object(SHIP["name"], SHIP["kind"], SHIP["ref"], SHIP["site"], SHIP["project"],
+                                    SHIP["samples"], SHIP.get("survey_date", ""), SHIP.get("info"))
+        for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
+            if no not in self.store.sources(oid):               # a source identified without a sample
+                self.store.create_source(oid, no, fields.get("substance_group"), "James (demo data)")
+            self.store.update_source(oid, no, {k: v for k, v in fields.items() if k != "substance_group"},
+                                     "James (demo data)")
+        return oid
+
+    # ---------- deleting a whole project (13 Dec 2026) ----------
+    def project_delete_preview(self, object_id) -> dict:
+        with self.lock:
+            oid = self.oid(object_id)
+            obj = self.store.object(oid)
+            counts = self.store.project_counts(oid)
+            signed = self.store.signed_report(oid)
+            warnings = []
+            if signed is not None:
+                warnings.append(f"This project contains the signed report {signed['label']}. Keep the exported .odt "
+                                "first: after deleting, it cannot be made again.")
+            if len(self.store.objects()) == 1:
+                warnings.append("This is the last project: the demo ship is created again, so James always has a project.")
+            return {"project": obj["project"], "name": obj["name"], "counts": counts, "warnings": warnings,
+                    "items": [f"{n} {k}" for k, n in counts.items() if n] +
+                             ["every photo, drawing and document file of this project", "the project log"]}
+
+    def delete_project(self, object_id, by: str, typed_project: str) -> str:
+        with self.lock:
+            oid = self.oid(object_id)
+            project = self.store.object(oid)["project"]
+            reports = self.store.delete_project(oid, by, typed_project)
+            for rid in reports:                                  # nothing of it stays in memory
+                self.runs.pop(rid, None)
+                self.read_at.pop(rid, None)
+                self.practice.pop(rid, None)
+            self.agent_log = [e for e in self.agent_log if e.get("report_id") not in reports]
+            for folder in (self.data_dir / "photos" / str(int(oid)), self.data_dir / "docs" / str(int(oid))):
+                if folder.resolve().parent.parent == self.data_dir.resolve() and folder.is_dir():
+                    shutil.rmtree(folder)
+            left = self.store.objects()
+            if not left:                                         # James always has a project
+                self.demo_object = self._add_demo_ship()
+                left = self.store.objects()
+            if self.object_id == oid:
+                self.object_id = left[-1]["id"]
+            return f"Project {project} deleted."
+
     def oid(self, object_id=None) -> int:
         """The project a request is about. The browser sends it with every request (from its URL), so two
         windows on two projects never affect each other. Without one, the last opened project is used:
@@ -169,6 +214,10 @@ class Service:
         except (TypeError, ValueError):
             raise ValueError("unknown project")
         if self.store.object(oid) is None:
+            gone = self.store.deletion_of(oid)
+            if gone is not None:
+                raise ProjectDeleted(f"This project ({gone['project']}) was deleted by {gone['deleted_by']} at "
+                                     f"{gone['deleted_at'][:16].replace('T', ' ')} (UTC).")
             raise ValueError("unknown project")
         return oid
 
@@ -1147,6 +1196,7 @@ class Service:
                 "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id)", (oid,)).fetchone()[0]
             out = {"object": obj,
                    "objects": [{"id": o["id"], "name": o["name"], "project": o["project"]} for o in self.store.objects()],
+                   "deleted_projects": self.store.deletions(),
                    "register": [{"code": s.id, "source": s.source, "location": s.location, "part": s.part,
                                  "material": s.material, "notes": s.notes, "photo": ", ".join(shots[s.id]), "deck": s.deck,
                                  "photos": len(shots[s.id]),
@@ -1530,6 +1580,13 @@ class Handler(BaseHTTPRequestHandler):
         out["login"] = AUTH.enabled
         self.send_json(out)
 
+    def send_error_json(self, e: Exception, prefix: str = ""):
+        """A refused request. A project that was deleted in the meantime gets 410 and the screen goes back to the
+        projects list with the message, instead of an error page."""
+        if isinstance(e, ProjectDeleted):
+            return self.send_json({"error": str(e), "deleted": True}, 410)
+        return self.send_json({"error": f"{prefix}{e}"}, 400)
+
     def log_message(self, fmt, *args):      # keep the console quiet
         pass
 
@@ -1568,7 +1625,7 @@ class Handler(BaseHTTPRequestHandler):
                 with SERVICE.lock:
                     data, name = SERVICE.export(rid)
             except (ValueError, KeyError, FileNotFoundError) as e:
-                return self.send_json({"error": str(e)}, 400)
+                return self.send_error_json(e)
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.oasis.opendocument.text")
             self.send_header("Content-Disposition", f'attachment; filename="{name}"')
@@ -1583,7 +1640,7 @@ class Handler(BaseHTTPRequestHandler):
                 with SERVICE.lock:
                     self.send_view(rid, user, q.get("object") or None)
             except ValueError as e:
-                self.send_json({"error": str(e)}, 400)
+                self.send_error_json(e)
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -1638,7 +1695,7 @@ class Handler(BaseHTTPRequestHandler):
             by = user or unquote(self.headers.get("X-Inspector", ""))
             out = SERVICE.upload_photo(q.get("object", [None])[0], name, data, by)
         except (ValueError, KeyError, TypeError) as e:
-            return self.send_json({"error": f"{name}: {e}"}, 400)
+            return self.send_error_json(e, f"{name}: ")
         self.send_json(out)
 
     def post_file(self, chosen_kind: bool = False) -> None:
@@ -1665,7 +1722,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 out = SERVICE.upload_file(q.get("object", [None])[0], name, data, by)
         except (ValueError, KeyError, TypeError) as e:
-            return self.send_json({"error": f"{name}: {e}"}, 400)
+            return self.send_error_json(e, f"{name}: ")
         self.send_json(out)
 
     def get_document(self, doc_id: int) -> None:
@@ -1729,7 +1786,7 @@ class Handler(BaseHTTPRequestHandler):
             with SERVICE.lock:             # one request at a time inside the database (see Service.lock)
                 return self.dispatch_post(path, body, user)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError, binascii.Error) as e:
-            self.send_json({"error": str(e)}, 400)
+            self.send_error_json(e)
 
     def dispatch_post(self, path: str, body: dict, user: str) -> None:
         try:
@@ -1811,6 +1868,13 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/file-move":
                 extra = {"message": SERVICE.move_file(oid, body.get("kind", ""), int(body["id"]), body.get("by", ""))}
                 rid = body.get("report_id")
+            elif path == "/api/project-delete":
+                rid = None
+                if body.get("preview"):
+                    extra = {"preview": SERVICE.project_delete_preview(oid)}
+                else:
+                    extra = {"message": SERVICE.delete_project(oid, body.get("by", ""), body.get("confirm_project", ""))}
+                    oid, rid = SERVICE.object_id, None
             elif path == "/api/remove":
                 if body.get("preview"):
                     extra = {"preview": SERVICE.removal_preview(oid, body.get("kind", ""), body["id"])}
@@ -1826,7 +1890,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "not found"}, 404)
             self.send_view(rid, user, oid, extra)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError, binascii.Error) as e:
-            self.send_json({"error": str(e)}, 400)
+            self.send_error_json(e)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

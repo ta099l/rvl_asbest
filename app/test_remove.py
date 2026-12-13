@@ -262,6 +262,146 @@ class SamplesAndSources(unittest.TestCase):
         self.assertIn("MM-1", [x.id for x in self.s.store.register(self.oid)])
 
 
+class DeleteProject(unittest.TestCase):
+    """Phase 3: delete a whole project. Fictional data only."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.s = Service(":memory:", data_dir=str(self.dir))
+        self.a = self.project("26-AAA", "MV Alpha (fictitious)")
+        self.b = self.project("26-BBB", "MV Bravo (fictitious)")
+
+    def project(self, number, name):
+        oid = self.s.new_project({"name": name, "project": number, "loc_port": "Testport", "kind": "Ship"})
+        self.s.add_sample({"code": "MM-1", "source": "01", "location": "Engine room", "material": "Insulation"}, BY, oid)
+        self.s.upload_photo(oid, "MM-1.jpg", jpeg("red" if number.endswith("A") else "blue"), BY)
+        self.s.upload_document(oid, f"GA {number} (fictitious).pdf", PDF + number.encode(), "ga_drawing", BY)
+        rid = self.s.ingest("Lab (fictitious)", "---\nMM-1 | Insulation | Chrysotile 5%", object_id=oid)
+        self.s.decide(rid, 0, "approve", BY, None, "")
+        self.s.save_table_row("consultation", oid, {"consultation": "Interview on board"}, BY)
+        return oid
+
+    def rows_of(self, oid):
+        db = self.s.store.db
+        n = {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE object_id=?", (oid,)).fetchone()[0]
+             for t in ("sample", "source", "photo", "document", "consultation", "desk_finding", "register_log",
+                       "lab_report", "asset_version")}
+        n["object"] = db.execute("SELECT COUNT(*) FROM object WHERE id=?", (oid,)).fetchone()[0]
+        n["lab_row"] = db.execute("SELECT COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id "
+                                  "WHERE l.object_id=?", (oid,)).fetchone()[0]
+        return n
+
+    def files_of(self, oid):
+        return sorted(str(p.relative_to(self.dir)) for p in self.dir.rglob("*") if p.is_file()
+                      and p.relative_to(self.dir).parts[1:2] == (str(oid),))
+
+    def test_deleting_a_leaves_b_and_all_its_files_untouched(self):
+        b_rows, b_files = self.rows_of(self.b), self.files_of(self.b)
+        self.assertTrue(b_files)
+        self.s.delete_project(self.a, BY, "26-AAA")
+        self.assertEqual(self.rows_of(self.b), b_rows)
+        self.assertEqual(self.files_of(self.b), b_files)
+
+    def test_after_the_delete_no_row_or_file_of_the_project_remains(self):
+        rids = [r["id"] for r in self.s.store.db.execute("SELECT id FROM lab_report WHERE object_id=?", (self.a,))]
+        self.s.delete_project(self.a, BY, "26-AAA")
+        self.assertEqual(set(self.rows_of(self.a).values()), {0})
+        for t in ("decision", "signoff", "asset_entry"):
+            col = "report_id" if t == "signoff" else "lab_row_id"
+            self.assertEqual(self.s.store.db.execute(f"SELECT COUNT(*) FROM {t} WHERE {col} NOT IN "
+                                                     f"(SELECT id FROM {'lab_report' if t == 'signoff' else 'lab_row'})").fetchone()[0], 0)
+        self.assertEqual(self.files_of(self.a), [])
+        self.assertFalse((self.dir / "photos" / str(self.a)).exists() or (self.dir / "docs" / str(self.a)).exists())
+        self.assertFalse(any(r in self.s.runs for r in rids))
+
+    def test_one_line_in_the_deletion_log_with_counts_and_nothing_else(self):
+        self.s.delete_project(self.a, BY, "26-AAA")
+        d = self.s.store.deletions()[0]
+        self.assertEqual((d["project"], d["by"], d["had_signed"]), ("26-AAA", BY, False))
+        self.assertEqual((d["counts"]["samples"], d["counts"]["lab reports"], d["counts"]["decisions"]), (1, 1, 1))
+        row = dict(self.s.store.db.execute("SELECT * FROM deletion_log").fetchone())
+        self.assertNotIn("Alpha", repr(row))                                   # no vessel name, no content
+        self.assertEqual(self.s.view(None, self.b)["deleted_projects"][0]["project"], "26-AAA")
+
+    def test_a_wrong_or_missing_project_number_or_name_deletes_nothing(self):
+        before = self.rows_of(self.a)
+        for by, typed, err in ((BY, "26-AA", "type the project number"), (BY, "", "type the project number"),
+                               ("", "26-AAA", "inspector name")):
+            with self.subTest(typed=typed, by=by):
+                with self.assertRaisesRegex(ValueError, err):
+                    self.s.delete_project(self.a, by, typed)
+        self.assertEqual(self.rows_of(self.a), before)
+        self.assertEqual(self.s.store.deletions(), [])
+
+    def test_a_project_with_a_signed_report_warns_and_logs_it(self):
+        rid = self.s.store.db.execute("SELECT id FROM lab_report WHERE object_id=?", (self.a,)).fetchone()[0]
+        self.s.sign(rid, BY)
+        self.assertIn("signed report", " ".join(self.s.project_delete_preview(self.a)["warnings"]))
+        self.s.delete_project(self.a, BY, "26-AAA")
+        self.assertTrue(self.s.store.deletions()[0]["had_signed"])
+
+    def test_a_deleted_project_number_is_never_given_to_a_new_project(self):
+        newest = self.s.new_project({"name": "MV Charlie (fictitious)", "project": "26-CCC", "loc_port": "X", "kind": "Ship"})
+        self.s.delete_project(newest, BY, "26-CCC")
+        again = self.s.new_project({"name": "MV Delta (fictitious)", "project": "26-DDD", "loc_port": "X", "kind": "Ship"})
+        self.assertGreater(again, newest)
+
+    def test_the_fallback_project_moves_and_the_last_delete_brings_the_demo_back(self):
+        self.s.object_id = self.a
+        self.s.delete_project(self.a, BY, "26-AAA")
+        self.assertNotEqual(self.s.object_id, self.a)
+        for o in list(self.s.store.objects()):
+            self.s.delete_project(o["id"], BY, o["project"])
+        self.assertEqual(len(self.s.store.objects()), 1)                       # the demo ship, made again
+        self.assertEqual(self.s.view()["object"]["id"], self.s.object_id)
+
+    def test_a_second_inspector_on_the_deleted_project_gets_a_clear_message(self):
+        from app.server import ProjectDeleted
+        self.s.delete_project(self.a, "Ivan (fictitious)", "26-AAA")
+        with self.assertRaisesRegex(ProjectDeleted, r"This project \(26-AAA\) was deleted by Ivan \(fictitious\) at "):
+            self.s.view(None, self.a)
+
+
+class DeletedProjectOverHttp(unittest.TestCase):
+    """The second inspector's next request: 410 with the message and deleted: true, which sends the screen back
+    to the projects list (no error page)."""
+
+    def test_the_next_request_gets_410_with_who_and_when(self):
+        import http.client, json as _json, threading
+        from http.server import ThreadingHTTPServer
+        from app import server
+        from app.auth import Auth
+        server.AUTH = Auth({})
+        server.SERVICE = Service(":memory:", data_dir=tempfile.mkdtemp())
+        oid = server.SERVICE.new_project({"name": "MV Echo (fictitious)", "project": "26-EEE", "loc_port": "X", "kind": "Ship"})
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+            conn.request("POST", "/api/project-delete", _json.dumps({"object": oid, "preview": True, "by": "T"}),
+                         {"Content-Type": "application/json"})
+            res = conn.getresponse()
+            self.assertEqual((res.status, _json.loads(res.read())["preview"]["project"]), (200, "26-EEE"))   # the preview route
+            conn.close()
+            server.SERVICE.delete_project(oid, "Rolf (fictitious)", "26-EEE")
+            for method, path, body in (("GET", f"/api/state?object={oid}", None),
+                                       ("POST", "/api/sample", _json.dumps({"object": oid, "code": "MM-2", "by": "T"}))):
+                conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+                conn.request(method, path, body, {"Content-Type": "application/json"})
+                res = conn.getresponse()
+                data = _json.loads(res.read())
+                conn.close()
+                with self.subTest(method=method):
+                    self.assertEqual(res.status, 410)
+                    self.assertTrue(data["deleted"])
+                    self.assertIn("was deleted by Rolf (fictitious) at", data["error"])
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+        page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data.deleted && location.hash !== "#/projects"', page)
+
+
 class DemoStillWorks(unittest.TestCase):
     def test_the_demo_project_still_loads_and_exports(self):
         from app.test_export import make_template

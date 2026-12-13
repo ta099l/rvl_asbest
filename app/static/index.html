@@ -412,6 +412,15 @@ HM01 | Railing paint | Heavy metals | Lead 1000 mg/kg | C-4600-02</textarea></la
   </div>
   <div class="dialog-foot"><button id="paste-cancel">Cancel</button><button class="primary" id="paste-ok">Read this report</button></div>
 </dialog>
+<dialog id="delete-dlg" aria-labelledby="delete-title">
+  <div class="dialog-head"><h2 id="delete-title">Delete this project?</h2><p>Everything of this project goes, files included. This cannot be undone. One line stays in the list of deleted projects: number, who, when, counts.</p></div>
+  <div class="dialog-body">
+    <div id="delete-warn"></div>
+    <b>What will be deleted</b><ul id="delete-items"></ul>
+    <label class="field" style="margin-top:12px"><span id="delete-label">Type the project number to confirm</span><input id="delete-typed" autocomplete="off"></label>
+  </div>
+  <div class="dialog-foot"><button id="delete-cancel">Cancel</button><button class="reject" id="delete-ok" disabled>Delete project</button></div>
+</dialog>
 <dialog id="remove-dlg" aria-labelledby="remove-title">
   <div class="dialog-head"><h2 id="remove-title">Remove?</h2><p>This is permanent. One line goes into the project log: who, when, what and why.</p></div>
   <div class="dialog-body">
@@ -450,7 +459,11 @@ async function api(path, body) {
     const res = await fetch(path, opt);
     if (res.status === 401 && path !== "/api/login") { location.href = "/login"; throw new Error("login required"); }
     const data = await res.json();
-    if (!res.ok) { toast(data.error || "Something went wrong"); throw new Error(data.error); }
+    if (!res.ok) {
+      toast(data.error || "Something went wrong");
+      if (data.deleted && location.hash !== "#/projects") { history.replaceState(null, "", "#/projects"); setTimeout(onRoute, 0); }
+      throw new Error(data.error);
+    }
     return data;
   } finally {
     if (--pending === 0) document.documentElement.classList.remove("is-busy");
@@ -665,7 +678,12 @@ function projectsPage() {
       <div class="actions"><button class="primary" id="new-project-2">New project</button></div></div>
     <section class="panel"><div class="panel-body" style="padding-top:var(--s-4)">${S.objects.length
       ? `<div class="table-frame tscroll"><table><thead><tr><th>Project number</th><th>Object</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<div class="empty">No projects yet. Start with "New project".</div>`}</div></section>`;
+      : `<div class="empty">No projects yet. Start with "New project".</div>`}</div></section>
+    ${(S.deleted_projects || []).length ? `<section class="panel">${panelHead("", "Deleted projects", "Read-only: one line per deleted project. Nothing else of these projects is kept.")}
+      <div class="panel-body"><div class="table-frame tscroll"><table><thead><tr><th>Project number</th><th>Deleted by</th><th>When</th><th>What it held</th><th>Signed report</th></tr></thead><tbody>
+      ${S.deleted_projects.map(d => `<tr><td class="code">${esc(d.project)}</td><td>${esc(d.by)}</td><td>${new Date(d.at.replace(" ", "T") + "Z").toLocaleString("en-GB")}</td>
+        <td class="small">${Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${esc(k)}`).join(", ") || "empty"}</td><td>${d.had_signed ? "yes" : "no"}</td></tr>`).join("")}
+      </tbody></table></div></div></section>` : ""}`;
 }
 function wireProjects() { const b = $("#new-project-2"); if (b) b.onclick = () => go("#/new"); }
 
@@ -757,7 +775,9 @@ function intakePage(isNew) {
     + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)">${sections}
       <div class="actions" style="margin-top:16px"><button class="primary" id="in-save">${isNew ? "Create project" : "Save intake"}</button></div>
       ${log ? `<div class="log" style="margin-top:20px"><span class="log-title">Latest changes to the project details</span>${log}</div>` : ""}
-    </div></section>`;
+    </div></section>
+    ${isNew ? "" : `<section class="panel">${panelHead("", "Delete this project", "For a test project or one made by mistake. Everything goes, files included; you type the project number to confirm.")}
+      <div class="panel-body"><button class="reject" id="delete-project">Delete this project…</button></div></section>`}`;
 }
 function wireIntake(isNew) {
   const imo = $("#in-ref"), box = $("#imo-copy");
@@ -1649,6 +1669,29 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-remove]");
   if (b) { e.preventDefault(); const k = b.dataset.remove; openRemove(k, k === "sample" || k === "source" ? b.dataset.id : Number(b.dataset.id)); }
 });
+let deleting = null;
+async function openDelete() {
+  if (needName()) return;
+  let data;
+  try { data = await api("/api/project-delete", { object: route.oid, preview: true, by: inspector }); } catch (e) { return; }
+  const pv = data.preview; deleting = pv.project;
+  $("#delete-title").textContent = `Delete project ${pv.project} · ${pv.name}?`;
+  $("#delete-warn").innerHTML = pv.warnings.map(w => `<div class="callout warn" style="margin-bottom:8px">${esc(w)}</div>`).join("");
+  $("#delete-items").innerHTML = pv.items.map(x => `<li>${esc(x)}</li>`).join("");
+  $("#delete-label").textContent = `Type the project number (${pv.project}) to confirm`;
+  $("#delete-typed").value = ""; $("#delete-ok").disabled = true;
+  $("#delete-dlg").showModal(); $("#delete-typed").focus();
+}
+document.addEventListener("click", e => { if (e.target.closest("#delete-project")) { e.preventDefault(); openDelete(); } });
+$("#delete-typed").oninput = () => { $("#delete-ok").disabled = $("#delete-typed").value.trim() !== deleting; };
+$("#delete-cancel").onclick = () => $("#delete-dlg").close();
+$("#delete-ok").onclick = async () => {
+  if (!deleting || needName()) return;
+  try {
+    const data = await api("/api/project-delete", { object: route.oid, confirm_project: $("#delete-typed").value.trim(), by: inspector });
+    $("#delete-dlg").close(); toast(data.message); S = data; go("#/projects");
+  } catch (e) {}
+};
 $("#remove-cancel").onclick = () => $("#remove-dlg").close();
 $("#remove-ok").onclick = async () => {
   const reason = $("#remove-reason").value.trim();

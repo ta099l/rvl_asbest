@@ -33,7 +33,7 @@ _NEW_COLUMNS = {
                ("visual_reference", "TEXT"), ("reporting_limit", "TEXT"), ("photo_note", "TEXT")],
 }
 # Tables added after the first version; on an old file they are created and filled once (see _upgrade).
-_NEW_TABLES = ("source", "photo", "document", "consultation", "desk_finding")
+_NEW_TABLES = ("source", "photo", "document", "consultation", "desk_finding", "deletion_log")
 # What an inspector may change on a source (bronblad). The source number itself never changes.
 SOURCE_FIELDS = ("substance_group", "description", "condition", "quantity", "unit", "assessment", "conclusion", "drawing",
                  # R4: the Source Record fields of Rolf's sample report
@@ -158,11 +158,13 @@ class Store:
             raise ValueError("the sample register has duplicate codes: " + ", ".join(dupes) +
                              ". Fix the field registration first; the system will not choose between them.")
         with self.db:
-            cur = self.db.execute(
-                "INSERT INTO object(name,kind,ref,site,project,survey_date,info) VALUES (?,?,?,?,?,?,?)",
-                (name.strip(), kind, ref, site.strip(), project.strip(), survey_date,
+            # Never reuse the number of a deleted project: a window that still has it open must not land in a new one.
+            oid = 1 + self.db.execute("SELECT MAX(n) FROM (SELECT COALESCE(MAX(id), 0) n FROM object "
+                                      "UNION ALL SELECT COALESCE(MAX(object_id), 0) FROM deletion_log)").fetchone()[0]
+            self.db.execute(
+                "INSERT INTO object(id,name,kind,ref,site,project,survey_date,info) VALUES (?,?,?,?,?,?,?,?)",
+                (oid, name.strip(), kind, ref, site.strip(), project.strip(), survey_date,
                  json.dumps({k: (info or {}).get(k, "") for k in PROJECT_INFO})))
-            oid = cur.lastrowid
             self.db.executemany(
                 "INSERT INTO sample(object_id,code,source,location,part,material,notes,photo,deck,status,"
                 "restriction,drawing,quantity,unit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -648,6 +650,58 @@ class Store:
                                 else "no samples") + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
                                + f"; reason: {why}", by)
         return {"samples": len(codes), "unlinked": unlinked}
+
+    # ---------- deleting a whole project (13 Dec 2026) ----------
+    def project_counts(self, object_id: int) -> Dict[str, int]:
+        q = lambda sql: self.db.execute(sql, (object_id,)).fetchone()[0]
+        return {"samples": q("SELECT COUNT(*) FROM sample WHERE object_id=?"),
+                "sources": q("SELECT COUNT(*) FROM source WHERE object_id=?"),
+                "photos": q("SELECT COUNT(*) FROM photo WHERE object_id=?"),
+                "documents": q("SELECT COUNT(*) FROM document WHERE object_id=?"),
+                "lab reports": q("SELECT COUNT(*) FROM lab_report WHERE object_id=?"),
+                "decisions": q("SELECT COUNT(*) FROM decision d JOIN lab_row r ON r.id = d.lab_row_id "
+                               "JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=?")}
+
+    def had_signed(self, object_id: int) -> bool:
+        return self.db.execute("SELECT 1 FROM signoff s JOIN lab_report l ON l.id = s.report_id WHERE l.object_id=? "
+                               "LIMIT 1", (object_id,)).fetchone() is not None
+
+    def delete_project(self, object_id: int, by: str, typed_project: str) -> List[int]:
+        """Delete every row of a project in one transaction, after one line in deletion_log (number, who, when,
+        counts, signed: nothing else). Returns the ids of its lab reports, so the caller can clear its memory."""
+        if not (by or "").strip():
+            raise ValueError("enter the inspector name first: every delete is signed")
+        obj = self.object(object_id)
+        if obj is None:
+            raise ValueError("unknown project")
+        if (typed_project or "").strip() != obj["project"].strip():
+            raise ValueError(f"type the project number {obj['project']} exactly to confirm; nothing was deleted")
+        reports = [r["id"] for r in self.db.execute("SELECT id FROM lab_report WHERE object_id=?", (object_id,))]
+        rows = "SELECT id FROM lab_row WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)"
+        with self.db:
+            self.db.execute("INSERT INTO deletion_log(object_id,project,deleted_by,deleted_at,counts,had_signed) "
+                            "VALUES (?,?,?,?,?,?)", (object_id, obj["project"], by.strip(), _now(),
+                                                    json.dumps(self.project_counts(object_id)), int(self.had_signed(object_id))))
+            self.db.execute(f"DELETE FROM decision WHERE lab_row_id IN ({rows})", (object_id,))
+            self.db.execute("DELETE FROM asset_entry WHERE version_id IN (SELECT id FROM asset_version WHERE object_id=?)",
+                            (object_id,))
+            self.db.execute(f"DELETE FROM asset_entry WHERE lab_row_id IN ({rows})", (object_id,))
+            self.db.execute("DELETE FROM signoff WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)", (object_id,))
+            self.db.execute("DELETE FROM lab_row WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)", (object_id,))
+            for table in ("lab_report", "asset_version", "photo", "document", "consultation", "desk_finding", "source",
+                          "sample", "register_log"):
+                self.db.execute(f"DELETE FROM {table} WHERE object_id=?", (object_id,))
+            self.db.execute("DELETE FROM object WHERE id=?", (object_id,))
+        return reports
+
+    def deletions(self) -> List[dict]:
+        return [{"project": r["project"], "by": r["deleted_by"], "at": r["deleted_at"], "counts": json.loads(r["counts"]),
+                 "had_signed": bool(r["had_signed"])}
+                for r in self.db.execute("SELECT * FROM deletion_log ORDER BY id DESC")]
+
+    def deletion_of(self, object_id: int) -> Optional[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM deletion_log WHERE object_id=? ORDER BY id DESC LIMIT 1",
+                               (object_id,)).fetchone()
 
     def remove_lab_report(self, object_id: int, report_id: int, by: str, why: str, practice: bool = False) -> str:
         """'deleted' when no line was decided; else 'soft': hidden, every approved or corrected line withdrawn by a

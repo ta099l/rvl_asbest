@@ -224,3 +224,17 @@ CREATE TABLE desk_finding (
     updated_by  TEXT,
     updated_at  TEXT
 );
+
+-- One line per deleted project (13 Dec 2026), kept outside the project so it survives the delete.
+-- Only: the project number, who, when, counts and whether it had a signed report. object_id is the deleted
+-- project's internal number: a window that still has it open is told who deleted it, and the number is never
+-- given to a new project.
+CREATE TABLE deletion_log (
+    id          INTEGER PRIMARY KEY,
+    object_id   INTEGER NOT NULL,
+    project     TEXT NOT NULL,
+    deleted_by  TEXT NOT NULL,
+    deleted_at  TEXT NOT NULL,
+    counts      TEXT NOT NULL,          -- JSON: samples, sources, photos, documents, lab reports, decisions
+    had_signed  INTEGER NOT NULL        -- 1 if the project had a signed report
+);
