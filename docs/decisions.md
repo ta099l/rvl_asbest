@@ -649,3 +649,17 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Decision.** `upload.sh` excludes `*data_from_rolf*` and `./photos` (besides `data`, `.db`, `.git`, `context`, `.venv`), and checks the package before copying: if it still holds Rolf's data, local uploads or a database, it stops and copies nothing. `docs/hosting-scaleway.md` says so.
 
 **Checked.** Dry run without copying: 232 files, none of Rolf's data. With the exclusion removed on purpose, the check stopped and removed the package.
+
+## 2026-12-08: A lab report in a project without samples no longer crashes James; notes under the table are not lab lines (made at Tasnim's request, Ivan: to review)
+
+**Problem 1.** Rolf uploaded a lab report to app.james.report before any sample was registered. The linker crashed (IndexError on an empty register), the request got no answer, and the screen showed "refused by the server (502)". The AI step would also have stopped: the contract requires a non-empty register.
+**Problem 2.** A sentence under the table ("For software testing only. …") ran across the columns and was read as a 7th lab line.
+
+**Decision.**
+- `ai/james_ai/linker.py`: with an empty register every line gets "no link" with the reason "the sample register of this project is empty: register the samples on Fieldwork first, then let the agent read the report again".
+- `ai/james_ai/hybrid.py`: with an empty register the AI is not called; the rules' "no link" is the answer. The contract itself is unchanged.
+- `james/extract.py` (with Tasnim's consent): a code cell of three or more words with an ordinary lower-case word in it is running text, not a sample code, and is skipped.
+
+**Tests.** 3 new tests and 1 extended (all four fail on the old code). `tests/` 212 → 214 OK, `app/` 222 → 223 OK. Rolf's test certificate: 6 lines; in an empty project "no link" with the reason; after registering MM-1 to MM-6 and reading again, all 6 linked with certificate DEMO-2026-FW01.
+
+**To do.** Put this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).

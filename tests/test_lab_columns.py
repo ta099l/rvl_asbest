@@ -144,13 +144,35 @@ class DemoLaboratoryLayout(unittest.TestCase):
         SimpleDocTemplate(path, pagesize=A4).build([
             Paragraph("DEMO LABORATORY (fictional)", st["Title"]),
             Paragraph("Certificate: DEMO-2026-0001<br/>Project: 26 DEMO", st["Normal"]), Spacer(1, 12),
-            Table(rows, colWidths=[70, 60, 160, 150])])
+            Table(rows, colWidths=[70, 60, 160, 150]), Spacer(1, 20),
+            Paragraph("For software testing only. Negative results mean not detected in the simulated sample, "
+                      "not a clearance of the asset.", st["Normal"])])        # a note under the table, not a lab line
         _, got = parse_report(extract_lab_text(path).text)
         self.assertEqual([(r.raw_id, r.desc, r.result) for r in got],
                          [("MM-1", "Exhaust insulation", "Chrysotile 10-15%"), ("MM-2", "Flange gasket", "Chrysotile 2-5%"),
                           ("MM-3", "Cable penetration seal", "Not detected")])          # "B1" is not glued onto the code
         self.assertEqual({r.extra["source"] for r in got}, {"B1", "B2", "B3"})
         self.assertEqual({r.extra["certificate"] for r in got}, {"DEMO-2026-0001"})
+
+
+class EmptyRegister(unittest.TestCase):
+    """A lab report uploaded before any sample is registered crashed the linker (IndexError, 8 Dec 2026)."""
+
+    def test_every_line_gets_no_link_with_the_reason(self):
+        run = link("26-TST", [], TEXT)
+        self.assertEqual([p.status for p in run.proposals], ["none", "none"])
+        self.assertIn("register of this project is empty", run.proposals[0].reason)
+
+    def test_the_ai_is_not_called_when_there_is_nothing_to_link_to(self):
+        from ai.james_ai.hybrid import hybrid
+
+        class NoCalls:
+            def complete(self, text):
+                raise AssertionError("the AI must not be called with an empty register")
+        req = {"report_id": "R-1", "register": [],
+               "rows": [{"n": 1, "raw_id": "MM-1", "description": "Exhaust insulation", "result": "Chrysotile 10%"}]}
+        run = hybrid(req, NoCalls())
+        self.assertEqual([p["sample"] for p in run.response["proposals"]], [None])
 
 
 class OldDatabaseFile(unittest.TestCase):

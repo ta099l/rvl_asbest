@@ -70,6 +70,11 @@ def _stays_with_rules(p: Proposal) -> bool:
 
 def hybrid(request: dict, client: Client, version: str = DEFAULT_PROMPT,
            prompts_dir=PROMPTS_DIR) -> HybridRun:
+    if not request.get("register"):           # nothing to link to (8 Dec 2026): the rules say "no link" per line,
+        rows = request.get("rows") or []        # and the AI is not called; the contract needs a non-empty register
+        props = rules_run(request).proposals
+        return HybridRun({"proposals": [_as_proposal(p, r["n"]) for p, r in zip(props, rows)]},
+                         {r["n"]: "rules" for r in rows})
     check_request(request)
     rows = request["rows"]
     rule_props = rules_run(request).proposals

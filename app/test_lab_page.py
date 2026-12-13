@@ -43,5 +43,23 @@ class LabPage(unittest.TestCase):
         self.assertEqual(json.loads(out), [want for _, _, want in cases])
 
 
+class UploadIntoAnEmptyProject(unittest.TestCase):
+    """Rolf's test on app.james.report gave "refused by the server (502)": James crashed on a project without samples."""
+
+    def test_the_report_is_read_and_links_after_registering(self):
+        from app.server import Service
+        s = Service(":memory:")
+        oid = s.new_project({"name": "MV Empty (fictitious)", "project": "26-EMPTY", "loc_port": "Testport", "kind": "Ship"})
+        rid = s.ingest("Demo lab (fictitious)", "Certificate: DEMO-0001\n---\nMM-1 | Exhaust insulation | Chrysotile 10%",
+                       object_id=oid)
+        row = s.view(rid, oid)["report"]["rows"][0]
+        self.assertIsNone(row["proposal"]["sample"])
+        self.assertIn("register of this project is empty", row["proposal"]["reason"])
+        s.add_sample({"code": "MM-1", "source": "B1", "location": "Engine room", "material": "Exhaust insulation"}, "T", oid)
+        s.reread(rid)
+        row = s.view(rid, oid)["report"]["rows"][0]
+        self.assertEqual((row["proposal"]["sample"], row["certificate"]), ("MM-1", "DEMO-0001"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -319,6 +319,12 @@ def link(project: str, register: List[Sample], text: str) -> LinkRun:
                                      for f in p.flags):
             continue
         r = p.row
+        if not register:                       # an empty register used to crash here (IndexError, 8 Dec 2026)
+            p.reason = ((p.reason if _has_id(r) else "No ID on this lab line. ") +
+                        "The sample register of this project is empty: register the samples on Fieldwork first, "
+                        "then let the agent read the report again. No link proposed.")
+            p.flags.append(f"row:{p.index}:empty_register")
+            continue
         best, second = p.scores[0], (p.scores[1] if len(p.scores) > 1 else ("", 0.0))
         pre = p.reason if _has_id(r) else "No ID on this lab line. "
         if best[1] >= 0.7 and best[1] - second[1] >= 0.25:

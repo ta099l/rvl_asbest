@@ -125,6 +125,13 @@ def _cells(line: List[Word], cols: Columns) -> List[str]:
     return out
 
 
+def _is_sentence(code_cell: str) -> bool:
+    """A sample code is short and has no ordinary words: 'MM-1', 'T-LAB 001', 'MM 03'. Three or more words with
+    a lower-case word in them is running text that crossed the table's columns."""
+    words = code_cell.split()
+    return len(words) >= 3 and any(w.isalpha() and w.islower() and len(w) >= 3 for w in words)
+
+
 def words_to_lab_lines(words: List[Word], cols: Optional[Columns] = None):
     """Return (header lines 'Key: value', table rows 'id | desc | result', columns).
 
@@ -151,6 +158,8 @@ def words_to_lab_lines(words: List[Word], cols: Optional[Columns] = None):
     for ln in lines[start:]:
         cells = _cells(ln, cols)
         if not any(cells):
+            continue
+        if _is_sentence(cells[0]):             # a note under the table ("For software testing only. ..."), not a sample
             continue
         cells[0] = cells[0] or "-"
         rows.append(" | ".join(cells))
