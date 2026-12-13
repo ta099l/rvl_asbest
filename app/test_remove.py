@@ -157,6 +157,111 @@ class Removal(unittest.TestCase):
             self.s.remove_item(other, "photo", row["id"], BY, "mistake")
 
 
+class SamplesAndSources(unittest.TestCase):
+    """Phase 2: remove a sample or a source. Fictional data only."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.s = Service(":memory:", data_dir=str(self.dir))
+        self.oid = self.s.new_project({"name": "MV Phase 2 (fictitious)", "project": "26-P2", "loc_port": "Testport",
+                                       "kind": "Ship"})
+        for code, src in (("MM-1", "01"), ("MM-2", "02"), ("MM-3", "03")):
+            self.s.add_sample({"code": code, "source": src, "location": "Engine room", "material": f"Insulation {code}"},
+                              BY, self.oid)
+
+    def log(self, action):
+        return [e for e in self.s.store.register_log(self.oid) if e["action"] == action]
+
+    def unlinked_photos(self):
+        """What the 'Unlinked photos' list on the photos page shows: no sample and no source."""
+        return [p["photo_no"] for p in self.s.view(None, self.oid)["photos"] if not p["sample"] and not p["source"]]
+
+    def test_a_sample_goes_and_its_photo_stays_visible_under_unlinked_photos(self):
+        self.s.upload_photo(self.oid, "MM-1.jpg", jpeg(), BY)
+        self.s.accept_photo_proposals(self.oid, BY)
+        no = self.s.store.photos(self.oid)[0]["photo_no"]
+        self.assertNotIn(no, self.unlinked_photos())
+        self.s.remove_item(self.oid, "sample", "MM-1", BY, "registered twice")
+        self.assertNotIn("MM-1", [x.id for x in self.s.store.register(self.oid)])
+        self.assertIn(no, self.unlinked_photos())
+        self.assertTrue(photos.photo_path(self.dir, self.oid, self.s.store.photos(self.oid)[0]["stored_name"]).exists())
+        self.assertEqual(len(self.log("sample removed")), 1)
+        self.assertIn("reason: registered twice", self.log("sample removed")[0]["detail"])
+        page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Unlinked photos (${unlinked.length})", page)
+
+    def test_a_photo_number_without_a_file_goes_with_its_sample(self):
+        self.s.update_sample("MM-2", {"photo": "F-050"}, BY, self.oid)
+        self.assertIn("F-050", [r["photo_no"] for r in self.s.store.photos(self.oid)])
+        self.s.remove_item(self.oid, "sample", "MM-2", BY, "mistake")
+        self.assertNotIn("F-050", [r["photo_no"] for r in self.s.store.photos(self.oid)])
+
+    def test_a_linked_sample_is_protected_also_by_a_correction_on_another_line(self):
+        rid = self.s.ingest("Lab (fictitious)", "---\nMM-1 | Insulation | Chrysotile 5%\nMM-2 | Insulation | Not detected\n"
+                                                "MM-2 | Insulation | Chrysotile 2%", object_id=self.oid)
+        self.s.decide(rid, 2, "correct", BY, "MM-1", "the lab wrote the wrong number")    # line 3: MM-2 -> MM-1
+        lock = self.s.removal_preview(self.oid, "sample", "MM-1")["lock"]
+        self.assertIn("line 3", lock)
+        self.assertIn("Change decision", lock)
+        with self.assertRaisesRegex(ValueError, "First withdraw"):
+            self.s.remove_item(self.oid, "sample", "MM-1", BY, "mistake")
+        self.s.decide(rid, 2, "reject", BY, None, "withdrawn")                            # withdrawn: free again
+        self.s.remove_item(self.oid, "sample", "MM-1", BY, "mistake")
+
+    def test_a_sample_in_a_signed_report_says_ask_the_team(self):
+        rid = self.s.ingest("Lab (fictitious)", "---\nMM-1 | Insulation | Chrysotile 5%", object_id=self.oid)
+        self.s.decide(rid, 0, "approve", BY, None, "")
+        self.s.sign(rid, BY)
+        with self.assertRaisesRegex(ValueError, "ask the team"):
+            self.s.remove_item(self.oid, "sample", "MM-1", BY, "mistake")
+
+    def test_a_proposal_for_a_removed_sample_marks_the_report_to_read_again(self):
+        rid = self.s.ingest("Lab (fictitious)", "---\nMM-3 | Insulation | Chrysotile 5%", object_id=self.oid)
+        self.assertFalse(self.s.view(rid, self.oid)["report"]["stale"])
+        import time; time.sleep(1.1)                     # the log keeps whole seconds
+        self.s.remove_item(self.oid, "sample", "MM-3", BY, "mistake")
+        self.assertTrue(self.s.view(rid, self.oid)["report"]["stale"])
+
+    def test_a_source_with_samples_moves_them_or_removes_them_and_needs_a_choice(self):
+        with self.assertRaisesRegex(ValueError, "choose what happens"):
+            self.s.remove_item(self.oid, "source", "02", BY, "mistake")
+        self.s.remove_item(self.oid, "source", "02", BY, "merged", move_to="01")
+        self.assertEqual({x.id: x.source for x in self.s.store.register(self.oid)}["MM-2"], "01")
+        self.assertNotIn("02", self.s.store.sources(self.oid))
+        self.s.remove_item(self.oid, "source", "03", BY, "wrong", remove_samples=True)
+        self.assertNotIn("MM-3", [x.id for x in self.s.store.register(self.oid)])
+        self.assertEqual([e["detail"][:24] for e in self.log("source removed")], ["1 sample(s) moved to 01;", "1 sample(s) removed too;"])
+
+    def test_removing_the_samples_too_is_blocked_by_a_linked_sample_but_moving_is_not(self):
+        rid = self.s.ingest("Lab (fictitious)", "---\nMM-2 | Insulation | Chrysotile 5%", object_id=self.oid)
+        self.s.decide(rid, 0, "approve", BY, None, "")
+        pv = self.s.removal_preview(self.oid, "source", "02")
+        self.assertIsNone(pv["lock"])
+        self.assertIn("MM-2 is linked to a lab result", pv["lock_remove_samples"])
+        with self.assertRaisesRegex(ValueError, "move the samples to another source"):
+            self.s.remove_item(self.oid, "source", "02", BY, "wrong", remove_samples=True)
+        self.s.remove_item(self.oid, "source", "02", BY, "merged", move_to="01")
+
+    def test_a_removed_source_number_is_never_given_out_again(self):
+        self.s.remove_item(self.oid, "source", "03", BY, "mistake", remove_samples=True)
+        self.assertEqual(self.s.new_source(self.oid, "asbestos", [], [], BY), "04")      # not 03: the report keeps the gap
+
+    def test_a_removed_sample_code_is_not_suggested_but_may_be_typed_and_is_logged(self):
+        self.s.remove_item(self.oid, "sample", "MM-3", BY, "mistake")
+        nxt = next(g["next_code"] for g in self.s.view(None, self.oid)["groups"] if g["key"] == "asbestos")
+        self.assertEqual(nxt, "MM-4")                                                     # MM-3 is not offered again
+        self.s.add_sample({"code": "MM-3", "source": "03", "location": "Engine room", "material": "Rope"}, BY, self.oid)
+        self.assertIn("code reused after removal", self.log("added")[-1]["detail"])
+
+    def test_without_a_name_or_a_reason_no_sample_or_source_is_removed(self):
+        for kind, item in (("sample", "MM-1"), ("source", "01")):
+            with self.assertRaisesRegex(ValueError, "inspector name"):
+                self.s.remove_item(self.oid, kind, item, "", "x", move_to="02")
+            with self.assertRaisesRegex(ValueError, "reason"):
+                self.s.remove_item(self.oid, kind, item, BY, "", move_to="02")
+        self.assertIn("MM-1", [x.id for x in self.s.store.register(self.oid)])
+
+
 class DemoStillWorks(unittest.TestCase):
     def test_the_demo_project_still_loads_and_exports(self):
         from app.test_export import make_template

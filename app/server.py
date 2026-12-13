@@ -840,7 +840,7 @@ class Service:
             path.unlink(missing_ok=True)
         return True
 
-    def removal_preview(self, object_id, kind: str, item_id: int) -> dict:
+    def removal_preview(self, object_id, kind: str, item_id) -> dict:
         """What exactly a removal takes away, or why it cannot be done and what the inspector can do instead."""
         with self.lock:
             oid = self.oid(object_id)
@@ -881,9 +881,46 @@ class Service:
                                      "(\"withdrawn: report removed – your reason\")")
                 return {"kind": kind, "id": rep["id"], "title": f"Remove lab report {rep['label']}?",
                         "items": items, "lock": self.store.report_lock(rep)}
-        raise ValueError("remove a 'photo', a 'document' or a 'lab_report'")
+            if kind == "sample":
+                code = str(item_id)
+                smp = next((x for x in self.store.register(oid) if x.id == code), None)
+                if smp is None:
+                    raise ValueError(f"unknown sample {code!r} in this project")
+                pics = self.store.db.execute("SELECT photo_no, stored_name FROM photo WHERE object_id=? AND sample_code=?",
+                                             (oid, code)).fetchall()
+                items = [f"Sample {code} ({smp.material or '–'} at {smp.location or '–'})"]
+                with_file = [r["photo_no"] for r in pics if r["stored_name"]]
+                if with_file:
+                    items.append(f"{len(with_file)} photo(s) are unlinked and stay under Unlinked photos: {', '.join(with_file)}")
+                if len(pics) > len(with_file):
+                    items.append(f"{len(pics) - len(with_file)} photo number(s) without a file go too")
+                left = [x.id for x in self.store.register(oid) if x.source == smp.source and x.id != code] if smp.source else []
+                if smp.source and not left:
+                    items.append(f"Source {smp.source} then has no samples left (it stays; remove it on its Source Record if wanted)")
+                return {"kind": kind, "id": code, "title": f"Remove sample {code}?", "items": items,
+                        "lock": self.store.sample_lock(oid, code)}
+            if kind == "source":
+                no = str(item_id)
+                if no not in self.store.sources(oid):
+                    raise ValueError(f"unknown source {no!r} in this project")
+                codes = [x.id for x in self.store.register(oid) if (x.source or "").strip() == no]
+                loose = self.store.db.execute("SELECT COUNT(*) FROM photo WHERE object_id=? AND source_no=? AND sample_code IS NULL",
+                                              (oid, no)).fetchone()[0]
+                items = [f"Source {no} and its Source Record texts"]
+                if codes:
+                    items.append(f"It holds {len(codes)} sample(s): {', '.join(codes)}. Choose below: move them to another "
+                                 "source, or remove them too")
+                if loose:
+                    items.append(f"{loose} photo(s) linked only to this source are unlinked and stay under Unlinked photos")
+                items.append(f"The number {no} is never given out again; the report keeps the gap")
+                return {"kind": kind, "id": no, "title": f"Remove source {no}?", "items": items,
+                        "samples": codes, "move_to": [x for x in self.store.sources(oid) if x != no],
+                        "lock": self.store.source_lock(oid, no, remove_samples=False),
+                        "lock_remove_samples": self.store.source_lock(oid, no, remove_samples=True) if codes else None}
+        raise ValueError("remove a 'photo', a 'document', a 'lab_report', a 'sample' or a 'source'")
 
-    def remove_item(self, object_id, kind: str, item_id: int, by: str, why: str) -> str:
+    def remove_item(self, object_id, kind: str, item_id, by: str, why: str, move_to: Optional[str] = None,
+                    remove_samples: bool = False) -> str:
         with self.lock:
             oid = self.oid(object_id)
             if kind == "photo":
@@ -900,7 +937,17 @@ class Service:
                 self.runs.pop(rid, None)
                 self.read_at.pop(rid, None)
                 return "Lab report removed." + (" Its decisions stay in the audit trail." if how == "soft" else "")
-        raise ValueError("remove a 'photo', a 'document' or a 'lab_report'")
+            if kind == "sample":
+                self.store.remove_sample_item(oid, str(item_id), by, why)
+                return f"Sample {item_id} removed."
+            if kind == "source":
+                has = any((x.source or "").strip() == str(item_id) for x in self.store.register(oid))
+                if has and not move_to and not remove_samples:
+                    raise ValueError("choose what happens to its samples: move them to another source, or remove them too")
+                out = self.store.remove_source_item(oid, str(item_id), by, why, move_to if move_to else None)
+                return f"Source {item_id} removed." + (f" Its samples moved to {move_to}." if move_to and out["samples"]
+                                                       else f" Its {out['samples']} sample(s) removed too." if out["samples"] else "")
+        raise ValueError("remove a 'photo', a 'document', a 'lab_report', a 'sample' or a 'source'")
 
     def document_file(self, object_id, doc_id: int):
         """(path, mime, original name) of a document, only when it belongs to the project the request names."""
@@ -1058,7 +1105,7 @@ class Service:
                     raise ValueError("unknown photo in this project")
                 if row["sample_code"] or row["source_no"]:
                     raise ValueError(f"photo {row['photo_no']} is already linked")
-            no = photos.next_number(self.store.sources(oid), first="01")
+            no = photos.next_number(set(self.store.sources(oid)) | self.store.removed_sources(oid), first="01")
             self.store.create_source(oid, no, group, by)
             for code in samples:
                 self.store.update_sample(oid, code, {"source": no}, by)
@@ -1135,7 +1182,7 @@ class Service:
                    "source_fields": {k: source_record.FIELDS[k] for k in
                                      ("identification_methods", "identification_statuses", "accessibility", "ihm_parts")},
                    "reports": reports, "report": None, "open_lines": open_lines,
-                   "groups": self.groups_view(reg),
+                   "groups": self.groups_view(reg, self.store.removed_codes(oid)),
                    "asset": self.store.asset(oid),
                    "thresholds_note": "Thresholds: to confirm by RVL (app/thresholds.json)."}
             out["bronbladen"] = self.bronbladen(oid, out["link_check"])
@@ -1146,17 +1193,18 @@ class Service:
             return out
 
     @staticmethod
-    def groups_view(reg) -> List[dict]:
+    def groups_view(reg, removed=()) -> List[dict]:
         """The fieldwork tabs: every substance group with its report section, how many samples it
         holds, and the next free code. The screen keeps no copy of this mapping."""
         codes = [s.id for s in reg]
+        taken = codes + sorted(removed)          # a removed sample's code is never suggested again
         style = export_odt.report_options().get("code_style", "MM-1")
         out = []
         for key, label, main, always in GROUPS:
             mine = [c for c in codes if group_for_code(c)["key"] == key]
             out.append({"key": key, "label": label, "section": group_section(key), "always": always,
                         "count": len(mine), "unknown": sum(group_for_code(c)["unknown"] for c in mine),
-                        "next_code": next_code(codes, key, style)})
+                        "next_code": next_code(taken, key, style)})
         return out
 
     def report_view(self, rid: int, reg) -> dict:
@@ -1765,10 +1813,11 @@ class Handler(BaseHTTPRequestHandler):
                 rid = body.get("report_id")
             elif path == "/api/remove":
                 if body.get("preview"):
-                    extra = {"preview": SERVICE.removal_preview(oid, body.get("kind", ""), int(body["id"]))}
+                    extra = {"preview": SERVICE.removal_preview(oid, body.get("kind", ""), body["id"])}
                 else:
-                    extra = {"message": SERVICE.remove_item(oid, body.get("kind", ""), int(body["id"]),
-                                                            body.get("by", ""), body.get("reason", ""))}
+                    extra = {"message": SERVICE.remove_item(oid, body.get("kind", ""), body["id"],
+                                                            body.get("by", ""), body.get("reason", ""), body.get("move_to"),
+                                                            bool(body.get("remove_samples")))}
                 rid = body.get("report_id")
             elif path == "/api/check-confirm":
                 SERVICE.confirm_check(oid, body.get("key", ""), body.get("by", ""))

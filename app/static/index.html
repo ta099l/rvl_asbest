@@ -417,6 +417,11 @@ HM01 | Railing paint | Heavy metals | Lead 1000 mg/kg | C-4600-02</textarea></la
   <div class="dialog-body">
     <div id="remove-lock" class="callout warn" hidden></div>
     <div id="remove-what"><b>What will be removed</b><ul id="remove-items"></ul>
+      <fieldset id="remove-choice" hidden style="margin-top:12px"><legend>Its samples</legend>
+        <label><input type="radio" name="remove-samples" value="move" checked> Move them to source
+          <select id="remove-move-to" aria-label="Move the samples to source"></select></label><br>
+        <label><input type="radio" name="remove-samples" value="remove" id="remove-samples-too"> Remove them too</label>
+        <div id="remove-samples-lock" class="small" hidden></div></fieldset>
       <label class="field" style="margin-top:12px">Reason (required)<input id="remove-reason" placeholder="e.g. uploaded to the wrong project"></label></div>
   </div>
   <div class="dialog-foot"><button id="remove-cancel">Cancel</button><button class="reject" id="remove-ok">Remove</button></div>
@@ -813,7 +818,11 @@ function photosPanel() {
         <span id="ph-progress" class="small" role="status" aria-live="polite"></span><span class="spacer"></span>
         ${proposals.length ? `<button id="ph-accept" class="primary">Accept all proposals (${proposals.length})</button>` : ""}</div>
       ${summary}
-      ${ph.length ? `<div class="ph-grid">${ph.map(card).join("")}</div>` : `<div class="empty">No photos yet.</div>`}
+      ${!ph.length ? `<div class="empty">No photos yet.</div>` : `
+        ${unlinked.length ? `<div class="group-h" id="ph-unlinked"><b>Unlinked photos (${unlinked.length})</b><span>Link each to a sample or source, or remove it</span></div>
+          <div class="ph-grid">${unlinked.map(card).join("")}</div>` : ""}
+        ${ph.length > unlinked.length ? `<div class="group-h"><b>Linked photos (${ph.length - unlinked.length})</b><span>Change a link in its card</span></div>
+          <div class="ph-grid">${ph.filter(p => p.sample || p.source).map(card).join("")}</div>` : ""}`}
     </div></section>`;
 }
 async function uploadPhotos(files) {
@@ -1108,7 +1117,8 @@ function bronblad(b) {
   return `<div class="panel-head bb-head"><div><div class="eyebrow">${esc(b.group_label)} · ${i + 1} of ${list.length}${b.display_no && b.display_no !== b.no ? ` · stored as ${esc(b.no)}` : ""}</div><h2>Source ${esc(b.display_no || b.no)}${title ? " – " + esc(title) : ""}</h2></div>
       <span class="pill ${cls}">${label}</span><span class="small bb-saved" role="status" aria-live="polite">${savedAt[b.no] ? "Saved ✓ " + savedAt[b.no] : ""}</span>
       <span class="spacer"></span>
-      <div class="actions"><button id="bb-prev" ${i <= 0 ? "disabled" : ""}>← Previous</button><button id="bb-next" class="primary" ${i >= list.length - 1 ? "disabled" : ""}>Next →</button></div></div>
+      <div class="actions"><button class="ghost" data-remove="source" data-id="${esc(b.no)}">Remove source…</button>
+        <button id="bb-prev" ${i <= 0 ? "disabled" : ""}>← Previous</button><button id="bb-next" class="primary" ${i >= list.length - 1 ? "disabled" : ""}>Next →</button></div></div>
     <div class="panel-body">
       ${b.issues.length ? issueList(b.issues, "data-bbfix") : ""}
       ${datalist("method", terms.identification_methods)}${datalist("status", terms.identification_statuses)}
@@ -1415,7 +1425,8 @@ function registration() {
       <td>${esc(s.material)}${s.notes ? `<div class="small">${esc(s.notes)}</div>` : ""}</td><td>${s.photo ? esc(s.photo) : '<span class="miss">–</span>'}</td><td>${esc(s.drawing)}</td><td>${esc([s.quantity, s.unit].filter(Boolean).join(" "))}</td>
       <td>${s.status === "not sampled" ? `<span class="pill p-demo">not sampled</span><div class="small">${esc(s.restriction)}</div>` : '<span class="small">sampled</span>'}</td>
       <td class="miss small">${s.missing.length ? "Missing: " + s.missing.join(", ") : ""}</td>
-      <td><button class="edit-sample ghost" data-code="${esc(s.code)}">Edit</button></td></tr>`).join("");
+      <td><button class="edit-sample ghost" data-code="${esc(s.code)}">Edit</button>
+        <button class="ghost" data-remove="sample" data-id="${esc(s.code)}">Remove…</button></td></tr>`).join("");
   const regLog = S.register_log.filter(e => e.code !== PROJECT_LOG);     // project details show on Intake
   const log = regLog.slice(-5).reverse().map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.code)} ${esc(e.action)}: ${esc(e.detail)}</span></div>`).join("");
   return `<section class="panel">
@@ -1614,6 +1625,17 @@ async function openRemove(kind, id) {
   try { data = await api("/api/remove", { object: route.oid, report_id: currentReport, kind, id, preview: true, by: inspector }); }
   catch (e) { return; }
   const pv = data.preview; removing = { kind, id };
+  const choice = $("#remove-choice"), samples = pv.samples || [];
+  choice.hidden = !(kind === "source" && samples.length);
+  if (!choice.hidden) {
+    $("#remove-move-to").innerHTML = (pv.move_to || []).map(no => `<option value="${esc(no)}">${esc(no)}</option>`).join("");
+    const noTarget = !(pv.move_to || []).length;
+    choice.querySelector('input[value="move"]').disabled = noTarget;
+    $("#remove-samples-too").disabled = !!pv.lock_remove_samples;
+    choice.querySelector(noTarget ? 'input[value="remove"]' : 'input[value="move"]').checked = true;
+    $("#remove-samples-lock").hidden = !pv.lock_remove_samples && !noTarget;
+    $("#remove-samples-lock").textContent = pv.lock_remove_samples || (noTarget ? "There is no other source to move them to." : "");
+  }
   $("#remove-title").textContent = pv.title;
   $("#remove-items").innerHTML = pv.items.map(x => `<li>${esc(x)}</li>`).join("");
   $("#remove-lock").hidden = !pv.lock; $("#remove-lock").textContent = pv.lock || "";
@@ -1625,15 +1647,21 @@ async function openRemove(kind, id) {
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-remove]");
-  if (b) { e.preventDefault(); openRemove(b.dataset.remove, Number(b.dataset.id)); }
+  if (b) { e.preventDefault(); const k = b.dataset.remove; openRemove(k, k === "sample" || k === "source" ? b.dataset.id : Number(b.dataset.id)); }
 });
 $("#remove-cancel").onclick = () => $("#remove-dlg").close();
 $("#remove-ok").onclick = async () => {
   const reason = $("#remove-reason").value.trim();
   if (!reason) { toast("Give a reason: every removal is logged with its reason."); $("#remove-reason").focus(); return; }
   if (!removing || needName()) return;
+  const extra = {};
+  if (!$("#remove-choice").hidden) {
+    const how = ($("#remove-choice").querySelector('input[name="remove-samples"]:checked') || {}).value;
+    if (how === "move") extra.move_to = $("#remove-move-to").value; else if (how === "remove") extra.remove_samples = true;
+    else { toast("Choose what happens to its samples."); return; }
+  }
   try {
-    await post("/api/remove", { ...removing, reason, by: inspector },
+    await post("/api/remove", { ...removing, ...extra, reason, by: inspector },
                { onOk: d => toast(d.message), ...(removing.kind === "lab_report" ? { to: "lab" } : {}) });
     $("#remove-dlg").close();
   } catch (e) {}

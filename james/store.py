@@ -230,7 +230,8 @@ class Store:
                 (object_id, s.id, s.source, s.location, s.part, s.material, s.notes, s.photo, s.deck,
                  s.status, s.restriction, s.drawing, s.quantity, s.unit))
             self._log_register(object_id, s.id, "added", f"{s.material} at {s.location}"
-                               + (f" ({s.status}: {s.restriction})" if s.status == NOT_SAMPLED else ""), by)
+                               + (f" ({s.status}: {s.restriction})" if s.status == NOT_SAMPLED else "")
+                               + ("; code reused after removal" if s.id in self.removed_codes(object_id) else ""), by)
         self._sync_sample(object_id, s, by)
 
     def update_sample(self, object_id: int, code: str, changes: Dict[str, str], by: str) -> None:
@@ -560,6 +561,93 @@ class Store:
                                f"{row['kind']}" + (f"; {n} desk finding(s) keep their text, link cleared" if n else "")
                                + f"; reason: {why}", by)
         return row["stored_name"]
+
+    def removed_codes(self, object_id: int) -> set:
+        """Sample codes that were removed from this project: never suggested again (the inspector may type one)."""
+        return {r["code"] for r in self.db.execute(
+            "SELECT code FROM register_log WHERE object_id=? AND action='sample removed'", (object_id,))}
+
+    def removed_sources(self, object_id: int) -> set:
+        """Source numbers that were removed: never given out again, so the report keeps the gap (R4)."""
+        return {r["code"] for r in self.db.execute(
+            "SELECT code FROM register_log WHERE object_id=? AND action='source removed'", (object_id,))}
+
+    def sample_lock(self, object_id: int, code: str) -> Optional[str]:
+        """Why a sample cannot be removed: ANY current decision (approved or corrected, on a report that is not
+        removed) links to it, also a correction made on another lab line."""
+        for rep in self.live_reports(object_id):
+            for d in self.current_decisions(rep["id"]).values():
+                if d["state"] in ("approved", "corrected") and d["sample_code"] == code:
+                    if self.signoff(rep["id"]):
+                        return (f"{code} is in the signed report {rep['label']} and can no longer change. Correcting "
+                                "a signed report is not possible in James yet: ask the team.")
+                    return (f"{code} is linked to a lab result (line {d['idx'] + 1} of {rep['label']}). First withdraw "
+                            "that: Lab results → Change decision → Reject or link elsewhere.")
+        return None
+
+    def remove_sample_item(self, object_id: int, code: str, by: str, why: str) -> dict:
+        """Remove a sample. Its photos are unlinked (they stay, under Unlinked photos); a 'photo missing' row that
+        exists only because this sample named that number goes too. The source stays."""
+        by, why = self._who_why(by, why)
+        smp = next((x for x in self.register(object_id) if x.id == code), None)
+        if smp is None:
+            raise ValueError(f"unknown sample {code!r} in this project")
+        lock = self.sample_lock(object_id, code)
+        if lock:
+            raise ValueError(lock)
+        with self.db:
+            placeholders = self.db.execute("DELETE FROM photo WHERE object_id=? AND sample_code=? AND stored_name IS NULL",
+                                           (object_id, code)).rowcount
+            unlinked = self.db.execute("UPDATE photo SET sample_code=NULL, source_no=NULL WHERE object_id=? AND sample_code=?",
+                                       (object_id, code)).rowcount
+            self.db.execute("DELETE FROM sample WHERE object_id=? AND code=?", (object_id, code))
+            self._log_register(object_id, code, "sample removed",
+                               f"{smp.material or '–'} at {smp.location or '–'}"
+                               + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
+                               + (f"; {placeholders} photo number(s) without a file removed" if placeholders else "")
+                               + f"; reason: {why}", by)
+        return {"unlinked": unlinked, "placeholders": placeholders}
+
+    def source_lock(self, object_id: int, source_no: str, remove_samples: bool) -> Optional[str]:
+        """A source with a sample in a signed report cannot change at all. Removing its samples too needs every one
+        of them free; moving them to another source is still possible then."""
+        for code in [x.id for x in self.register(object_id) if (x.source or "").strip() == source_no]:
+            lock = self.sample_lock(object_id, code)
+            if lock and "signed report" in lock:
+                return f"Source {source_no}: {lock}"
+            if lock and remove_samples:
+                return (f"Source {source_no} cannot be removed together with its samples: {lock} "
+                        "Or choose to move the samples to another source.")
+        return None
+
+    def remove_source_item(self, object_id: int, source_no: str, by: str, why: str, move_to: Optional[str]) -> dict:
+        """Remove a source. Its samples move to `move_to` (another source) or, with move_to None, are removed too.
+        Photos linked only to this source are unlinked. The number is never given out again."""
+        by, why = self._who_why(by, why)
+        if source_no not in self.sources(object_id):
+            raise ValueError(f"unknown source {source_no!r} in this project")
+        codes = [x.id for x in self.register(object_id) if (x.source or "").strip() == source_no]
+        if move_to is not None:
+            move_to = move_to.strip()
+            if move_to == source_no or move_to not in self.sources(object_id):
+                raise ValueError("choose another existing source to move the samples to")
+        lock = self.source_lock(object_id, source_no, remove_samples=bool(codes) and move_to is None)
+        if lock:
+            raise ValueError(lock)
+        for code in codes:                         # each step logged on its own, as for any other change
+            if move_to is None:
+                self.remove_sample_item(object_id, code, by, f"removed with source {source_no}: {why}")
+            else:
+                self.update_sample(object_id, code, {"source": move_to}, by)
+        with self.db:
+            unlinked = self.db.execute("UPDATE photo SET source_no=NULL WHERE object_id=? AND source_no=? AND sample_code IS NULL",
+                                       (object_id, source_no)).rowcount
+            self.db.execute("DELETE FROM source WHERE object_id=? AND source_no=?", (object_id, source_no))
+            self._log_register(object_id, source_no, "source removed",
+                               (f"{len(codes)} sample(s) " + (f"moved to {move_to}" if move_to else "removed too") if codes
+                                else "no samples") + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
+                               + f"; reason: {why}", by)
+        return {"samples": len(codes), "unlinked": unlinked}
 
     def remove_lab_report(self, object_id: int, report_id: int, by: str, why: str, practice: bool = False) -> str:
         """'deleted' when no line was decided; else 'soft': hidden, every approved or corrected line withdrawn by a
