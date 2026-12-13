@@ -663,3 +663,20 @@ Both branches had built a different `tools/compare_structure.py`. The 1 Dec vers
 **Tests.** 3 new tests and 1 extended (all four fail on the old code). `tests/` 212 → 214 OK, `app/` 222 → 223 OK. Rolf's test certificate: 6 lines; in an empty project "no link" with the reason; after registering MM-1 to MM-6 and reading again, all 6 linked with certificate DEMO-2026-FW01.
 
 **To do.** Put this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).
+
+## 2026-12-13: Removing mistakes, phase 1: a photo, a document or drawing, a lab report (made at Tasnim's request, Ivan: to review)
+
+**Why.** Rolf asked (13 Dec) for a way to remove mistakes. James deleted almost nothing on purpose (rule 5: decisions are append-only). This phase adds removal without breaking that rule.
+
+**Decision.**
+- One route, `/api/remove`, in two steps: `preview` (what exactly goes, or why it is protected and what the inspector can do) and the removal itself. Every removal needs a named inspector and a reason, and writes one line in the project log (who, when, what, reason; no file content). The screen shows the preview in a dialog inside the app, with a required reason; a protected item shows only the explanation.
+- **Photo:** the row, its file and thumbnail go. **Document/drawing:** the row and its file go; desk findings keep their text, only the link is cleared. A file is deleted only when no other row of the project still uses it (same stored name = same SHA-256).
+- **Lab report without decisions:** its lines and the report are deleted. **With decisions: soft removal.** The report is marked removed (`removed_at`, `removed_by`, `removed_reason`) and disappears from every screen, the link check, the dashboard counts, the export and the duplicate check, so the same PDF can be uploaded again. Every approved or corrected line gets a new decision "rejected" with the note "withdrawn: report removed – <reason>"; old decisions are never erased. Practice reports get no withdrawals.
+- **Stored PDF of a soft-removed report:** James never stores lab PDFs, only the extracted text (`raw_text`). That text stays in the database with the kept lines and decisions until the whole project is deleted (phase 3): removed from view, deleted with the project, in line with the DPIA.
+- **Protected after signing:** a signed lab report, a linked photo of a project with a signed report, and every document of such a project (Appendix C lists them all). James has no way to correct a signed report (no unsign, no new version), so the message says: "Correcting a signed report is not possible in James yet: ask the team."
+- **Fixed on the way:** "Move to drawings / photos" left the old file on disk. It now deletes it when unused.
+- **Not counted as AI errors:** nothing in `ai/` or `tools/` reads decisions (scores and the iteration log use the test sets only). In the app, removed reports are left out of every count; a test checks that another report's figures do not change.
+
+**Open questions for Rolf** (to the DPIA list in phase 4): how should a signed report be corrected; how long must signed reports be kept.
+
+**Tests.** New `app/test_remove.py` (13 tests). `app/` 223 → 236 OK, `tests/` 214 OK. Checked in a test James on port 8001 with the Zeemeeuw kit: photo, drawing and lab report removed over the screen's own routes, reason required, the same lab PDF read again afterwards, one log line each, files on disk 11 → 10.

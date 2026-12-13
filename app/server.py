@@ -664,8 +664,7 @@ class Service:
             if not (s.source or "").strip():
                 add("sample_no_source", "error", f"Sample {s.id} has no source number.",
                     {"page": "fieldwork", "group": group(s.id), "sample": s.id})
-        reports = [r["id"] for r in self.store.db.execute("SELECT id FROM lab_report WHERE object_id=? ORDER BY id", (oid,))
-                   if not self.is_practice(r["id"])]
+        reports = [r["id"] for r in self.store.live_reports(oid) if not self.is_practice(r["id"])]
         approved, lines = set(), []
         for rid in reports:
             dec = self.store.current_decisions(rid)
@@ -810,6 +809,7 @@ class Service:
             out = self.add_document(oid, name, data, "ga_drawing", "filed", by)
             with self.lock:
                 self.store.remove_photo(oid, row["id"], by, f"moved to the drawings as {name}")
+                self.drop_file(oid, "photo", row["stored_name"])
             return out.get("message", "")
         if kind == "document":                                # drawing image -> photo
             with self.lock:
@@ -822,8 +822,85 @@ class Service:
             out = self.upload_photo(oid, row["original_name"] or "drawing.jpg", data, by)
             with self.lock:
                 self.store.remove_document(oid, row["id"], by, f"moved to the photos as photo {out.get('photo_no', '?')}")
+                self.drop_file(oid, "document", row["stored_name"])
             return out.get("message", "")
         raise ValueError("move a 'photo' or a 'document'")
+
+    # ---------- removing mistakes (13 Dec 2026): preview first, then remove with a name and a reason ----------
+    def drop_file(self, oid: int, kind: str, stored_name: Optional[str]) -> bool:
+        """Delete a stored file, but only when no row of this project still uses it (same name = same SHA-256)."""
+        if not stored_name:
+            return False
+        table = "photo" if kind == "photo" else "document"
+        if self.store.db.execute(f"SELECT 1 FROM {table} WHERE object_id=? AND stored_name=?", (oid, stored_name)).fetchone():
+            return False
+        paths = ([photos.photo_path(self.data_dir, oid, stored_name), photos.photo_path(self.data_dir, oid, stored_name, thumb=True)]
+                 if kind == "photo" else [uploads.document_path(self.data_dir, oid, stored_name)])
+        for path in paths:
+            path.unlink(missing_ok=True)
+        return True
+
+    def removal_preview(self, object_id, kind: str, item_id: int) -> dict:
+        """What exactly a removal takes away, or why it cannot be done and what the inspector can do instead."""
+        with self.lock:
+            oid = self.oid(object_id)
+            if kind == "photo":
+                row = self.store.photo(int(item_id))
+                if row is None or row["object_id"] != oid:
+                    raise ValueError("unknown photo in this project")
+                link = row["sample_code"] or row["source_no"]
+                items = [f"Photo {row['photo_no']}" + (f" ({row['original_name']})" if row["original_name"] else " (no file yet)")
+                         + (f", linked to {link}" if link else ""), "its file and thumbnail" if row["stored_name"] else None]
+                return {"kind": kind, "id": row["id"], "title": f"Remove photo {row['photo_no']}?",
+                        "items": [x for x in items if x], "lock": self.store.photo_lock(oid, row)}
+            if kind == "document":
+                row = self.store.document(int(item_id))
+                if row is None or row["object_id"] != oid:
+                    raise ValueError("unknown document in this project")
+                n = self.store.db.execute("SELECT COUNT(*) FROM desk_finding WHERE object_id=? AND document_id=?",
+                                          (oid, row["id"])).fetchone()[0]
+                items = [f"Document {row['original_name'] or row['id']} ({row['kind']})", "its file"]
+                if n:
+                    items.append(f"{n} desk finding(s) keep their text; only the link to this document is cleared")
+                return {"kind": kind, "id": row["id"], "title": f"Remove {row['original_name'] or 'this document'}?",
+                        "items": items, "lock": self.store.document_lock(oid, row)}
+            if kind == "lab_report":
+                rep = self.store.db.execute("SELECT * FROM lab_report WHERE id=? AND removed_at IS NULL", (int(item_id),)).fetchone()
+                if rep is None or rep["object_id"] != oid:
+                    raise ValueError("unknown lab report in this project")
+                rows = len(self.store.rows(rep["id"]))
+                cur = self.store.current_decisions(rep["id"])
+                linked = sum(1 for d in cur.values() if d["state"] in ("approved", "corrected"))
+                if not cur:
+                    items = [f"Lab report {rep['label']}", f"its {rows} lab line(s) and their proposals (no line was decided yet)"]
+                else:
+                    items = [f"Lab report {rep['label']} disappears from every screen, the link check and the report",
+                             f"its {rows} line(s) and {len(cur)} decision(s) are kept in the database for the audit trail"]
+                    if linked and not self.is_practice(rep["id"]):
+                        items.append(f"{linked} approval(s) are withdrawn by a new logged decision "
+                                     "(\"withdrawn: report removed – your reason\")")
+                return {"kind": kind, "id": rep["id"], "title": f"Remove lab report {rep['label']}?",
+                        "items": items, "lock": self.store.report_lock(rep)}
+        raise ValueError("remove a 'photo', a 'document' or a 'lab_report'")
+
+    def remove_item(self, object_id, kind: str, item_id: int, by: str, why: str) -> str:
+        with self.lock:
+            oid = self.oid(object_id)
+            if kind == "photo":
+                stored = self.store.remove_photo_item(oid, int(item_id), by, why)
+                self.drop_file(oid, "photo", stored)
+                return "Photo removed."
+            if kind == "document":
+                stored = self.store.remove_document_item(oid, int(item_id), by, why)
+                self.drop_file(oid, "document", stored)
+                return "Document removed."
+            if kind == "lab_report":
+                rid = int(item_id)
+                how = self.store.remove_lab_report(oid, rid, by, why, practice=self.is_practice(rid))
+                self.runs.pop(rid, None)
+                self.read_at.pop(rid, None)
+                return "Lab report removed." + (" Its decisions stay in the audit trail." if how == "soft" else "")
+        raise ValueError("remove a 'photo', a 'document' or a 'lab_report'")
 
     def document_file(self, object_id, doc_id: int):
         """(path, mime, original name) of a document, only when it belongs to the project the request names."""
@@ -848,7 +925,7 @@ class Service:
         issues = self.link_check(oid) if issues is None else issues
         rows = self.store.photos(oid)
         lines = []
-        for rep_ in self.store.db.execute("SELECT id, label, report_ref FROM lab_report WHERE object_id=? ORDER BY id", (oid,)).fetchall():
+        for rep_ in self.store.live_reports(oid):
             if self.is_practice(rep_["id"]):
                 continue
             dec = self.store.current_decisions(rep_["id"])
@@ -1007,7 +1084,7 @@ class Service:
         with self.lock:
             oid = self.oid(object_id)
             reports = [dict(r) for r in self.store.db.execute(
-                "SELECT id,label,report_ref,lab,ingested_at FROM lab_report WHERE object_id=? ORDER BY id",
+                "SELECT id,label,report_ref,lab,ingested_at FROM lab_report WHERE object_id=? AND removed_at IS NULL ORDER BY id",
                 (oid,))]
             for r in reports:
                 r["practice"] = self.is_practice(r["id"])
@@ -1020,7 +1097,7 @@ class Service:
             # lab lines without a decision, over every report of this project (badge on the Lab results tab)
             open_lines = self.store.db.execute(
                 "SELECT COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
-                "AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id)", (oid,)).fetchone()[0]
+                "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id)", (oid,)).fetchone()[0]
             out = {"object": obj,
                    "objects": [{"id": o["id"], "name": o["name"], "project": o["project"]} for o in self.store.objects()],
                    "register": [{"code": s.id, "source": s.source, "location": s.location, "part": s.part,
@@ -1685,6 +1762,13 @@ class Handler(BaseHTTPRequestHandler):
                 rid = body.get("report_id")
             elif path == "/api/file-move":
                 extra = {"message": SERVICE.move_file(oid, body.get("kind", ""), int(body["id"]), body.get("by", ""))}
+                rid = body.get("report_id")
+            elif path == "/api/remove":
+                if body.get("preview"):
+                    extra = {"preview": SERVICE.removal_preview(oid, body.get("kind", ""), int(body["id"]))}
+                else:
+                    extra = {"message": SERVICE.remove_item(oid, body.get("kind", ""), int(body["id"]),
+                                                            body.get("by", ""), body.get("reason", ""))}
                 rid = body.get("report_id")
             elif path == "/api/check-confirm":
                 SERVICE.confirm_check(oid, body.get("key", ""), body.get("by", ""))

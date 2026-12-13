@@ -412,6 +412,15 @@ HM01 | Railing paint | Heavy metals | Lead 1000 mg/kg | C-4600-02</textarea></la
   </div>
   <div class="dialog-foot"><button id="paste-cancel">Cancel</button><button class="primary" id="paste-ok">Read this report</button></div>
 </dialog>
+<dialog id="remove-dlg" aria-labelledby="remove-title">
+  <div class="dialog-head"><h2 id="remove-title">Remove?</h2><p>This is permanent. One line goes into the project log: who, when, what and why.</p></div>
+  <div class="dialog-body">
+    <div id="remove-lock" class="callout warn" hidden></div>
+    <div id="remove-what"><b>What will be removed</b><ul id="remove-items"></ul>
+      <label class="field" style="margin-top:12px">Reason (required)<input id="remove-reason" placeholder="e.g. uploaded to the wrong project"></label></div>
+  </div>
+  <div class="dialog-foot"><button id="remove-cancel">Cancel</button><button class="reject" id="remove-ok">Remove</button></div>
+</dialog>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -786,6 +795,7 @@ function photosPanel() {
       <figcaption>
         <label class="field">Number<input class="ph-no" data-id="${p.id}" value="${esc(p.photo_no)}"></label>
         <label class="field">Link<select class="ph-link" data-id="${p.id}">${linkOptions(p)}</select></label>
+        <button class="ghost small" data-remove="photo" data-id="${p.id}">Remove…</button>
         ${p.sample || p.source ? "" : p.proposed_sample || p.proposed_source
           ? `<div class="small">Proposed: <b>${esc(p.proposed_sample || "source " + p.proposed_source)}</b> · ${esc(p.proposal_reason)}</div>`
           : `<div class="small miss">${esc(p.proposal_reason || "Not linked")}</div>`}
@@ -967,9 +977,10 @@ function deskResearchPage() {
       <div class="panel-body">
         <div class="actions"><label class="field" style="min-width:200px">Kind<select id="dr-kind">${kinds.map(k => `<option value="${k}">${esc(DOC_KIND[k] || k)}</option>`).join("")}</select></label>
           <label class="filebtn">Add documents<input type="file" id="dr-files" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label></div>
-        ${docs.length ? `<div class="table-frame tscroll" style="margin-top:12px"><table><thead><tr><th>Document</th><th>Kind</th><th>Size</th><th>Added by</th><th><span class="sr-only">Status</span></th></tr></thead><tbody>
+        ${docs.length ? `<div class="table-frame tscroll" style="margin-top:12px"><table><thead><tr><th>Document</th><th>Kind</th><th>Size</th><th>Added by</th><th><span class="sr-only">Status</span></th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>
           ${docs.map(d => `<tr><td><a href="/api/document/${d.id}?object=${route.oid}" target="_blank" rel="noopener">${esc(d.name)}</a></td><td>${kindSel(d)}</td>
-            <td>${Math.max(1, Math.round((d.size || 0) / 1024))} kB</td><td>${esc(d.by || "")}</td><td>${status(d)}</td></tr>`).join("")}</tbody></table></div>`
+            <td>${Math.max(1, Math.round((d.size || 0) / 1024))} kB</td><td>${esc(d.by || "")}</td><td>${status(d)}</td>
+            <td><button class="ghost" data-remove="document" data-id="${d.id}">Remove…</button></td></tr>`).join("")}</tbody></table></div>`
           : `<div class="empty" style="margin-top:12px">No documents yet.</div>`}
       </div></section>
     <section class="panel">${panelHead("", "Desk research findings", "Per document: which supplier or component, and whether it says a hazardous material is present. Goes into 2.2 (to confirm with Rolf).")}
@@ -1310,6 +1321,7 @@ function buttons(r) {
     <label class="filebtn" title="Fictitious lab reports only">Upload lab PDF<input type="file" id="upload" accept="application/pdf"></label>
     <button id="open-paste">Paste a lab report</button>
     ${r ? `<button id="reread">Let the agent read again</button>` : ""}
+    ${r && !r.signed ? `<button class="ghost" data-remove="lab_report" data-id="${r.id}">Remove this lab report…</button>` : ""}
     ${demo}
     ${S.object.demo ? `<button id="practice" class="practice">Practice review</button>` : ""}
     <span class="spacer"></span>
@@ -1594,6 +1606,38 @@ function needName() {
   const i = $("#inspector"); if (i) i.focus();
   return true;
 }
+// ---------- Remove (13 Dec 2026): the server says what goes (or why not); a named inspector and a reason ----------
+let removing = null;
+async function openRemove(kind, id) {
+  if (needName()) return;
+  let data;
+  try { data = await api("/api/remove", { object: route.oid, report_id: currentReport, kind, id, preview: true, by: inspector }); }
+  catch (e) { return; }
+  const pv = data.preview; removing = { kind, id };
+  $("#remove-title").textContent = pv.title;
+  $("#remove-items").innerHTML = pv.items.map(x => `<li>${esc(x)}</li>`).join("");
+  $("#remove-lock").hidden = !pv.lock; $("#remove-lock").textContent = pv.lock || "";
+  $("#remove-what").hidden = !!pv.lock; $("#remove-ok").hidden = !!pv.lock;
+  $("#remove-cancel").textContent = pv.lock ? "Close" : "Cancel";
+  $("#remove-reason").value = "";
+  $("#remove-dlg").showModal();
+  if (!pv.lock) $("#remove-reason").focus();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-remove]");
+  if (b) { e.preventDefault(); openRemove(b.dataset.remove, Number(b.dataset.id)); }
+});
+$("#remove-cancel").onclick = () => $("#remove-dlg").close();
+$("#remove-ok").onclick = async () => {
+  const reason = $("#remove-reason").value.trim();
+  if (!reason) { toast("Give a reason: every removal is logged with its reason."); $("#remove-reason").focus(); return; }
+  if (!removing || needName()) return;
+  try {
+    await post("/api/remove", { ...removing, reason, by: inspector },
+               { onOk: d => toast(d.message), ...(removing.kind === "lab_report" ? { to: "lab" } : {}) });
+    $("#remove-dlg").close();
+  } catch (e) {}
+};
 $("#paste-cancel").onclick = () => $("#paste").close();
 $("#paste-ok").onclick = async () => {
   try { await post("/api/report", { label: $("#paste-label").value, text: $("#paste-text").value }, { to: "lab" }); $("#paste").close(); } catch (e) {}

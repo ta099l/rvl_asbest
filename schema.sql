@@ -46,7 +46,10 @@ CREATE TABLE lab_report (
     source_sha256 TEXT,                 -- evidence: fingerprint of the exact file or text
     read_method TEXT,                   -- evidence: text layer, OCR, mixed, or pasted
     linker_version TEXT,                -- evidence: fingerprint of the linker code that proposed
-    prompt_version TEXT                 -- evidence: prompt used by the AI step, if any
+    prompt_version TEXT,                -- evidence: prompt used by the AI step, if any
+    removed_at  TEXT,                   -- soft removal: hidden everywhere, kept with its lines and decisions
+    removed_by  TEXT,                   --   until the whole project is deleted (13 Dec 2026)
+    removed_reason TEXT
 );
 
 CREATE TABLE lab_row (
