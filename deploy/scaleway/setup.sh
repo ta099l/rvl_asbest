@@ -22,6 +22,11 @@ mkdir -p /opt/james /var/lib/james
 tar -xzf james.tar.gz -C /opt/james
 python3 -m venv /opt/james/.venv
 /opt/james/.venv/bin/pip install -r /opt/james/requirements.txt
+# RVL's report templates (sent by upload.sh next to james.tar.gz, never inside it): kept with the data.
+mkdir -p /var/lib/james/templates
+for t in ihm-en.odt ihm-nl.odt; do
+  if [ -f "$t" ]; then install -m 640 "$t" /var/lib/james/templates/ && rm -f "$t"; fi
+done
 chown -R james:james /opt/james /var/lib/james
 
 if [ ! -f /etc/james.env ]; then
@@ -40,6 +45,13 @@ JAMES_AI_DAILY_TOKENS=400000
 EOF
   echo ">>> /etc/james.env created. Add JAMES_USERS, then run: systemctl restart james"
 fi
+
+# Which template each report language uses (added once; an existing line is kept as it is).
+grep -q '^JAMES_IHM_TEMPLATE_EN=' /etc/james.env || echo 'JAMES_IHM_TEMPLATE_EN=/var/lib/james/templates/ihm-en.odt' >> /etc/james.env
+grep -q '^JAMES_IHM_TEMPLATE_NL=' /etc/james.env || echo 'JAMES_IHM_TEMPLATE_NL=/var/lib/james/templates/ihm-nl.odt' >> /etc/james.env
+for t in ihm-en.odt ihm-nl.odt; do
+  [ -f "/var/lib/james/templates/$t" ] || echo ">>> WARNING: /var/lib/james/templates/$t is missing: that report language cannot be downloaded."
+done
 
 cp james.service /etc/systemd/system/james.service
 cp Caddyfile /etc/caddy/Caddyfile
