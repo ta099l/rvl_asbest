@@ -91,6 +91,16 @@ Every term used in this project, in one plain sentence with an everyday comparis
 | **Register log** | The append-only list of every change to the field registration, with name and time. | Track changes in a shared document. |
 | **SHA-256 fingerprint** | A code computed from the exact bytes of a file; one changed letter gives a completely different code. | A fingerprint: it proves which file it was, without storing the file again. |
 
+## Screens of the app (added 14 Dec 2026)
+
+| Term | What it means | Like... |
+|---|---|---|
+| **Project details** (formerly **Intake**) | The page with the client, project, vessel and survey location: the title page of the report. The page address still says `intake`. | The cover sheet of a file folder. |
+| **Source records** (formerly **Bronbladen**, Rolf's Dutch word) | The page with one Source Record per source, as in section 2.3 of the IHM report. The page address still says `bronbladen`. | The index cards in a museum drawer. |
+| **Grey proposal** | A value James suggests for an empty field (for example Flag "NL" from "General cargo · NL"). It is only used when the inspector presses Use, and only stored after Save. | A pencil note in the margin: it becomes ink only when you write over it. |
+| **Save bar** | The bar that appears at the bottom of the screen as soon as something on Project details is changed and not yet saved: "Unsaved changes · Discard · Save". | The "you have unsaved changes" warning in a word processor. |
+| **Danger zone** | The section at the bottom of Project details with the one action that cannot be undone: deleting the whole project. It shows what would be deleted. | The red emergency button behind a glass cover. |
+
 ## Tools
 
 | Term | What it means | Like... |

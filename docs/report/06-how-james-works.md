@@ -13,7 +13,7 @@ Everything in this document was measured on a **fictional** survey (MV Zeemeeuw,
 3. **Upload:** lab report, photos and drawings, all in one go.
 4. **Desk research:** documents of the vessel, and who was consulted.
 5. **Lab results:** James proposes which sample each lab line belongs to; you approve, correct or reject.
-6. **Bronbladen (Source Records):** one record per source, filled in by James; you complete what only you can know.
+6. **Source records:** one Source Record per source, filled in by James; you complete what only you can know.
 7. **Report:** you sign as Technical Responsible Person and download the report (.odt) in RVL's layout.
 
 The **Dashboard** shows at any moment what is done and what still needs you.
@@ -22,12 +22,12 @@ The **Dashboard** shows at any moment what is done and what still needs you.
 
 | Screen | What it is for | What James does by itself | What you do |
 | --- | --- | --- | --- |
-| New project / Intake | Title page and project details | Copies the vessel details from an earlier survey with the same IMO number | Type the client, project number, vessel, survey period and location (16 fields marked "in the report"). At the bottom: "Delete this project…" (section 6) |
+| New project / Project details | Title page and project details | Copies the vessel details from an earlier survey with the same IMO number. Proposes (in grey) the flag when the vessel type still holds it ("General cargo · NL") and the port and country from an old one-line survey location; nothing is filled in until you press Use and then Save. Marks each empty report field "Missing" | Type the client, project number, vessel, survey period and location. Everything appears on the title page of the report, except the fields marked "not in the report". A save bar appears as soon as something changes. At the bottom, in the Danger zone: "Delete project…" (section 6) |
 | Fieldwork | The register of samples and sources | Proposes the next free code in each group (MM-1, MM-2 ...); puts each code in its substance group; warns about unknown codes and about codes that differ only by prefix (MM-12 / HM-12) | Register each sample: source, deck, location, part, material, drawing position, quantity, condition. A place you could not sample is registered too, with the reason. "Remove…" next to each sample; photos are split into "Unlinked photos" and "Linked photos" |
 | Upload | Drop every file of the survey at once | Sorts each file: lab report, photo or drawing. Reads the lab table. Numbers the photos and links a photo to a sample when its file name carries the code (`MM-1.jpg`). Removes location data from photos | Drop the files. Answer when James asks "lab report or drawing?" for a PDF without a results table |
 | Desk research | GA drawings, previous IHMs, SDS, MD/SDoC, consultations | Files each document under the kind you chose; counts them on the Dashboard | Choose the kind of each document; add who was consulted and what they said |
 | Lab results | Link every lab line to a sample | Reads the lab's code, also older notations (`M-02` → MM-2, `CH6` → CR6). Proposes a sample with a reason and a confidence. Compares each result with the IHM threshold (above / below / not detected). Proposes **no link** when the evidence is missing or conflicting | Approve, correct or reject every line. Nothing is approved without your name. Open lines come first; a decided line folds away into "Decided" and the next open line comes up |
-| Bronbladen | The Source Record per source, as in the IHM report | Fills most fields from the approved results and the fieldwork (see section 3). Runs the **link check**: a photo without a sample, a result without a certificate number, a source without a photo | Fill in what only you know; fix what the link check lists. "Remove source…" on each Source Record |
+| Source records | The Source Record per source, as in the IHM report | Fills most fields from the approved results and the fieldwork (see section 3). Runs the **link check**: a photo without a sample, a result without a certificate number, a source without a photo | Fill in what only you know; fix what the link check lists. "Remove source…" on each Source Record |
 | Report | Sign-off and download | Lists open items. Builds the report in RVL's layout: Source Records, tables, Part I tables, appendices. "Draft" until signed with no link errors, then "Final" | Sign; download the .odt |
 
 ## 3. The Source Record: who fills each field
@@ -69,7 +69,7 @@ MV Zeemeeuw: 9 sources (asbestos, PCB, heavy metals, chromium-6, PAH and one sou
 | Photos: accept the proposals, link one photo by hand | 3 | 0 | – |
 | Desk research: one SDS | 4 | 0 | – |
 | Lab results: 8 lines, certificate numbers, one warning | 9 | 8 | – |
-| Bronbladen: 9 Source Records | 26 | 7 | – |
+| Source records: 9 Source Records | 26 | 7 | – |
 | Sign and download | 2 | 0 | 0.15 s |
 | **Total** | **about 102** | **about 112** | **under 2 seconds** |
 
@@ -111,8 +111,8 @@ Before, James deleted almost nothing on purpose: every decision is kept, so it c
 | A document or drawing | Desk research, "Remove…" in its row | the document and its file go; desk findings keep their text |
 | A lab report | Lab results, "Remove this lab report…" | without decisions: it goes. With decisions: it disappears from every screen and the report, its approvals are withdrawn by a new logged decision, and its lines stay hidden for the audit trail until the project is deleted. The same PDF can then be uploaded again |
 | A sample | Fieldwork, "Remove…" next to "Edit" | the sample goes; its photos stay, under "Unlinked photos", so you can link or remove them |
-| A source | Bronbladen, "Remove source…" | you choose: move its samples to another source, or remove them too |
-| A whole project | Intake, "Delete this project…" | you type the project number; everything of the project goes, files included. One line stays under "Deleted projects" on the projects page: number, who, when, what it held |
+| A source | Source records, "Remove source…" | you choose: move its samples to another source, or remove them too |
+| A whole project | Project details → Danger zone, or the "⋯" menu next to the project selector: "Delete project…" | you type the project number; everything of the project goes, files included. One line stays under "Deleted projects" on the projects page: number, who, when, what it held |
 
 **What cannot be removed straight away, and what to do:**
 - **A sample linked to a lab result** (approved or corrected, also a correction on another line): first withdraw the link on Lab results → Change decision → Reject or link elsewhere. Then remove it.

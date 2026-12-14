@@ -263,7 +263,7 @@
   .line-details .debug-h { margin-top: var(--s-3); font-weight: 500; color: var(--text); }
   .counter { font-size: var(--fs-sm); color: var(--text-2); }
   button.primary.dark, .prop button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .prop button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .prop button.primary:hover, button.primary.dark:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
   .settings { position: relative; }
   .settings > summary { list-style: none; cursor: pointer; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2);
                         height: 32px; display: inline-flex; align-items: center; padding: 0 var(--s-3);
@@ -393,6 +393,42 @@
   details.more { margin-top: var(--s-3); }
   details.more > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
   details.more .form-grid { margin-top: var(--s-3); }
+  /* Project details (14 Dec 2026): one wide form (Tasnim tried a narrow column and two columns, and chose this);
+     short fields share a row, marks only where needed */
+  .form-grid.g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .form-grid.g6 .field { align-content: start; }      /* a "Missing" line in one field does not push its neighbours down */
+  .form-grid .w-s { grid-column: span 2; } .form-grid .w-m { grid-column: span 3; } .form-grid .w-f { grid-column: span 6; }
+  .field .not-rep { color: var(--text-3); font-weight: 400; font-size: var(--fs-xs); }
+  .field .miss { color: var(--warn); font-weight: 500; font-size: var(--fs-xs); }
+  .field:has(.miss:not([hidden])) input { border-color: color-mix(in srgb, var(--warn) 55%, var(--border-strong)); }
+  a.miss-link { color: var(--warn); font-weight: 500; font-size: var(--fs-sm); }
+  .proposal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3);
+              padding: var(--s-2) var(--s-3); border: 1px dashed var(--border-strong); border-radius: var(--r);
+              background: var(--surface-2); color: var(--text-2); font-size: var(--fs-sm); }
+  .proposal .prop-tag { font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+  .proposal button { margin-left: auto; }
+  .savebar { position: sticky; bottom: var(--s-3); z-index: 15; display: flex; align-items: center; gap: var(--s-2);
+             margin-top: var(--s-4); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); background: var(--surface);
+             border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: 0 4px 16px rgb(0 0 0 / .12); }
+  .savebar[hidden] { display: none; }
+  .savebar-text { margin-right: auto; font-size: var(--fs-sm); font-weight: 500; }
+  .savebar.saved .savebar-text { color: var(--ok); }
+  .savebar.saved button { display: none; }            /* the button style would otherwise override [hidden] */
+  /* the Danger zone stands apart from the form: more space above, a red heading with a warning sign outside the box */
+  .danger-zone { margin-top: var(--s-6); padding-top: var(--s-5); border-top: 1px solid var(--border); }
+  .danger-h { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); font-size: var(--fs-lg); color: var(--bad); }
+  .danger-h svg { width: 20px; height: 20px; flex: none; }
+  .danger-box { border-color: var(--bad); }
+  .danger-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding-top: var(--s-5); }
+  .danger-row .danger-final { font-weight: 600; color: var(--text); }
+  .danger-row p { margin: 2px 0 0; }
+  .danger-row button { flex: none; }
+  .proj-menu > summary { font-size: var(--fs-lg); padding: 0 var(--s-2); }
+  .menu-panel { left: 0; right: auto; width: 200px; padding: var(--s-1); gap: 0; }
+  .menu-panel a, .menu-panel button { display: block; width: 100%; text-align: left; padding: var(--s-2) var(--s-3); border: 0;
+                                      background: none; border-radius: var(--r); color: var(--text); text-decoration: none; font-weight: 400; height: auto; }
+  .menu-panel a:hover, .menu-panel button:hover { background: var(--surface-2); }
+  .menu-panel .menu-danger { color: var(--bad); }
   .imo-copy:not(:empty) { margin-top: var(--s-3); }
   .edit-table input, .edit-table select { width: 100%; min-width: 120px; }
   .dropzone { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
@@ -472,7 +508,8 @@
     .panel-head { padding: var(--s-4) var(--s-4) var(--s-3); }
     .panel-body { padding: 0 var(--s-4) var(--s-4); }
     .regform, .form-grid { grid-template-columns: minmax(0, 1fr); }
-    .regform .wide, .form-grid .span-2, .form-section { grid-column: auto; }
+    .regform .wide, .form-grid .span-2, .form-section, .form-grid .w-s, .form-grid .w-m, .form-grid .w-f { grid-column: auto; }
+    .danger-row { flex-direction: column; align-items: flex-start; }
     .topbar-project { width: 100%; }
     .topbar-project select { flex: 1; max-width: none; }
     .log > div { grid-template-columns: 64px 1fr; }
@@ -611,7 +648,7 @@ function localTime(ts) { return new Date(ts.replace(" ", "T") + "Z").toLocaleTim
 // ---------- Where am I: the part of the URL after # is the single source of truth ----------
 // #/projects  or  #/p/<object id>/<page>[/<report id>]. The open project lives in the URL of this
 // browser tab, so two windows can work on two projects, and back, forward and refresh just work.
-const PAGES = [["dashboard", "Dashboard"], ["upload", "Upload"], ["intake", "Intake"], ["desk-research", "Desk research"],
+const PAGES = [["dashboard", "Dashboard"], ["upload", "Upload"], ["intake", "Project details"], ["desk-research", "Desk research"],
                ["fieldwork", "Fieldwork"], ["lab", "Lab results"], ["bronbladen", "Source records"], ["report", "Report"]];
 const WITH_REPORT = ["lab", "report"];       // pages that may name a lab report in the URL
 let route = { page: "projects", oid: null, rid: null };
@@ -637,6 +674,10 @@ function go(hash) { if (location.hash === hash) onRoute(); else location.hash = 
 async function onRoute() {
   const r = parseRoute(location.hash);
   if (!r) { history.replaceState(null, "", "#/projects"); return onRoute(); }      // unknown route
+  if (route.page === "intake" && (r.page !== "intake" || r.oid !== route.oid) && intakeDirty()
+      && !confirm("Your changes to the project details are not saved. Leave this page anyway?\n(They wait here as a draft until you close this browser tab.)")) {
+    history.replaceState(null, "", href("intake", route.oid)); const op = $("#objpick"); if (op) op.value = route.oid; return;
+  }
   saveDrafts();
   if (r.oid !== route.oid) { editCode = null; reopened.clear(); }
   else if (r.rid !== route.rid) reopened.clear();
@@ -775,6 +816,9 @@ function topbar() {
           <label for="objpick" class="sr-only">Project</label>
           <select id="objpick"><option value="" ${route.oid ? "" : "selected"}>All projects…</option>${S.objects.map(x => `<option value="${x.id}" ${x.id === route.oid ? "selected" : ""}>${esc(x.project)} · ${esc(x.name)}</option>`).join("")}</select>
           <button id="new-project">New project</button>
+          ${route.oid ? `<details class="settings proj-menu" id="proj-menu"><summary aria-label="Project menu" title="Project menu">⋯</summary>
+            <div class="settings-panel menu-panel"><a href="${href("intake")}" data-menu-close>Project details</a>
+              <button type="button" class="menu-danger" data-delete-project>Delete project…</button></div></details>` : ""}
         </div>
         <div class="topbar-user">${user}
           ${themeButton(theme)}
@@ -835,20 +879,28 @@ function projectsPage() {
 }
 function wireProjects() { const b = $("#new-project-2"); if (b) b.onclick = () => go("#/new"); }
 
-// Intake in the order of Rolf's work: Assignment, Project, Vessel, Survey location (kept apart from the vessel).
-// [key, label, required]: required = used in the report. The rest is folded under "More".
+// Project details (was "Intake") in the order of Rolf's work: Assignment, Project, Vessel, Survey location.
+// [key, label, required, width]: required = the report needs it (counted as missing when empty); the rest is folded
+// under "More". Width on a 6-column grid: s = a third (short values share a row), m = half, f = a full row.
 const INTAKE_SECTIONS = [
-  ["Assignment", [["client", "Client", true], ["client_address", "Client address", true]],
-   [["contact", "Contact person"], ["reason", "Reason for the survey"], ["scope", "Scope"], ["planned_work", "Planned work (recycling, refit, ...)"]]],
-  ["Project", [["project", "RVL project number", true], ["survey_period", "Survey period", true], ["surveyor", "Survey conducted by", true],
-               ["technical_responsible", "Technical Responsible Person", true], ["project_coordinator", "Project coordinator", true]],
-   [["survey_type", "Survey type (IHM Part I, asbestos, ...)"], ["survey_date", "Survey date"]]],
-  ["Vessel", [["name", "Vessel name", true], ["ref", "IMO number", true], ["kind", "Vessel type", true], ["flag", "Flag", true],
-              ["year_built", "Year built", true], ["owner", "Owner", true], ["owner_address", "Owner address", true]],
-   [["yard", "Yard (built)"], ["operator", "Operator"]]],
-  ["Survey location", [["loc_port", "Port", true], ["loc_country", "Country", true]],
-   [["loc_yard", "Yard / terminal"], ["loc_quay", "Quay / berth"], ["loc_dock", "Dock"], ["loc_dates", "Dates at this location"]]],
+  ["Assignment", [["client", "Client", true, "f"], ["client_address", "Client address", true, "f"]],
+   [["contact", "Contact person", false, "m"], ["reason", "Reason for the survey", false, "f"], ["scope", "Scope", false, "f"],
+    ["planned_work", "Planned work (recycling, refit, ...)", false, "f"]]],
+  ["Project", [["project", "RVL project number", true, "m"], ["survey_period", "Survey period", true, "m"],
+               ["surveyor", "Survey conducted by", true, "m"], ["technical_responsible", "Technical responsible person", true, "m"],
+               ["project_coordinator", "Project coordinator", true, "m"]],
+   [["survey_type", "Survey type (IHM Part I, asbestos, ...)", false, "m"], ["survey_date", "Survey date", false, "m"]]],
+  ["Vessel", [["name", "Vessel name", true, "m"], ["kind", "Vessel type", true, "m"], ["ref", "IMO number", true, "s"],
+              ["flag", "Flag", true, "s"], ["year_built", "Year built", true, "s"], ["owner", "Owner", true, "f"],
+              ["owner_address", "Owner address", true, "f"]],
+   [["yard", "Yard (built)", false, "m"], ["operator", "Operator", false, "m"]]],
+  ["Survey location", [["loc_port", "Port", true, "m"], ["loc_country", "Country", true, "m"]],
+   [["loc_yard", "Yard / terminal", false, "m"], ["loc_quay", "Quay / berth", false, "m"], ["loc_dock", "Dock", false, "m"],
+    ["loc_dates", "Dates at this location", false, "m"]]],
 ];
+// Not on the title page of the report. Survey date is (it stands in when Survey period is empty), and so are
+// Yard / terminal, Quay / berth and Dock: they are part of the report's "Survey Location" line.
+const NOT_IN_REPORT = new Set(["contact", "reason", "scope", "planned_work", "survey_type", "yard", "operator", "loc_dates"]);
 const INTAKE = INTAKE_SECTIONS.flatMap(([, req, more]) => [...req, ...more]);
 const INTAKE_REQUIRED = INTAKE.filter(f => f[2]);
 const VESSEL_COPY = ["name", "kind", "flag", "year_built", "yard", "owner", "owner_address", "operator"];
@@ -1032,26 +1084,69 @@ function wireDashboard() {
   const nx = $("#next-go"); if (nx) nx.onclick = () => go(href(nx.dataset.page, route.oid, nx.dataset.rid ? +nx.dataset.rid : currentReport));
 }
 
+// A fold says what is inside: "More: contact person, reason for the survey, ..." (labels without the hints in brackets).
+const foldWords = (fields) => fields.map(([, label]) => label.replace(/\s*\(.*\)$/, "").toLowerCase()).join(", ");
+// The Danger zone sentence, from the counts of the existing delete preview (nothing counted twice).
+function dangerText(pv) {
+  const c = pv.counts || {};
+  const parts = [["samples", "sample"], ["sources", "source"], ["photos", "photo"], ["documents", "document"], ["lab reports", "lab report"]]
+    .filter(([k]) => c[k]).map(([k, one]) => plural(c[k], one));
+  if (c.decisions) parts.push("all decisions");
+  const what = parts.length ? parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] : "the project";
+  return `Permanently deletes ${what}.` + (pv.signed ? ` This project has the signed report ${pv.signed}: keep the exported .odt first.` : "");
+}
+const WARN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+let intakeSavedUntil = 0;                         // "Saved" shows in the save bar for a few seconds
+const intakeDirty = () => [...document.querySelectorAll("#page .intake-form input[id^='in-']")].some(changed);
 function intakePage(isNew) {
-  const field = ([k, label, req]) => `<label class="field">${esc(label)}${req ? ' <span class="req">in the report</span>' : ""}<input id="in-${k}" value="${esc(intakeValue(k))}"></label>`;
-  const log = isNew ? "" : S.register_log.filter(e => e.code === PROJECT_LOG).slice(-5).reverse()
-    .map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.detail)}</span></div>`).join("");
-  const site = isNew ? "" : S.object.site, parts = INTAKE_SECTIONS[3][1].concat(INTAKE_SECTIONS[3][2]).some(([k]) => intakeValue(k));
-  const sections = INTAKE_SECTIONS.map(([title, req, more]) => `<div class="intake-section"><h3>${esc(title)}</h3>
-      ${title === "Survey location" && site && !parts ? `<p class="small">Survey location now: <b>${esc(site)}</b>. Fill in the parts to replace it.</p>` : ""}
-      <div class="form-grid">${req.map(field).join("")}</div>
+  const label = Object.fromEntries(INTAKE.map(([k, l]) => [k, l]));
+  const field = ([k, lab, req, w]) => {
+    const v = intakeValue(k), notIn = NOT_IN_REPORT.has(k);
+    return `<label class="field w-${w || "m"}" for="in-${k}">${esc(lab)}${notIn ? ' <span class="not-rep">not in the report</span>' : ""}
+      <input id="in-${k}" value="${esc(v)}" ${req ? "data-req" : ""}>
+      ${req && !isNew ? `<span class="miss" data-miss="${k}" ${v ? "hidden" : ""}>Missing</span>` : ""}</label>`;
+  };
+  const props = isNew ? [] : S.intake_proposals || [];
+  const proposal = (id) => props.filter(x => x.id === id).map(x => `<div class="proposal" data-prop="${x.id}">
+      <span class="prop-tag">Proposed</span>
+      <span>${Object.entries(x.fields).map(([k, v]) => `${esc(label[k])} <b>${esc(v)}</b>`).join(" · ")}</span>
+      <span class="small">${esc(x.why)}</span>
+      <button type="button" class="row-btn" data-use="${x.id}">Use</button></div>`).join("");
+  const parts = INTAKE_SECTIONS.map(([title, req, more]) => {
+    const foldMissing = !isNew && more.some(([k, , r]) => r && !intakeValue(k));
+    return `<div class="intake-section"><h3>${esc(title)}</h3>
+      ${title === "Vessel" ? proposal("flag") : title === "Survey location" ? proposal("location") : ""}
+      <div class="form-grid g6">${req.map(field).join("")}</div>
       ${title === "Vessel" ? `<div id="imo-copy" class="imo-copy"></div>` : ""}
-      <details class="more"><summary>More</summary><div class="form-grid">${more.map(field).join("")}</div></details></div>`).join("");
-  return (isNew ? `<div class="page-head"><div><div class="crumb">James</div><h1>New project</h1>
-        <p class="panel-desc">Fill in the assignment, project, vessel and survey location. Vessel name, RVL project number and the port or country are needed to save.</p></div></div>`
-      : pageHead("Intake", "The project details for the title page of the IHM report. Every change is signed and logged.",
-                 `<span class="small">${esc(dashboardSteps()[0].text)}</span>`))
-    + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)">${sections}
-      <div class="actions" style="margin-top:16px"><button class="primary" id="in-save">${isNew ? "Create project" : "Save intake"}</button></div>
+      <details class="more" ${foldMissing ? "open" : ""}><summary>More: ${esc(foldWords(more))}</summary><div class="form-grid g6">${more.map(field).join("")}</div></details></div>`;
+  });
+  const sections = parts.join("");
+  if (isNew) return `<div class="page-head"><div><div class="crumb">James</div><h1>New project</h1>
+        <p class="panel-desc">Fill in the assignment, project, vessel and survey location. Vessel name, RVL project number and the port or country are needed to save.</p></div></div>
+    <section class="panel intake-form"><div class="panel-body" style="padding-top:var(--s-5)">${sections}
+      <div class="actions" style="margin-top:16px"><button class="primary" id="in-create">Create project</button></div></div></section>`;
+  const it = intakeStatus(), o = S.object;
+  const log = S.register_log.filter(e => e.code === PROJECT_LOG).slice(-5).reverse()
+    .map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.detail)}</span></div>`).join("");
+  const summary = it.missing.length
+    ? `<a href="#" id="jump-missing" class="miss-link">${plural(it.missing.length, "report field")} missing</a>`
+    : `<span class="small">All ${it.total} report fields filled</span>`;
+  const saved = Date.now() < intakeSavedUntil;
+  return `<div class="intake-wrap">` + pageHead("Project details", "Everything here appears on the title page of the report, unless marked ‘not in the report’.", summary)
+    + `
+    <section class="panel intake-form"><div class="panel-body" style="padding-top:var(--s-5)">${sections}
       ${log ? `<div class="log" style="margin-top:20px"><span class="log-title">Latest changes to the project details</span>${log}</div>` : ""}
     </div></section>
-    ${isNew ? "" : `<section class="panel">${panelHead("", "Delete this project", "For a test project or one made by mistake. Everything goes, files included; you type the project number to confirm.")}
-      <div class="panel-body"><button class="reject" id="delete-project">Delete this project…</button></div></section>`}`;
+    <div class="savebar ${saved ? "saved" : ""}" id="savebar" ${saved ? "" : "hidden"} role="status">
+      <span class="savebar-text">${saved ? "Saved" : "Unsaved changes"}</span>
+      <button type="button" class="ghost" id="in-discard" ${saved ? "hidden" : ""}>Discard</button>
+      <button type="button" class="primary dark" id="in-save" ${saved ? "hidden" : ""}>Save</button></div>
+    <section class="danger-zone" id="danger-zone">
+      <h2 class="danger-h">${WARN_ICON}Danger zone</h2>
+      <div class="panel danger-box"><div class="panel-body danger-row">
+        <div><b>Delete project ${esc(o.project)}</b><p class="small" id="danger-text">Counting what would be deleted…</p>
+          <p class="small danger-final">This can't be undone.</p></div>
+        <button type="button" class="remove" data-delete-project>Delete project…</button></div></div></section></div>`;
 }
 function wireIntake(isNew) {
   const imo = $("#in-ref"), box = $("#imo-copy");
@@ -1063,17 +1158,54 @@ function wireIntake(isNew) {
     const btn = $("#imo-copy-btn");
     if (btn) btn.onclick = () => {
       VESSEL_COPY.forEach(k => { const el = $("#in-" + k); if (el && match[k]) el.value = match[k]; });
+      showBar();
       toast(`Vessel details copied from survey ${match.project}. Check them, then ${isNew ? "create the project" : "save"}.`);
     };
   };
+  const form = () => { const f = {}; INTAKE.forEach(([k]) => f[k] = $("#in-" + k).value); return f; };
+  if (isNew) {
+    if (imo) { imo.addEventListener("input", showCopy); showCopy(); }
+    $("#in-create").onclick = () => post("/api/project", form(), { to: "intake" }).then(() => toast("Project created.")).catch(() => {});
+    return;
+  }
+  const bar = $("#savebar");
+  function showBar() {                              // the bar appears as soon as something differs from what is saved
+    document.querySelectorAll("#page [data-miss]").forEach(m => { m.hidden = !!$("#in-" + m.dataset.miss).value.trim(); });
+    if (bar.classList.contains("saved")) return;
+    bar.hidden = !intakeDirty();
+  }
   if (imo) { imo.addEventListener("input", showCopy); showCopy(); }
-  const b = $("#in-save"); if (!b) return;
-  b.onclick = () => {
-    const f = {}; INTAKE.forEach(([k]) => f[k] = $("#in-" + k).value);
-    if (isNew) { post("/api/project", f, { to: "intake" }).then(() => toast("Project created.")).catch(() => {}); return; }
-    if (needName()) return;
-    post("/api/project-update", { ...f, by: inspector }, { clear: ["in-"], top: true }).then(() => toast("Intake saved.")).catch(() => {});
+  $(".intake-wrap").addEventListener("input", showBar);
+  showBar();
+  if (bar.classList.contains("saved")) setTimeout(() => {
+    if (!$("#savebar") || !bar.isConnected) return;
+    bar.classList.remove("saved"); $(".savebar-text").textContent = "Unsaved changes";
+    $("#in-discard").hidden = $("#in-save").hidden = false; showBar();
+  }, Math.max(0, intakeSavedUntil - Date.now()));
+  // Use: the proposal fills the fields; nothing is saved until the inspector presses Save.
+  document.querySelectorAll("#page [data-use]").forEach(b => b.onclick = () => {
+    const x = (S.intake_proposals || []).find(p => p.id === b.dataset.use); if (!x) return;
+    Object.entries(x.fields).forEach(([k, v]) => { const el = $("#in-" + k); if (el) el.value = v; });
+    b.closest(".proposal").remove(); showBar();
+  });
+  const jump = $("#jump-missing");
+  if (jump) jump.onclick = (e) => {
+    e.preventDefault();
+    const first = [...document.querySelectorAll("#page [data-miss]")].find(m => !m.hidden);
+    if (!first) return;
+    const fold = first.closest("details"); if (fold) fold.open = true;
+    const el = $("#in-" + first.dataset.miss); el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true });
   };
+  $("#in-discard").onclick = () => update({ clear: ["in-"] });
+  $("#in-save").onclick = () => {
+    if (needName()) return;
+    post("/api/project-update", { ...form(), by: inspector }, { clear: ["in-"], top: true, onOk: () => { intakeSavedUntil = Date.now() + 3000; } })
+      .catch(() => {});
+  };
+  const oid = route.oid;                            // the real counts, from the same preview the delete dialog uses
+  api("/api/project-delete", { object: oid, preview: true }).then(d => {
+    const t = $("#danger-text"); if (t && route.oid === oid) t.textContent = dangerText(d.preview);
+  }).catch(() => { const t = $("#danger-text"); if (t) t.textContent = "Permanently deletes this project and everything in it."; });
 }
 function fieldworkPage() { return pageHead("Fieldwork", "Sources and samples as recorded on site.") + registration() + photosPanel(); }
 
@@ -1170,7 +1302,9 @@ function renderBatch() {
     <span>Uploading ${Math.min(batch.done + 1, batch.total)} of ${batch.total}: ${esc(batch.current)}</span>
     <a href="${href("upload", batch.oid)}">See the list</a></div></div>`;
 }
-window.addEventListener("beforeunload", e => { if (batch && batch.running) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => {
+  if ((batch && batch.running) || (route.page === "intake" && intakeDirty())) { e.preventDefault(); e.returnValue = ""; }
+});
 // ---------- Upload (14 Dec 2026): one drop area and a list of this project's uploads, one row per file ----------
 // Each file of a batch gets its own row at once ("Waiting", "Uploading…"); after each file the page reloads the
 // project, so the row shows what the server now holds. "Already uploaded" and "refused" are not stored on the
@@ -1743,7 +1877,7 @@ function registration() {
       <td class="miss small">${s.missing.length ? "Missing: " + s.missing.join(", ") : ""}</td>
       <td class="row-actions"><button class="edit-sample row-btn" data-code="${esc(s.code)}">Edit</button>
         <button class="remove" data-remove="sample" data-id="${esc(s.code)}">Remove…</button></td></tr>`).join("");
-  const regLog = S.register_log.filter(e => e.code !== PROJECT_LOG);     // project details show on Intake
+  const regLog = S.register_log.filter(e => e.code !== PROJECT_LOG);     // project details show on Project details
   const log = regLog.slice(-5).reverse().map(e => `<div><time>${localTime(e.at)}</time><b>${esc(e.by)}</b><span>${esc(e.code)} ${esc(e.action)}: ${esc(e.detail)}</span></div>`).join("");
   return `<section class="panel">
     ${panelHead("Step 1", "Sources and samples", "What the inspector records on site: every sample with its source, location, material, photo and drawing position. A place that could not be sampled is registered too, with the reason. A sample code never changes once registered; every change is logged. The tabs are views on one register: the code decides the tab, and the tab matches the section of the IHM report.", `<span class="small">${esc(dashboardSteps()[2].text)}</span>`)}
@@ -1990,7 +2124,12 @@ async function openDelete() {
   $("#delete-typed").value = ""; $("#delete-ok").disabled = true;
   $("#delete-dlg").showModal(); $("#delete-typed").focus();
 }
-document.addEventListener("click", e => { if (e.target.closest("#delete-project")) { e.preventDefault(); openDelete(); } });
+document.addEventListener("click", e => {
+  const menu = $("#proj-menu");                    // the project menu closes on a choice or a click elsewhere
+  if (menu && menu.open && (!e.target.closest("#proj-menu") || e.target.closest("[data-menu-close], [data-delete-project]"))) menu.open = false;
+  if (e.target.closest("[data-delete-project]")) { e.preventDefault(); openDelete(); }
+});
+document.addEventListener("keydown", e => { const menu = $("#proj-menu"); if (e.key === "Escape" && menu && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
 $("#delete-typed").oninput = () => { $("#delete-ok").disabled = $("#delete-typed").value.trim() !== deleting; };
 $("#delete-cancel").onclick = () => $("#delete-dlg").close();
 $("#delete-ok").onclick = async () => {

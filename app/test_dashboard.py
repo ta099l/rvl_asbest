@@ -177,7 +177,8 @@ class OneNumberOneFunction(unittest.TestCase):
 
     def test_the_pages_call_the_same_functions(self):
         self.assertIn("dashboardSteps()[2].text", PAGE)        # Fieldwork page: the same sentence as the dashboard row
-        self.assertIn("dashboardSteps()[0].text", PAGE)        # Intake page
+        intake = PAGE[PAGE.index("function intakePage"):]
+        self.assertIn("intakeStatus()", intake[:intake.index("\nfunction ")])   # Project details: the same count as the dashboard
         for page in ("function bronbladenPage", "function reportCard"):      # (the Upload summary is a file list since 14 Dec)
             body = PAGE[PAGE.index(page):]
             body = body[:body.index("\nfunction ")]

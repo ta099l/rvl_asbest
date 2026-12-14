@@ -96,6 +96,50 @@ def split_vessel_type(kind: str, flag: str = "") -> tuple:
     return kind, flag or ""
 
 
+# Proposals for the Project details page (14 Dec 2026). A country is only proposed when the port is in this short
+# list or the text names the country itself: a guessed country would look convincing and could be wrong.
+COUNTRY_NAMES = {"nl": "Netherlands", "netherlands": "Netherlands", "the netherlands": "Netherlands", "nederland": "Netherlands",
+                 "be": "Belgium", "belgium": "Belgium", "belgië": "Belgium", "belgie": "Belgium",
+                 "de": "Germany", "germany": "Germany", "duitsland": "Germany"}
+PORT_COUNTRY = {**{p: "Netherlands" for p in ("rotterdam", "amsterdam", "harlingen", "den helder", "vlissingen", "ijmuiden",
+                                              "delfzijl", "eemshaven", "dordrecht", "moerdijk", "terneuzen")},
+                **{p: "Belgium" for p in ("antwerp", "antwerpen", "ghent", "gent", "zeebrugge", "ostend", "oostende")},
+                **{p: "Germany" for p in ("hamburg", "bremerhaven", "bremen", "emden", "wilhelmshaven", "kiel")}}
+
+
+def split_site(site: str) -> dict:
+    """The old one-line survey location ('Shipyard, Rotterdam') in parts: the last part is the port (or the
+    country, then the part before it is the port); what is left goes to Yard / terminal, so nothing of the
+    old text is lost when the location is saved in parts. {} when there is no port to propose."""
+    parts = [p.strip() for p in (site or "").split(",") if p.strip()]
+    country = COUNTRY_NAMES.get(parts[-1].lower(), "") if parts else ""
+    if country:
+        parts = parts[:-1]
+    if not parts:
+        return {}
+    port = parts[-1]
+    out = {"loc_port": port, "loc_country": country or PORT_COUNTRY.get(port.lower(), "")}
+    if parts[:-1]:
+        out["loc_yard"] = ", ".join(parts[:-1])
+    return {k: v for k, v in out.items() if v}
+
+
+def intake_proposals(obj: dict, info: dict) -> list:
+    """Grey proposals on Project details; nothing is stored until the inspector presses Use and then Save.
+    Only for empty fields, so a value the inspector typed is never questioned."""
+    out = []
+    kind, flag = split_vessel_type(obj.get("kind") or "")
+    if flag and not (info.get("flag") or "").strip():
+        out.append({"id": "flag", "fields": {"flag": flag, "kind": kind},
+                    "why": f"From the vessel type “{obj.get('kind')}”"})
+    site = (obj.get("site") or "").strip()
+    if site and not any((info.get(k) or "").strip() for k in LOCATION_PARTS):
+        parts = split_site(site)
+        if parts:
+            out.append({"id": "location", "fields": parts, "why": f"From the old survey location “{site}”"})
+    return out
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -180,6 +224,7 @@ class Service:
             if len(self.store.objects()) == 1:
                 warnings.append("This is the last project: the demo ship is created again, so James always has a project.")
             return {"project": obj["project"], "name": obj["name"], "counts": counts, "warnings": warnings,
+                    "signed": signed["label"] if signed is not None else None,      # the Danger zone names it
                     "items": [f"{n} {k}" for k, n in counts.items() if n] +
                              ["every photo, drawing and document file of this project", "the project log"]}
 
@@ -1240,6 +1285,7 @@ class Service:
                    "desk_findings": [dict(r) for r in self.store.table_rows("desk_finding", oid)],
                    # earlier surveys of the same vessel (same IMO number): their vessel details can be copied
                    "vessels": self.vessels(),
+                   "intake_proposals": intake_proposals(obj, obj["info"]),   # grey proposals, never saved by themselves
                    "link_check": self.link_check(oid),
                    "bronbladen": None,
                    "photo_max_mb": photos.max_photo_bytes() // (1024 * 1024),
