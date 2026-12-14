@@ -239,5 +239,26 @@ class LabTableFitsItsColumn(unittest.TestCase):
         self.assertIn('<td class="nowrap"><span class="stat-text to_review">To review</span></td>', html)
 
 
+class SoftLightTheme(unittest.TestCase):
+    """14 Dec 2026: the light theme had pure white cards on an almost white page; it hurt the eyes."""
+
+    def test_no_surface_is_pure_white(self):
+        t = tokens("light")
+        for name in ("bg", "surface", "surface-2"):
+            self.assertNotEqual(t[name].lower(), "#ffffff", name)
+        self.assertGreaterEqual(contrast(t["surface"], t["bg"]), 1.1)          # the cards stand out from the page
+
+    def test_every_text_colour_is_readable_on_every_background(self):
+        for theme in ("light", "dark"):
+            t = tokens(theme)
+            for fg in ("text", "text-2", "text-3", "ok", "warn", "bad", "brand", "info"):
+                for bg in ("bg", "surface", "surface-2"):
+                    with self.subTest(theme=theme, fg=fg, bg=bg):
+                        self.assertGreaterEqual(contrast(t[fg], t[bg]), 4.5)
+            for fg, bg in (("ok", "ok-soft"), ("warn", "warn-soft"), ("bad", "bad-soft"), ("brand", "brand-soft")):
+                with self.subTest(theme=theme, fg=fg, bg=bg):
+                    self.assertGreaterEqual(contrast(t[fg], t[bg]), 4.5)
+
+
 if __name__ == "__main__":
     unittest.main()

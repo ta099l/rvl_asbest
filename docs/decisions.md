@@ -800,3 +800,9 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Files.** `app/static/index.html` (dashboard, step functions, styles, renames, footer, logo, chevrons), `app/server.py` (`open` per report; one message renamed), `app/test_dashboard.py` (new, 20 tests: one per urgency level, "first step not started", "Ready to sign", a signed report, three for the No-match exception, two for "older report open, newest decided" (fictional state and the real app), the same-number checks, dates, the rename and the frame), `app/test_intake.py` (the desk test now looks at `deskStatus`, was `deskCard`). Tests: `app/` 298 → 318 OK, `tests/` 214 OK.
 
 **Open for Ivan / Tasnim:** the tab is still called "Intake" while the checklist row says "Project details"; one name for both is a small follow-up.
+
+## 2026-12-14: A softer light theme (Tasnim's feedback, Ivan: to review)
+
+**Change.** In the light theme the cards, top bar and fields were pure white (`#ffffff`) on an almost white page (`#f6f6f4`); Tasnim found it hard on the eyes. Only the light theme's colour values changed: page `#e9e7e1` (light stone), cards and fields `#f7f6f2` (off-white, "paper"), hover and table heads `#efede7`, lines `#dcd9d1` / `#c0bcb2`, main text `#23251f`, grey help text `#5f6460`, neutral background `#e6e3dc`. Layout, dark theme and status colours are unchanged. White stays only as text on dark buttons.
+
+**Checked.** Every text colour on every background meets WCAG AA in both themes (lowest pair in light: grey help text on the page, 4.88; minimum 4.5). Tests: `app/test_lab_page.py` +2 (no surface is pure white and cards stand out from the page; every text colour readable on every background, both themes). `app/` 318 → 320 OK, `tests/` 214 OK. Before/after screenshots of Dashboard, Lab results and Fieldwork went to Tasnim.
