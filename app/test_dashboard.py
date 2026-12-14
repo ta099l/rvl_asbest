@@ -178,7 +178,7 @@ class OneNumberOneFunction(unittest.TestCase):
     def test_the_pages_call_the_same_functions(self):
         self.assertIn("dashboardSteps()[2].text", PAGE)        # Fieldwork page: the same sentence as the dashboard row
         self.assertIn("dashboardSteps()[0].text", PAGE)        # Intake page
-        for page in ("function bronbladenPage", "function summaryLines", "function reportCard"):
+        for page in ("function bronbladenPage", "function reportCard"):      # (the Upload summary is a file list since 14 Dec)
             body = PAGE[PAGE.index(page):]
             body = body[:body.index("\nfunction ")]
             self.assertIn("linkSummary(", body, page)

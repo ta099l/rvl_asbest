@@ -1201,8 +1201,12 @@ class Service:
                 "SELECT r.report_id, COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
                 "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id) "
                 "GROUP BY r.report_id", (oid,)).fetchall())
+            lines = dict(self.store.db.execute(
+                "SELECT r.report_id, COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
+                "AND l.removed_at IS NULL GROUP BY r.report_id", (oid,)).fetchall())
             for r in reports:
                 r["open"] = per_report.get(r["id"], 0)
+                r["lines"] = lines.get(r["id"], 0)               # the Upload page: "8 lines read · 3 to review"
             open_lines = sum(per_report.values())
             out = {"object": obj,
                    "objects": [{"id": o["id"], "name": o["name"], "project": o["project"]} for o in self.store.objects()],
@@ -1224,7 +1228,8 @@ class Service:
                                "original_name": r["original_name"] or "", "description": r["description"] or "",
                                "sample": r["sample_code"], "source": r["source_no"],
                                "proposed_sample": r["proposed_sample"], "proposed_source": r["proposed_source"],
-                               "proposal_reason": r["proposal_reason"] or ""} for r in self.store.photos(oid)],
+                               "proposal_reason": r["proposal_reason"] or "", "at": r["uploaded_at"] or ""}
+                              for r in self.store.photos(oid)],
                    "sources": sorted(sources),
                    "documents": [{"id": d["id"], "kind": d["kind"], "status": d["status"], "name": d["original_name"] or "",
                                   "mime": d["mime"], "size": d["size"], "at": d["uploaded_at"], "by": d["uploaded_by"]}

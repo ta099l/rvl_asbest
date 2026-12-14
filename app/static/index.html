@@ -118,7 +118,6 @@
   input::placeholder, textarea::placeholder { color: var(--text-3); }
   input:focus, select:focus, textarea:focus { outline: var(--focus); outline-offset: 1px; border-color: var(--border-strong); }
   input:disabled { background: var(--surface-2); color: var(--text-2); }
-  input.need { border-color: var(--warn); background: var(--warn-soft); }
 
   .field { display: grid; gap: var(--s-1); font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
   .field input, .field select, .field textarea { width: 100%; font-weight: 400; }
@@ -396,12 +395,23 @@
   details.more .form-grid { margin-top: var(--s-3); }
   .imo-copy:not(:empty) { margin-top: var(--s-3); }
   .edit-table input, .edit-table select { width: 100%; min-width: 120px; }
-  .dropzone { display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-6) var(--s-4); border: 2px dashed var(--border-strong);
-              border-radius: var(--r-md); text-align: center; background: var(--surface-2); }
-  .dropzone.over { border-color: var(--brand); background: var(--brand-soft); }
+  .dropzone { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
+              padding: var(--s-5) var(--s-4); margin-bottom: var(--s-5); border: 2px dashed var(--border-strong);
+              border-radius: var(--r-md); background: var(--surface); color: var(--text-2); transition: background-color .12s, border-color .12s; }
+  .dropzone.over { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
+  .dropzone .dz-icon { display: grid; color: var(--text-3); }
+  .dropzone .dz-icon svg { width: 22px; height: 22px; }
+  .dropzone .small { flex-basis: 100%; text-align: center; }
+  .up-note { margin: calc(-1 * var(--s-3)) 0 var(--s-4); }
+  .up-panel .table-frame { margin: 0 var(--s-5) var(--s-5); }
+  .up-table td.up-name { overflow-wrap: anywhere; }
+  .up-result a { color: inherit; }
+  .up-result.attention, .up-result.attention a { color: var(--warn); font-weight: 500; }
+  .up-result.refused { color: var(--bad); font-weight: 500; }
+  .up-result.muted { color: var(--text-2); }
+  .up-result button { margin-left: var(--s-1); }
   .batchbar { background: var(--brand-soft); border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
   .batchbar-inner { display: flex; align-items: center; gap: var(--s-3); padding-top: 6px; padding-bottom: 6px; flex-wrap: wrap; }
-  .batchbar progress { flex: 1; min-width: 120px; height: 8px; }
   .issue.note { background: var(--surface-2); }
   .bb-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--s-5); align-items: start; margin-top: var(--s-5); }
   .bb-list { position: sticky; top: 120px; max-height: calc(100vh - 140px); overflow-y: auto; }
@@ -756,7 +766,7 @@ function panelHead(step, title, desc, aside) {
 function topbar() {
   const user = S.login
     ? `<span>Signed in as <b>${esc(S.me)}</b></span><button id="logout" class="ghost">Log out</button>`
-    : `<label for="inspector">Inspector</label><input id="inspector" class="${inspector ? "" : "need"}" placeholder="Your name (signs every decision)" value="${esc(inspector)}" autocomplete="name">`;
+    : `<label for="inspector">Inspector</label><input id="inspector" placeholder="Your name" value="${esc(inspector)}" autocomplete="name" title="Login is off: this name signs every decision">`;
   return `<header class="topbar">
       <div class="container topbar-inner">
         <a class="brand" href="#/projects">James</a>
@@ -779,15 +789,16 @@ function wireTheme() {
   const th = $("#theme-toggle");
   if (th) th.onclick = () => {
     theme = nextTheme(theme); writePref(PREFS, "james-theme", theme); document.documentElement.dataset.theme = theme;
-    th.outerHTML = themeButton(theme); wireTheme();               // the new icon and label, wired again
-    $("#theme-toggle").focus();
+    const fresh = document.createElement("div"); fresh.innerHTML = themeButton(theme);
+    const b = fresh.firstElementChild;                            // the same button keeps focus: no ring after a click
+    th.innerHTML = b.innerHTML; th.title = b.title; th.setAttribute("aria-label", b.getAttribute("aria-label")); th.dataset.themeNext = b.dataset.themeNext;
   };
 }
 function wireTop() {
   const op = $("#objpick"); if (op) op.onchange = () => go(op.value ? href("dashboard", +op.value) : "#/projects");
   const np = $("#new-project"); if (np) np.onclick = () => go("#/new");
   const inp = $("#inspector");
-  if (inp) inp.addEventListener("input", () => { inspector = inp.value; inp.classList.toggle("need", !inspector.trim()); });
+  if (inp) inp.addEventListener("input", () => { inspector = inp.value; });
   const lo = $("#logout"); if (lo) lo.onclick = logout;
   wireTheme();
   const db = $("#set-debug"); if (db) db.onchange = () => { debugMode = db.checked; writePref(PREFS, "james-debug", debugMode ? "on" : "off"); update(); };
@@ -1154,98 +1165,123 @@ let batch = null;                             // {oid, total, done, current, run
 const batchResults = {};                      // per project: the results of the last batch, for the summary
 function renderBatch() {
   const el = $("#batchbar"); if (!el) return;
-  if (!batch || !batch.running) { el.innerHTML = ""; return; }
+  if (!batch || !batch.running || (route.page === "upload" && route.oid === batch.oid)) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="batchbar"><div class="container batchbar-inner" role="status" aria-live="polite">
-    <span>Processing ${Math.min(batch.done + 1, batch.total)} of ${batch.total}: ${esc(batch.current)}</span>
-    <progress max="${batch.total}" value="${batch.done}"></progress>
-    <a href="${href("upload", batch.oid)}">Summary</a></div></div>`;
+    <span>Uploading ${Math.min(batch.done + 1, batch.total)} of ${batch.total}: ${esc(batch.current)}</span>
+    <a href="${href("upload", batch.oid)}">See the list</a></div></div>`;
 }
 window.addEventListener("beforeunload", e => { if (batch && batch.running) { e.preventDefault(); e.returnValue = ""; } });
+// ---------- Upload (14 Dec 2026): one drop area and a list of this project's uploads, one row per file ----------
+// Each file of a batch gets its own row at once ("Waiting", "Uploading…"); after each file the page reloads the
+// project, so the row shows what the server now holds. "Already uploaded" and "refused" are not stored on the
+// server (the file is not kept), so those rows exist for this browser session only.
+const nowStamp = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 async function uploadFiles(files) {
   if (needName()) return;
   if (batch && batch.running) return toast("Files are still being processed. Wait until this batch is done.");
   const list = [...files], oid = route.oid;
   if (!list.length) return;
-  batch = { oid, total: list.length, done: 0, current: "", running: true, results: [] };
-  renderBatch();
-  for (const f of list) {
-    batch.current = f.name; renderBatch();
+  batch = { oid, total: list.length, done: 0, current: "", running: true, results: [],
+            queue: list.map(f => ({ name: f.name, state: "waiting" })) };
+  batchResults[oid] = batchResults[oid] || [];
+  update(); renderBatch();
+  for (const [i, f] of list.entries()) {
+    batch.current = f.name; batch.queue[i].state = "uploading"; update(); renderBatch();
     const limit = (f.name.toLowerCase().endsWith(".pdf") ? S.pdf_max_mb : S.photo_max_mb) || 15;
-    if (f.size > limit * 1024 * 1024) { batch.results.push({ kind: "refused", name: f.name, message: `${f.name}: larger than ${limit} MB` }); batch.done++; continue; }
-    try {
+    let r;
+    if (f.size > limit * 1024 * 1024) r = { kind: "refused", name: f.name, message: `Larger than ${limit} MB · not added` };
+    else try {
       const res = await fetch(`/api/file?object=${oid}&name=${encodeURIComponent(f.name)}`, { method: "POST", body: f,
         headers: { "Content-Type": "application/octet-stream", "X-Inspector": encodeURIComponent(inspector) } });
       if (res.status === 401) { batch.running = false; location.href = "/login"; return; }
-      const d = await res.json().catch(() => ({ error: `${f.name}: refused by the server (${res.status})` }));
-      batch.results.push(res.ok ? d : { kind: "refused", name: f.name, message: d.error });
-    } catch (e) { batch.results.push({ kind: "refused", name: f.name, message: `${f.name}: the upload was cut off (connection lost)` }); }
-    batch.done++; renderBatch();
+      const d = await res.json().catch(() => ({ error: `refused by the server (${res.status})` }));
+      r = res.ok ? d : { kind: "refused", name: f.name, message: `Refused by the server: ${d.error}` };
+    } catch (e) { r = { kind: "refused", name: f.name, message: "The upload was cut off (connection lost) · not added" }; }
+    r.at = nowStamp();
+    batch.results.push(r); batchResults[oid].push(r);
+    batch.queue[i].state = "done"; batch.done++;
+    if (route.oid === oid) await refresh(); else renderBatch();
   }
   batch.running = false;
-  batchResults[oid] = batch.results;
   renderBatch();
   if (route.oid === oid) await refresh();
-  toast(`${list.length} file${list.length === 1 ? "" : "s"} processed: see the summary on Upload.`);
+  if (route.page !== "upload") toast(`${plural(list.length, "file")} processed: see the list on Upload.`);   // on Upload the list itself shows it
 }
-function summaryLines(results) {
-  const lab = results.filter(r => r.kind === "lab"), ph = results.filter(r => r.kind === "photo" && !r.skipped);
-  const sum = (k) => lab.reduce((n, r) => n + r[k], 0);
-  const lines = [];
-  if (lab.length) lines.push({ text: `${lab.length} lab report${lab.length === 1 ? "" : "s"} read: ${sum("lines")} lines, ${sum("by_rules")} linked by rules, ${sum("by_ai")} proposed by AI, ${sum("needs_you")} need${sum("needs_you") === 1 ? "s" : ""} you`,
-                               button: "Review lab results", go: href("lab", route.oid, lab[lab.length - 1].report) });
-  const ai = new Set(lab.map(r => r.ai));
-  if (ai.has("unavailable")) lines.push({ text: "The AI service was not available: these reports were read with the rules only.", note: true });
-  else if (ai.has("stand_in_missing")) lines.push({ text: "No AI answer for these reports (stand-in mode): read with the rules only.", note: true });
-  if (ph.length) { const linked = ph.filter(r => r.linked).length;
-    lines.push({ text: `${ph.length} photo${ph.length === 1 ? "" : "s"}: ${linked} linked, ${ph.length - linked} need${ph.length - linked === 1 ? "s" : ""} you`, button: "Review photos", fix: { page: "fieldwork", photos: true } }); }
-  const dr = results.filter(r => r.kind === "drawing").length;
-  if (dr) lines.push({ text: `${dr} drawing${dr === 1 ? "" : "s"} filed`, button: "Open desk research", go: href("desk-research") });
-  if (Array.isArray(S.link_check)) lines.push({ text: linkSummary(S.link_check).total ? `Link check: ${linkSummary(S.link_check).text}` : "Link check: all links complete", button: "Open source records", go: href("bronbladen") });
-  return lines;
+// One row per uploaded file: what James sorted it as, the result in one phrase, and where to handle it.
+// tone: "attention" (amber, needs action), "refused" (red), "muted" (nothing happened), "" (plain).
+function uploadRows(session, queue) {
+  const rows = [];
+  for (const q of queue || []) if (q.state !== "done")
+    rows.push({ name: q.name, sorted: "", phrase: q.state === "uploading" ? "Uploading…" : "Waiting", tone: "muted", at: "9999", session: true });
+  for (const r of session || []) {
+    if (r.kind === "skipped" || (r.kind === "photo" && r.skipped))
+      rows.push({ name: r.name, sorted: r.kind === "photo" ? "Photo" : "", phrase: "Already uploaded · not added", tone: "muted", at: r.at, session: true });
+    else if (r.kind === "refused")
+      rows.push({ name: r.name, sorted: "", phrase: r.message, tone: "refused", at: r.at, session: true });
+  }
+  for (const r of S.reports || [])
+    rows.push({ name: r.label, sorted: "Lab report", tone: r.open ? "attention" : "", at: r.ingested_at || "",
+                phrase: `${plural(r.lines || 0, "line")} read · ${r.open ? `${r.open} to review` : "all decided"}`,
+                go: { page: "lab", rid: r.id } });
+  for (const p of (S.photos || []).filter(p => p.file))
+    rows.push({ name: p.original_name || `Photo ${p.photo_no}`, sorted: "Photo", at: p.at || "",
+                phrase: p.sample ? `Linked to ${p.sample}` : p.source ? `Linked to source ${p.source}` : "No sample found · link it",
+                tone: p.sample || p.source ? "" : "attention", go: { page: "fieldwork", photo: p.id }, move: { kind: "photo", id: p.id, label: "Move to drawings" } });
+  for (const d of S.documents || []) {
+    const drawing = d.kind === "ga_drawing", image = /\.(jpe?g|png)$/i.test(d.name);
+    const row = { name: d.name, sorted: drawing ? "Drawing" : "Document", at: d.at || "", tone: "", go: { page: "desk-research" } };
+    if (d.status === "ask") Object.assign(row, { phrase: "No results table found · lab report or drawing?", tone: "attention", ask: d.id, go: null });
+    else if (d.status === "unreadable_lab") Object.assign(row, { phrase: "Couldn't read the results table · stored for checking", tone: "attention" });
+    else Object.assign(row, { phrase: drawing ? "Filed as a drawing" : `Filed as ${(DOC_KIND[d.kind] || d.kind)}` });
+    if (drawing && image) row.move = { kind: "document", id: d.id, label: "Move to photos" };
+    rows.push(row);
+  }
+  return rows.sort((a, b) => (b.at || "").localeCompare(a.at || ""));
 }
+const UPLOAD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0l-4 4m4-4l4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function uploadPage() {
-  const results = batchResults[route.oid] || [], running = batch && batch.running && batch.oid === route.oid;
-  const ask = results.filter(r => r.kind === "ask" && (S.documents || []).some(d => d.id === r.id && d.status === "ask"));
-  const other = results.filter(r => ["skipped", "refused"].includes(r.kind) || (r.kind === "photo" && r.skipped));
-  const movable = results.filter(r => (r.kind === "photo" && !r.skipped && r.id) || (r.kind === "drawing" && r.id));
-  const lines = results.length && !running ? summaryLines(results) : [];
-  return pageHead("Upload", "Drop every file of the survey here: lab report PDFs, photos and drawings. James sorts them, reads them and shows what is left for you to check. Fictitious files only.")
-    + `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)">
-      <div class="dropzone" id="dropzone" tabindex="-1"><b>Drop files here</b><span class="small">PDF, JPG or PNG · lab PDFs up to ${esc(S.pdf_max_mb || 20)} MB, photos up to ${esc(S.photo_max_mb || 15)} MB</span>
-        <label class="filebtn">Choose files<input type="file" id="up-files" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label></div>
-      ${running ? `<p class="small" style="margin-top:12px">Processing ${batch.done} of ${batch.total}… You can keep working on other tabs.</p>` : ""}
-    </div></section>`
-    + (lines.length ? `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)"><h2 style="margin-bottom:8px">Summary</h2><div class="issues">${lines.map((l, n) => `<div class="issue${l.note ? " note" : ""}">
-        <span>${esc(l.text)}</span>${l.button ? `<button class="primary" data-sum="${n}">${esc(l.button)}</button>` : ""}</div>`).join("")}</div></div></section>` : "")
-    + (ask.length ? `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)"><h3>Lab report or drawing?</h3>${ask.map(r => `<div class="issue">
-        <span>${esc(r.name)}: no lab results table found.</span><button data-ask="${r.id}" data-answer="lab">Lab report</button><button data-ask="${r.id}" data-answer="drawing">Drawing</button></div>`).join("")}</div></section>` : "")
-    + (movable.length ? `<details class="panel fold"><summary>Sorted wrongly? <span class="small">· move a photo to the drawings, or a drawing image to the photos</span></summary><div class="panel-body"><div class="issues">${movable.map(r => `<div class="issue">
-        <span>${esc(r.name)} <span class="small muted">· ${r.kind === "photo" ? "photo " + esc(r.photo_no) : "drawing"}</span></span>
-        ${r.kind === "photo" ? `<button data-move="photo" data-id="${r.id}">Move to drawings</button>` : /\.(jpe?g|png)$/i.test(r.name) ? `<button data-move="document" data-id="${r.id}">Move to photos</button>` : ""}</div>`).join("")}</div></div></details>` : "")
-    + (other.length ? `<section class="panel"><div class="panel-body" style="padding-top:var(--s-5)"><h3>Skipped or refused</h3>${other.map(r => `<div class="small">${esc(r.message)}</div>`).join("")}</div></section>` : "");
+  const session = batchResults[route.oid] || [], queue = batch && batch.oid === route.oid ? batch.queue : [];
+  const rows = uploadRows(session, queue), stored = rows.filter(r => !r.session).length;
+  const ai = new Set(session.filter(r => r.kind === "lab").map(r => r.ai));
+  const aiNote = ai.has("unavailable") ? "The AI service was not available: the lab reports of this session were read with the rules only."
+    : ai.has("stand_in_missing") ? "No AI answer for the lab reports of this session (stand-in mode): read with the rules only." : "";
+  const cell = (x, i) => {
+    const phrase = x.go ? `<a href="#" data-up-go="${i}">${esc(x.phrase)}</a>` : esc(x.phrase);
+    const ask = x.ask ? ` <button class="row-btn" data-ask="${x.ask}" data-answer="lab">Lab report</button><button class="row-btn" data-ask="${x.ask}" data-answer="drawing">Drawing</button>` : "";
+    const move = x.move ? ` <button class="ghost row-btn" data-move="${x.move.kind}" data-id="${x.move.id}">${esc(x.move.label)}</button>` : "";
+    return `<td class="up-result ${x.tone}">${phrase}${ask}${move}</td>`;
+  };
+  return pageHead("Upload", "Drop every file of the survey here: lab report PDFs, photos and drawings. James sorts them, reads them and shows what is left for you to check.")
+    + `<div class="dropzone" id="dropzone"><span class="dz-icon">${UPLOAD_ICON}</span><span>Drop files here or</span>
+        <label class="filebtn">Choose files<input type="file" id="up-files" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+        <span class="small">PDF, JPG or PNG · lab reports up to ${esc(S.pdf_max_mb || 20)} MB, photos up to ${esc(S.photo_max_mb || 15)} MB</span></div>`
+    + (aiNote ? `<p class="small up-note">${aiNote}</p>` : "")
+    + `<section class="panel up-panel">${panelHead("", "Uploaded files", stored ? `${plural(stored, "file")} in this project, newest first.` : "")}
+      ${rows.length ? `<div class="table-frame tscroll"><table class="up-table"><thead><tr><th>File</th><th>Sorted as</th><th>Result</th></tr></thead><tbody>
+        ${rows.map((x, i) => `<tr><td class="up-name">${esc(x.name)}</td><td class="nowrap">${esc(x.sorted || "–")}</td>${cell(x, i)}</tr>`).join("")}
+      </tbody></table></div>` : `<div class="panel-body"><div class="empty">No files uploaded to this project yet.</div></div>`}</section>`;
 }
 function wireUpload() {
   const dz = $("#dropzone"), inp = $("#up-files");
   if (inp) inp.onchange = () => uploadFiles(inp.files);
   if (dz) {
     dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+    dz.addEventListener("dragleave", e => { if (!dz.contains(e.relatedTarget)) dz.classList.remove("over"); });
     dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); uploadFiles(e.dataTransfer.files); });
   }
-  const lines = summaryLines(batchResults[route.oid] || []);
-  document.querySelectorAll("[data-sum]").forEach(b => b.onclick = () => { const l = lines[Number(b.dataset.sum)]; l.fix ? doFix(l.fix) : go(l.go); });
+  const rows = uploadRows(batchResults[route.oid] || [], batch && batch.oid === route.oid ? batch.queue : []);
+  document.querySelectorAll("[data-up-go]").forEach(a => a.onclick = e => {
+    e.preventDefault();
+    const g = rows[Number(a.dataset.upGo)].go;
+    if (g.photo) doFix({ page: "fieldwork", photo: g.photo }); else go(href(g.page, route.oid, g.rid || currentReport));
+  });
   document.querySelectorAll("[data-ask]").forEach(b => b.onclick = () => {
     if (needName()) return;
     post("/api/file-decide", { id: Number(b.dataset.ask), answer: b.dataset.answer, by: inspector }, { onOk: d => toast(d.message) }).catch(() => {});
   });
   document.querySelectorAll("[data-move]").forEach(b => b.onclick = () => {
     if (needName()) return;
-    const id = Number(b.dataset.id), kind = b.dataset.move;
-    post("/api/file-move", { kind, id, by: inspector }, { onOk: d => {
-      toast(d.message);
-      const r = (batchResults[route.oid] || []).find(x => x.id === id && (kind === "photo" ? x.kind === "photo" : x.kind === "drawing"));
-      if (r) { r.kind = "moved"; }
-    } }).catch(() => {});
+    post("/api/file-move", { kind: b.dataset.move, id: Number(b.dataset.id), by: inspector }, { onOk: d => toast(d.message) }).catch(() => {});
   });
 }
 const DOC_KIND = { ga_drawing: "GA drawing", previous_ihm: "Previous IHM", sdoc_md: "SDoC / MD", sds: "SDS",

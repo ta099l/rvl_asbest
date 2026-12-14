@@ -129,6 +129,30 @@ class ServerLoginTests(unittest.TestCase):
                                                            "by": "Mallory"}, cookie=cookie)[2])
         self.assertEqual(out["report"]["rows"][0]["decision"]["by"], "Tasnim")
 
+    def test_a_logged_in_upload_is_signed_with_the_login_name_not_the_request(self):
+        """14 Dec 2026: no name to type when logged in. Even a request that names someone else is signed by the login."""
+        import io
+        from PIL import Image
+        _, cookie = self.login("Tasnim", "pw2")
+        buf = io.BytesIO(); Image.new("RGB", (40, 30), "grey").save(buf, "JPEG")
+        oid = server.SERVICE.demo_object
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("POST", f"/api/file?object={oid}&name=MM-1%20login%20test.jpg", buf.getvalue(),
+                     {"Content-Type": "application/octet-stream", "X-Inspector": "Mallory", "Cookie": cookie})
+        res = conn.getresponse(); body = json.loads(res.read()); conn.close()
+        self.assertEqual(res.status, 200, body)
+        row = next(r for r in server.SERVICE.store.photos(oid) if r["id"] == body["id"])
+        self.assertEqual(row["uploaded_by"], "Tasnim")
+
+    def test_the_page_shows_no_name_field_when_logged_in(self):
+        from pathlib import Path
+        page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+        top = page[page.index("const user = S.login"):]
+        top = top[:top.index(";\n")]                    # S.login ? "Signed in as <name>" : the name field
+        self.assertLess(top.index("Signed in as"), top.index('id="inspector"'))
+        self.assertNotIn('class="need"', top)            # no amber field when login is off either
+        self.assertIn('placeholder="Your name"', top)
+
     def test_a_forged_cookie_is_refused(self):
         self.assertEqual(self.call("GET", "/api/state", cookie="james_session=abc.123.def")[0], 401)
 
