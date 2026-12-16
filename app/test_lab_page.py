@@ -43,6 +43,27 @@ class LabPage(unittest.TestCase):
         self.assertEqual(json.loads(out), [want for _, _, want in cases])
 
 
+class NoMatchIsRed(unittest.TestCase):
+    """No match is red, Needs check stays amber, so the two can be told apart at a glance (16 Dec 2026)."""
+
+    def css(self, selector: str) -> str:
+        m = re.search(re.escape(selector) + r" \{([^}]*)\}", PAGE)
+        assert m, selector
+        return m.group(1)
+
+    def test_no_match_label_and_card_are_red(self):
+        self.assertIn("var(--bad)", self.css(".stat.no_match"))
+        self.assertIn("var(--bad-soft)", self.css(".stat.no_match"))
+        self.assertIn("var(--bad)", self.css(".stat-text.no_match"))
+        self.assertIn("var(--bad)", self.css('.prop[data-status="no_match"]'))
+
+    def test_needs_check_stays_amber_and_the_words_stay(self):
+        self.assertIn("var(--warn)", self.css(".stat.needs_check"))
+        self.assertNotIn(".stat.no_match { color: var(--warn)", PAGE)
+        self.assertIn('no_match: "No match"', PAGE)
+        self.assertIn('data-status="${x.status}"', js_function("prop"))
+
+
 class UploadIntoAnEmptyProject(unittest.TestCase):
     """Rolf's test on app.james.report gave "refused by the server (502)": James crashed on a project without samples."""
 

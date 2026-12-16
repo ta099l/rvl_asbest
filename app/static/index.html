@@ -230,6 +230,7 @@
   /* ---------- Lab line card (13 Dec 2026): status, one sentence, facts, actions, Details ---------- */
   .prop { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s-4); background: var(--surface); }
   .prop + .prop { margin-top: var(--s-3); }
+  .prop[data-status="no_match"] { border-left: 3px solid var(--bad); }
   .line-head { display: flex; justify-content: space-between; gap: var(--s-3); align-items: baseline; }
   .line-title { font-size: var(--fs-md); font-weight: 500; color: var(--text); }
   .line-sub { font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--s-1); }
@@ -245,8 +246,11 @@
   .stat { font: var(--w-medium) var(--fs-sm)/1 var(--font); padding: var(--s-1) var(--s-2); border-radius: var(--r);
           border: 1px solid var(--border); color: var(--text-2); background: var(--surface); white-space: nowrap; }
   .stat.approved { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
-  .stat.needs_check, .stat.no_match { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
-  .stat-text.approved { color: var(--ok); } .stat-text.needs_check, .stat-text.no_match { color: var(--warn); }
+  .stat.needs_check { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+  /* No match (16 Dec 2026, Tasnim): red, so it stands apart from "Needs check" at a glance. It is the safe answer
+     ("no sample in the register"), not an error: the words stay "No match". */
+  .stat.no_match { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+  .stat-text.approved { color: var(--ok); } .stat-text.needs_check { color: var(--warn); } .stat-text.no_match { color: var(--bad); }
   .stat-text { color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
   .line-actions { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; margin-top: var(--s-4); }
   .line-panel { display: flex; gap: var(--s-2); align-items: flex-end; flex-wrap: wrap; margin-top: var(--s-3);

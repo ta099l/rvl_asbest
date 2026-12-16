@@ -903,3 +903,11 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 - `ai/james_ai/make_lab_pdf.py`: optional `certificate=`; without it the PDFs stay as before (dev4 unchanged).
 - The Zeemeeuw kit report now says "Certificaat: L-26-9001" and has 9 lines (MM-9, never registered, for the no-link demo; the separate L-26-9002 is removed).
 **Tests.** 2 new in `tests/test_extract_two_tables.py` (three spellings fill every line; no certificate line fills nothing). `tests/` 214 → 216 OK, `app/` 360 OK. Checked with the kit: all 9 lines get L-26-9001.
+
+## 2026-12-16: "No match" is red on Lab results (Tasnim, Ivan: to review)
+
+**Why.** "No match" and "Needs check" had the same amber label, so a line without any sample looked like a line that only needs a second look.
+**What.** `app/static/index.html`: the "No match" label is red (`--bad` on `--bad-soft`, also in the lab table text), and its card gets a thin red edge on the left (`.prop[data-status="no_match"]`). "Needs check" stays amber. The words stay "No match": it is the safe answer, not an error.
+**Tests.** 2 new in `app/test_lab_page.py` (class `NoMatchIsRed`). `app/` 360 → 362 OK, `tests/` 216 OK. Checked with the Zeemeeuw kit in light and dark (MM-9).
+
+**Planned after the presentation (Tasnim, 16 Dec): a Dutch → English word list for descriptions.** Every Zeemeeuw line says "Needs check" because the lab describes in Dutch ("Uitlaatleiding machinekamer, isolatie") and the register is in English ("Engine room, exhaust pipe · Insulation"): the code matches, the words do not. A small word list in the linker (isolatie → insulation, machinekamer → engine room, …) would let most of these become "certain". It changes how the linker scores, so it is measured on every dev set first: no new wrong links allowed. Item 4 in `docs/report/06-how-james-works.md`, section 5.
