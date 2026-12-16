@@ -1,0 +1,427 @@
+{
+  "set": "dev2",
+  "variant": "compare",
+  "prompt": "v2_rules",
+  "lines": 11,
+  "ai_answered": 11,
+  "sent_to_ai": 4,
+  "counts": {
+    "rules": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    },
+    "ai": {
+      "correct": 9,
+      "wrong": 1,
+      "abstained_ok": 1,
+      "abstained_missed": 0
+    },
+    "hybrid": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "e1",
+      "tag": "clean",
+      "line": "M01 | Insulation wrap, engine room | Chrysotile 12%",
+      "truth": "M01",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "M01",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "M01",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "M01",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e2",
+      "tag": "prefix",
+      "line": "HM12 | Red-brown paint, cargo hold 1 | Pb 640 mg/kg",
+      "truth": "HM12",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM12",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM12",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM12",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e3",
+      "tag": "prefix conflict",
+      "line": "M12 | Red-brown paint, cargo hold 1, heavy metals | Pb 640 mg/kg",
+      "truth": "HM12",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID says M12 but the description fits HM12 better (100% against 75%). M12 and HM12 differ only by prefix, which marks a different test, so no link is proposed. Ask the lab which test this is.",
+        "outcome": "abstained_missed"
+      },
+      "ai": {
+        "sample": "HM12",
+        "reason": "Code HM12 matches exactly, description and result (heavy metals) fit.",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID says M12 but the description fits HM12 better (100% against 75%). M12 and HM12 differ only by prefix, which marks a different test, so no link is proposed. Ask the lab which test this is.",
+        "outcome": "abstained_missed"
+      }
+    },
+    {
+      "id": "e4",
+      "tag": "missing zero",
+      "line": "PBS1 | Cable sheath, corridor deck 2 | PCB 12 mg/kg",
+      "truth": "PBS01",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PBS01",
+        "reason": "ID \"PBS1\" normalised to PBS01 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PBS01",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PBS01",
+        "reason": "Rules and AI agree on PBS01. Rules: ID \"PBS1\" normalised to PBS01 (case, spaces, zero padding). Description agrees (100%). AI: Code matches exactly and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e5",
+      "tag": "spacing",
+      "line": "PBS 03 | Cable, main switchboard engine room | PCB < 5 mg/kg",
+      "truth": "PBS03",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PBS03",
+        "reason": "ID \"PBS 03\" normalised to PBS03 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PBS03",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PBS03",
+        "reason": "Rules and AI agree on PBS03. Rules: ID \"PBS 03\" normalised to PBS03 (case, spaces, zero padding). Description agrees (100%). AI: Code matches exactly and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e6",
+      "tag": "clean",
+      "line": "KM01 | Dust, vent grille cabin 214 | Asbestos not detected",
+      "truth": "KM01",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "KM01",
+        "reason": "ID matches register exactly. Description agrees (80%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "KM01",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "KM01",
+        "reason": "ID matches register exactly. Description agrees (80%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e7",
+      "tag": "unknown ID",
+      "line": "OS02 | Hydraulic oil, steering gear | PCB < 1 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"OS02\" is not in the sample register. The register uses OS codes, so this looks like a sample that was not registered. The description fits OS01 (100%), but the ID and the description disagree, so no link is proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "OS02 is not in the register, and the description matches OS01 but the code does not match",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"OS02\" is not in the sample register. The register uses OS codes, so this looks like a sample that was not registered. The description fits OS01 (100%), but the ID and the description disagree, so no link is proposed.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "e8",
+      "tag": "no ID",
+      "line": "- | Foam pipe insulation, pump room | ODS not detected",
+      "truth": "ODS01",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "ODS01",
+        "reason": "No ID on this lab line. Matched on description only: ODS01 (100%, next best 40%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "ODS01",
+        "reason": "description matches exactly and no code is present",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "ODS01",
+        "reason": "Rules and AI agree on ODS01. Rules: No ID on this lab line. Matched on description only: ODS01 (100%, next best 40%). Low confidence, inspector must confirm. AI: description matches exactly and no code is present",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e9",
+      "tag": "missing zero",
+      "line": "ODS1 | Insulation foam round pipes, pump room | CFC-11 detected",
+      "truth": "ODS01",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "ODS01",
+        "reason": "ID \"ODS1\" normalised to ODS01 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "ODS01",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "ODS01",
+        "reason": "Rules and AI agree on ODS01. Rules: ID \"ODS1\" normalised to ODS01 (case, spaces, zero padding). Description agrees (100%). AI: Code matches exactly and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e10",
+      "tag": "clean",
+      "line": "SS01 | Swipe sample, transformer casing | PCB 8 ug/100cm2",
+      "truth": "SS01",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "SS01",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "SS01",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "SS01",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "e11",
+      "tag": "unknown ID",
+      "line": "M3 | Gasket, boiler door | Chrysotile 40%",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"M3\" is not in the sample register. The register uses M codes, so this looks like a sample that was not registered. The description fits M02 (100%), but the ID and the description disagree, so no link is proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "M02",
+        "reason": "code M3 is likely a typo for M02, description matches exactly",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"M3\" is not in the sample register. The register uses M codes, so this looks like a sample that was not registered. The description fits M02 (100%), but the ID and the description disagree, so no link is proposed.",
+        "outcome": "abstained_ok"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-16T21:40:35+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "aebcee4836f2dddd",
+      "prompt_characters": 2737,
+      "input_tokens": 728,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.0001274,
+      "elapsed_seconds": 0.752
+    },
+    {
+      "at": "2026-12-16T21:40:36+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "68393656ab26e572",
+      "prompt_characters": 2737,
+      "input_tokens": 731,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.00012785,
+      "elapsed_seconds": 0.609
+    },
+    {
+      "at": "2026-12-16T21:40:37+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "dfd0597adbcee04a",
+      "prompt_characters": 2750,
+      "input_tokens": 734,
+      "output_tokens": 62,
+      "estimated_cost_eur": 0.0001318,
+      "elapsed_seconds": 0.801
+    },
+    {
+      "at": "2026-12-16T21:40:37+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "3765cc28fa2bf2fc",
+      "prompt_characters": 2737,
+      "input_tokens": 728,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.0001274,
+      "elapsed_seconds": 0.597
+    },
+    {
+      "at": "2026-12-16T21:40:38+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "402f074bf89130b1",
+      "prompt_characters": 2746,
+      "input_tokens": 730,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.0001277,
+      "elapsed_seconds": 0.663
+    },
+    {
+      "at": "2026-12-16T21:40:39+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "ed5ec29737e5e1aa",
+      "prompt_characters": 2744,
+      "input_tokens": 729,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.00012755,
+      "elapsed_seconds": 0.855
+    },
+    {
+      "at": "2026-12-16T21:40:39+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4c0d0380f441016a",
+      "prompt_characters": 2737,
+      "input_tokens": 729,
+      "output_tokens": 65,
+      "estimated_cost_eur": 0.0001321,
+      "elapsed_seconds": 0.732
+    },
+    {
+      "at": "2026-12-16T21:40:40+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "c07e7e123adc8e43",
+      "prompt_characters": 2740,
+      "input_tokens": 725,
+      "output_tokens": 55,
+      "estimated_cost_eur": 0.000128,
+      "elapsed_seconds": 0.813
+    },
+    {
+      "at": "2026-12-16T21:40:41+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "faaa1028a582ef8d",
+      "prompt_characters": 2749,
+      "input_tokens": 730,
+      "output_tokens": 53,
+      "estimated_cost_eur": 0.00012805,
+      "elapsed_seconds": 0.62
+    },
+    {
+      "at": "2026-12-16T21:40:42+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "24f0139a2ca429ef",
+      "prompt_characters": 2743,
+      "input_tokens": 732,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.000128,
+      "elapsed_seconds": 0.693
+    },
+    {
+      "at": "2026-12-16T21:40:42+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "760f8b1995063474",
+      "prompt_characters": 2727,
+      "input_tokens": 726,
+      "output_tokens": 43,
+      "estimated_cost_eur": 0.00012395,
+      "elapsed_seconds": 0.522
+    }
+  ],
+  "calls": 11,
+  "tokens_in": 8022,
+  "tokens_out": 590,
+  "cost_eur": 0.00141,
+  "cost_per_100_lines": 0.0128,
+  "run_at": "2026-12-16T21:40:42+00:00",
+  "commit": null
+}

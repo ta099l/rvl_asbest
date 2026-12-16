@@ -32,6 +32,12 @@ LAB_LINES = [
     "PAH-1 | Dekbedekking achterschip, bitumen. Kleur: zwart | PAK: PAH 85 mg/kg",
 ]
 
+# A second lab report with one line whose code is NOT in the register (MM-9 was never sampled on this ship).
+# For the demo: James must show "no link" with its reason, never a guess (safety rules 2 and 3).
+LAB_LINES_NO_LINK = [
+    "MM-9 | Pijpisolatie ketelruim. Kleur: wit | Asbest (NEN 5896): Chrysotile 5%",
+]
+
 # What the inspector writes down on site (typed into Fieldwork). EI-1 is a source without a lab sample.
 SAMPLES = [
     # code, source, deck, location, part, material, notes, drawing, qty, unit, condition, status, restriction
@@ -105,6 +111,7 @@ def sds(path: Path) -> None:
 def main() -> None:
     (HERE / "photos").mkdir(exist_ok=True)
     make_lab_pdf(str(HERE / "lab-report L-26-9001.pdf"), LAB_LINES, "J-26-099", "L-26-9001 (fictional)")
+    make_lab_pdf(str(HERE / "lab-report L-26-9002.pdf"), LAB_LINES_NO_LINK, "J-26-099", "L-26-9002 (fictional)")
     for name, (back, front, label) in PHOTOS.items():
         photo(HERE / "photos" / name, back, front, label)
     drawing(HERE / "GA-01 general arrangement.png")

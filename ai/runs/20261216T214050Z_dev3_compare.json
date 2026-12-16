@@ -1,0 +1,392 @@
+{
+  "set": "dev3",
+  "variant": "compare",
+  "prompt": "v2_rules",
+  "lines": 10,
+  "ai_answered": 10,
+  "sent_to_ai": 6,
+  "counts": {
+    "rules": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    },
+    "ai": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    },
+    "hybrid": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "f1",
+      "tag": "clean",
+      "line": "MM-1 | Insulation wrap, engine room bulkhead | Chrysotile 15%",
+      "truth": "MM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "MM-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "MM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "MM-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f2",
+      "tag": "no separator",
+      "line": "CR601 | Primer, hatch coaming cargo hold 2 | Cr(VI) 120 mg/kg",
+      "truth": "CR6-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "CR6-1",
+        "reason": "ID \"CR601\" normalised to CR6-1 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "CR6-1",
+        "reason": "Code matches exactly (CR601 = CR6-1) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "CR6-1",
+        "reason": "Rules and AI agree on CR6-1. Rules: ID \"CR601\" normalised to CR6-1 (case, spaces, zero padding). Description agrees (100%). AI: Code matches exactly (CR601 = CR6-1) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f3",
+      "tag": "old notation",
+      "line": "CH6-02 | Primer, hatch cover cargo hold 2 | Cr(VI) < 10 mg/kg",
+      "truth": "CR6-2",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "CR6-2",
+        "reason": "ID \"CH6-02\" uses CH6, an older notation for CR6: read as CR6-2. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "CR6-2",
+        "reason": "CH6-02 matches CR6-2 (CH6 = CR6), description and result fit",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "CR6-2",
+        "reason": "Rules and AI agree on CR6-2. Rules: ID \"CH6-02\" uses CH6, an older notation for CR6: read as CR6-2. Description agrees (100%). AI: CH6-02 matches CR6-2 (CH6 = CR6), description and result fit",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f4",
+      "tag": "old notation",
+      "line": "M2 | Gasket, boiler door | Chrysotile 40%",
+      "truth": "MM-2",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "MM-2",
+        "reason": "ID \"M2\" uses M, an older notation for MM: read as MM-2. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "MM-2",
+        "reason": "Code M2 matches MM-2 (M=MM), description and result (chrysotile) fit",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "MM-2",
+        "reason": "Rules and AI agree on MM-2. Rules: ID \"M2\" uses M, an older notation for MM: read as MM-2. Description agrees (100%). AI: Code M2 matches MM-2 (M=MM), description and result (chrysotile) fit",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f5",
+      "tag": "clean",
+      "line": "TBT-1 | Antifouling paint, hull below waterline | TBT 3200 mg/kg",
+      "truth": "TBT-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "TBT-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "TBT-1",
+        "reason": "Exact code match and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "TBT-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f6",
+      "tag": "old notation",
+      "line": "Pac-01 | Bituminous deck covering, deck 1 | PAH 85 mg/kg",
+      "truth": "PAH-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-1",
+        "reason": "ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-1",
+        "reason": "Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-1",
+        "reason": "Rules and AI agree on PAH-1. Rules: ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (100%). AI: Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f7",
+      "tag": "unknown ID",
+      "line": "TBT-2 | Antifouling paint, rudder | TBT 1500 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"TBT-2\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses TBT codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "TBT-2 is not in the register, and TBT-1 is the only TBT sample, but the location (rudder) does not match the register (hull, below waterline)",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"TBT-2\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses TBT codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "f8",
+      "tag": "prefix conflict",
+      "line": "CR6-1 | Railing paint, accommodation outside | Cr(VI) 40 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID says CR6-1 but the description matches HM-1 (100%) and CR6-1 only 0%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "code CR6-1 matches register, but description (Railing paint) does not fit location (Cargo hold 2, hatch coaming)",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID says CR6-1 but the description matches HM-1 (100%) and CR6-1 only 0%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "f9",
+      "tag": "lab's own code",
+      "line": "NL-2291 | Cable sheath, main switchboard engine room | PCB 30 mg/kg",
+      "truth": "PBS-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PBS-1",
+        "reason": "ID \"NL-2291\" is not in the sample register. Matched on description only: PBS-1 (100%, next best 33%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PBS-1",
+        "reason": "Code matches PBS-1, description and location agree",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PBS-1",
+        "reason": "Rules and AI agree on PBS-1. Rules: ID \"NL-2291\" is not in the sample register. Matched on description only: PBS-1 (100%, next best 33%). Low confidence, inspector must confirm. AI: Code matches PBS-1, description and location agree",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "f10",
+      "tag": "no ID",
+      "line": "- | Dust, ventilation grille cabin 214 | Asbestos not detected",
+      "truth": "KM-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "KM-1",
+        "reason": "No ID on this lab line. Matched on description only: KM-1 (100%, next best 0%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "KM-1",
+        "reason": "description matches exactly and no code is present",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "KM-1",
+        "reason": "Rules and AI agree on KM-1. Rules: No ID on this lab line. Matched on description only: KM-1 (100%, next best 0%). Low confidence, inspector must confirm. AI: description matches exactly and no code is present",
+        "outcome": "correct"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-16T21:40:43+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "2a6462e559a8e17e",
+      "prompt_characters": 2687,
+      "input_tokens": 718,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.0001259,
+      "elapsed_seconds": 1.011
+    },
+    {
+      "at": "2026-12-16T21:40:44+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "49dc4bd954e2a676",
+      "prompt_characters": 2687,
+      "input_tokens": 724,
+      "output_tokens": 64,
+      "estimated_cost_eur": 0.000131,
+      "elapsed_seconds": 0.741
+    },
+    {
+      "at": "2026-12-16T21:40:45+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "3f3b1a9df06a872e",
+      "prompt_characters": 2687,
+      "input_tokens": 724,
+      "output_tokens": 68,
+      "estimated_cost_eur": 0.0001324,
+      "elapsed_seconds": 0.703
+    },
+    {
+      "at": "2026-12-16T21:40:46+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4e1e6806d2034ca4",
+      "prompt_characters": 2667,
+      "input_tokens": 714,
+      "output_tokens": 68,
+      "estimated_cost_eur": 0.0001309,
+      "elapsed_seconds": 0.713
+    },
+    {
+      "at": "2026-12-16T21:40:46+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b74956ba24909f69",
+      "prompt_characters": 2690,
+      "input_tokens": 724,
+      "output_tokens": 53,
+      "estimated_cost_eur": 0.00012715,
+      "elapsed_seconds": 0.616
+    },
+    {
+      "at": "2026-12-16T21:40:47+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "1ea4de209a16237a",
+      "prompt_characters": 2682,
+      "input_tokens": 721,
+      "output_tokens": 59,
+      "estimated_cost_eur": 0.0001288,
+      "elapsed_seconds": 0.677
+    },
+    {
+      "at": "2026-12-16T21:40:48+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "6fc95ac86f1ba800",
+      "prompt_characters": 2676,
+      "input_tokens": 722,
+      "output_tokens": 84,
+      "estimated_cost_eur": 0.0001377,
+      "elapsed_seconds": 0.887
+    },
+    {
+      "at": "2026-12-16T21:40:49+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4f8af4e819489651",
+      "prompt_characters": 2688,
+      "input_tokens": 720,
+      "output_tokens": 72,
+      "estimated_cost_eur": 0.0001332,
+      "elapsed_seconds": 0.833
+    },
+    {
+      "at": "2026-12-16T21:40:49+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4be2767c034884f4",
+      "prompt_characters": 2693,
+      "input_tokens": 721,
+      "output_tokens": 56,
+      "estimated_cost_eur": 0.00012775,
+      "elapsed_seconds": 0.608
+    },
+    {
+      "at": "2026-12-16T21:40:50+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "6156a40578cc4c64",
+      "prompt_characters": 2688,
+      "input_tokens": 715,
+      "output_tokens": 54,
+      "estimated_cost_eur": 0.00012615,
+      "elapsed_seconds": 0.61
+    }
+  ],
+  "calls": 10,
+  "tokens_in": 7203,
+  "tokens_out": 630,
+  "cost_eur": 0.001301,
+  "cost_per_100_lines": 0.013,
+  "run_at": "2026-12-16T21:40:50+00:00",
+  "commit": null
+}

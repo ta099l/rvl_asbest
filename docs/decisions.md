@@ -862,3 +862,29 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Tests.** `app/` 353 → 360 OK, `tests/` 214 OK. Checked in a test James on port 8001 (light and dark): the demo's "6–7 Oct 2026" opens as 6 Oct to 7 Oct; picking 28 Nov and 2 Dec showed the save bar, and Save stored "28 Nov – 2 Dec 2026" and Survey date "28 Nov 2026" in the database.
 
 **Note.** How a date looks inside the picker (10/06/2026 or 06-10-2026) follows the browser's language setting; the saved text is always "6 Oct 2026".
+
+## 2026-12-16: First measurement on Mistral Small (Scaleway, EU) with prompt v2_rules
+
+**Why.** Until now every prompt was measured on Groq (`gpt-oss-20b`, US). Since 30 Nov the app uses Scaleway's `mistral-small-3.2-24b-instruct-2506` (Paris), which had not been measured on our test sets.
+
+**How.** Run on the server, where the key lives (it was never copied or shown): `compare --provider scaleway --prompt v2_rules --save` on dev, dev2, dev3 and dev4. Fictional data only; hold-out not used. The run files are in `ai/runs/20261216T2140*` (commit shows "?" because the server has no git folder).
+
+**Result (correct / wrong / abstained_ok / abstained_missed, 45 lines):**
+
+| Set | Rules | AI alone | Hybrid |
+|---|---|---|---|
+| dev | 8/0/2/2 | 9/0/2/1 | **9/0/2/1** |
+| dev2 | 8/0/2/1 | 9/1/1/0 | 8/0/2/1 |
+| dev3 | 8/0/2/0 | 8/0/2/0 | 8/0/2/0 |
+| dev4 | 8/1/2/1 | 8/1/2/1 | 7/**2**/1/2 |
+| **Total** | **32/1** | 34/2 | **32/2** |
+
+- **The AI added one correct link** the rules missed: d10, the Dutch line with the typo `S-0 4` → S-04.
+- **It also added one wrong link:** g6, `PCB-01` → SS-1. `PCB` is not an RVL prefix (provisional "no link" until Rolf answers question 15/16); the AI guessed the PCB swipe sample. The same mistake as Groq made on 14 Nov.
+- g5 (`ZM-03` → HM-3): the rules were right, the AI said no link, so the hybrid made it "no link" (disagreement). Safe, but a missed link.
+- **Overall:** on these 45 lines the hybrid is not better than the rules alone (same 32 correct, one wrong link more). AI value over the rules is **still not shown**; this is a valid finding (CLAUDE.md, Known limits).
+- **Cost:** 45 calls, 33,376 tokens in, 2,525 out, **€0.0059** for 45 lines (about €0.013 per 100 lines), within the free tier.
+
+**Next.** (1) A rule in code: a code whose prefix is not an RVL prefix (like `PCB`) never goes to the AI, so g6 cannot happen whatever the prompt. (2) Measure v3_rules_order on Mistral. (3) Only then the hold-out set, once.
+
+**Found on the server (16 Dec):** `JAMES_PROMPT` is not set in `/etc/james.env`, so the live app uses **v1_baseline**, the version with the most wrong links on Groq. The one live AI call today (20:52 UTC, 602 tokens in, €0.00023) used v1. **Done (16 Dec, with Tasnim's OK):** `JAMES_PROMPT=v2_rules` added to `/etc/james.env` (backup of the old file in `/root/`, root only), James restarted, running, no errors. Also, with debug mode on, the Lab results note still says "hand-written stand-in answers, no real AI yet" when Scaleway is used (`app/server.py`, `ai_note`): Ivan: to review.

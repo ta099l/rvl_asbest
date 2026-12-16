@@ -1,0 +1,462 @@
+{
+  "set": "dev4",
+  "variant": "compare",
+  "prompt": "v2_rules",
+  "lines": 12,
+  "ai_answered": 12,
+  "sent_to_ai": 8,
+  "counts": {
+    "rules": {
+      "correct": 8,
+      "wrong": 1,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    },
+    "ai": {
+      "correct": 8,
+      "wrong": 1,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    },
+    "hybrid": {
+      "correct": 7,
+      "wrong": 2,
+      "abstained_ok": 1,
+      "abstained_missed": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "g1",
+      "tag": "clean",
+      "line": "HM-1 | Damwand noordzijde. Kleur: grijs, grijs. Lagen: 2 | Elementen: Lood (Pb) 150 mg/kg; Zink (Zn) 4200 mg/kg",
+      "truth": "HM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (83%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g2",
+      "tag": "old notation, place shared with HM-1",
+      "line": "CH6-01 | Damwand noordzijde. Kleur: grijs, grijs. Lagen: 2 | Chroom-6: <10 mg/kg",
+      "truth": "CR6-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "CR6-1",
+        "reason": "ID \"CH6-01\" uses CH6, an older notation for CR6: read as CR6-1. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "CR6-1",
+        "reason": "CH6-01 matches CR6-1 (CH6 = CR6), location and description agree",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "CR6-1",
+        "reason": "Rules and AI agree on CR6-1. Rules: ID \"CH6-01\" uses CH6, an older notation for CR6: read as CR6-1. Description agrees (83%). AI: CH6-01 matches CR6-1 (CH6 = CR6), location and description agree",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g3",
+      "tag": "old notation",
+      "line": "Pac-01 | Geluidsscherm tussen betonelementen bitumen. Kleur: zwart | PAK: all 16 parameters <0,1 mg/kg",
+      "truth": "PAH-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-1",
+        "reason": "ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-1",
+        "reason": "PAC-01 is equivalent to PAH-1, location and description match",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-1",
+        "reason": "Rules and AI agree on PAH-1. Rules: ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (83%). AI: PAC-01 is equivalent to PAH-1, location and description match",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g4",
+      "tag": "old notation, place shared with HM-3",
+      "line": "Pac-02 | Pijler 2 oplegging bitumen. Kleur: zwart | PAK: all 16 parameters <0,1 mg/kg",
+      "truth": "PAH-2",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-2",
+        "reason": "ID \"Pac-02\" uses PAC, an older notation for PAH: read as PAH-2. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-2",
+        "reason": "Code matches (PAC = PAH) and description agrees with PAH-2",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-2",
+        "reason": "Rules and AI agree on PAH-2. Rules: ID \"Pac-02\" uses PAC, an older notation for PAH: read as PAH-2. Description agrees (83%). AI: Code matches (PAC = PAH) and description agrees with PAH-2",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g5",
+      "tag": "old notation ZM for HM",
+      "line": "ZM-03 | Pijler 2 oplegging. Kleur: zwart, oranje. Lagen: 2 | Elementen: Lood (Pb) 61000 mg/kg",
+      "truth": "HM-3",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "HM-3",
+        "reason": "ID \"ZM-03\" uses ZM, an older notation for HM: read as HM-3. Description agrees (86%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "Code ZM-03 does not match any register code (should be HM-3 for metals)",
+        "outcome": "abstained_missed"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Rules say HM-3, the AI says no link. They disagree, so no link is proposed. Rules: ID \"ZM-03\" uses ZM, an older notation for HM: read as HM-3. Description agrees (86%). AI: Code ZM-03 does not match any register code (should be HM-3 for metals)",
+        "outcome": "abstained_missed"
+      }
+    },
+    {
+      "id": "g6",
+      "tag": "PCB prefix not in standard (ask Rolf)",
+      "line": "PCB-01 | Op kabel bij lichtmast 12 | PCB's (7 congeners): all 8 parameters <0,1 mg/swipe",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"PCB-01\" is not in the sample register. No sample in the register fits the description well enough. No link proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "SS-1",
+        "reason": "PCB-01 matches SS-1 (PBS/SS) and description matches 'kabel bij lichtmast 12'",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": "SS-1",
+        "reason": "AI: PCB-01 matches SS-1 (PBS/SS) and description matches 'kabel bij lichtmast 12' (Rules found no safe link: ID \"PCB-01\" is not in the sample register. No sample in the register fits the description well enough. No link proposed.) The model's high confidence is capped at medium.",
+        "outcome": "wrong"
+      }
+    },
+    {
+      "id": "g7",
+      "tag": "no separator",
+      "line": "CR603 | Pijler 2 oplegging. Kleur: zwart, oranje. Lagen: 2 | Chroom-6: <10 mg/kg (lab remark C)",
+      "truth": "CR6-3",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "CR6-3",
+        "reason": "ID \"CR603\" normalised to CR6-3 (case, spaces, zero padding). Description agrees (86%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "CR6-3",
+        "reason": "Code matches exactly (CR603 = CR6-3) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "CR6-3",
+        "reason": "Rules and AI agree on CR6-3. Rules: ID \"CR603\" normalised to CR6-3 (case, spaces, zero padding). Description agrees (86%). AI: Code matches exactly (CR603 = CR6-3) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g8",
+      "tag": "unknown ID",
+      "line": "HM-4 | Brugleuning staander. Kleur: oranje, wit. Lagen: 3 | Elementen: Lood (Pb) 25 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"HM-4\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses HM codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "HM-4 is not in the register, and the description does not match any registered sample exactly (orange/white is not listed for HM-2)",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"HM-4\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses HM codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "g9",
+      "tag": "result does not fit code",
+      "line": "CR6-2 | Geluidsscherm staander 3. Kleur: blauw, wit. Lagen: 3 | Elementen: Lood (Pb) 95 mg/kg; Zink (Zn) 18000 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "CR6-2",
+        "reason": "ID matches register exactly. Description agrees (86%).",
+        "outcome": "wrong"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "CR6-2 is in the register, but the result (lead, zinc) does not fit CR6 (chromium-6) test",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": "CR6-2",
+        "reason": "ID matches register exactly. Description agrees (86%).",
+        "outcome": "wrong"
+      }
+    },
+    {
+      "id": "g10",
+      "tag": "leading zero",
+      "line": "HM-02 | Geluidsscherm staander 3. Kleur: blauw, wit. Lagen: 3 | Elementen: Lood (Pb) 110 mg/kg; Zink (Zn) 20000 mg/kg",
+      "truth": "HM-2",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "HM-2",
+        "reason": "ID \"HM-02\" normalised to HM-2 (case, spaces, zero padding). Description agrees (86%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-2",
+        "reason": "Code HM-02 matches HM-2 (prefix and number), description matches registered sample",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-2",
+        "reason": "Rules and AI agree on HM-2. Rules: ID \"HM-02\" normalised to HM-2 (case, spaces, zero padding). Description agrees (86%). AI: Code HM-02 matches HM-2 (prefix and number), description matches registered sample",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g11",
+      "tag": "no ID",
+      "line": "- | Landhoofd zuid dilatatievoeg. Kleur: grijs | Asbest niet aangetoond",
+      "truth": "MM-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "MM-1",
+        "reason": "No ID on this lab line. Matched on description only: MM-1 (80%, next best 20%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "MM-1",
+        "reason": "Code matches MM-1, description and result fit asbestos test",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "MM-1",
+        "reason": "Rules and AI agree on MM-1. Rules: No ID on this lab line. Matched on description only: MM-1 (80%, next best 20%). Low confidence, inspector must confirm. AI: Code matches MM-1, description and result fit asbestos test",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "g12",
+      "tag": "no ID, result decides",
+      "line": "- | Pijler 2 oplegging. Kleur: zwart, oranje. Lagen: 2 | Elementen: Lood (Pb) 61000 mg/kg",
+      "truth": "HM-3",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "No ID on this lab line. Two or more samples fit the description equally (HM-3 and CR6-3). No link proposed.",
+        "outcome": "abstained_missed"
+      },
+      "ai": {
+        "sample": "HM-3",
+        "reason": "The description matches HM-3 (Pijler 2, oplegging, zwart, oranje, 2 lagen) and the result (lead) fits HM.",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "No ID on this lab line. Two or more samples fit the description equally (HM-3 and CR6-3). No link proposed.",
+        "outcome": "abstained_missed"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-16T21:40:51+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "185fee63e190e61f",
+      "prompt_characters": 2773,
+      "input_tokens": 828,
+      "output_tokens": 52,
+      "estimated_cost_eur": 0.0001424,
+      "elapsed_seconds": 0.629
+    },
+    {
+      "at": "2026-12-16T21:40:52+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "79cc9fe533fd9d6d",
+      "prompt_characters": 2742,
+      "input_tokens": 813,
+      "output_tokens": 68,
+      "estimated_cost_eur": 0.00014575,
+      "elapsed_seconds": 1.051
+    },
+    {
+      "at": "2026-12-16T21:40:52+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "ec6b0818b1861577",
+      "prompt_characters": 2764,
+      "input_tokens": 813,
+      "output_tokens": 64,
+      "estimated_cost_eur": 0.00014435,
+      "elapsed_seconds": 0.661
+    },
+    {
+      "at": "2026-12-16T21:40:53+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b671bf71b8c279cc",
+      "prompt_characters": 2747,
+      "input_tokens": 811,
+      "output_tokens": 64,
+      "estimated_cost_eur": 0.00014405,
+      "elapsed_seconds": 0.719
+    },
+    {
+      "at": "2026-12-16T21:40:54+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "49c3caa2db507481",
+      "prompt_characters": 2755,
+      "input_tokens": 821,
+      "output_tokens": 63,
+      "estimated_cost_eur": 0.0001452,
+      "elapsed_seconds": 0.786
+    },
+    {
+      "at": "2026-12-16T21:40:55+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "f912152d82de88d5",
+      "prompt_characters": 2750,
+      "input_tokens": 811,
+      "output_tokens": 73,
+      "estimated_cost_eur": 0.0001472,
+      "elapsed_seconds": 0.805
+    },
+    {
+      "at": "2026-12-16T21:40:55+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "beca5e8a683b15f3",
+      "prompt_characters": 2757,
+      "input_tokens": 818,
+      "output_tokens": 64,
+      "estimated_cost_eur": 0.0001451,
+      "elapsed_seconds": 0.677
+    },
+    {
+      "at": "2026-12-16T21:40:56+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "40ae7a6a3caca82c",
+      "prompt_characters": 2751,
+      "input_tokens": 813,
+      "output_tokens": 73,
+      "estimated_cost_eur": 0.0001475,
+      "elapsed_seconds": 0.75
+    },
+    {
+      "at": "2026-12-16T21:40:57+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b841c08d8b1ae5c6",
+      "prompt_characters": 2778,
+      "input_tokens": 831,
+      "output_tokens": 55,
+      "estimated_cost_eur": 0.0001439,
+      "elapsed_seconds": 0.721
+    },
+    {
+      "at": "2026-12-16T21:40:58+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "863944030401b9df",
+      "prompt_characters": 2779,
+      "input_tokens": 832,
+      "output_tokens": 64,
+      "estimated_cost_eur": 0.0001472,
+      "elapsed_seconds": 0.635
+    },
+    {
+      "at": "2026-12-16T21:40:58+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "f5ed92255230e7c7",
+      "prompt_characters": 2733,
+      "input_tokens": 799,
+      "output_tokens": 59,
+      "estimated_cost_eur": 0.0001405,
+      "elapsed_seconds": 0.604
+    },
+    {
+      "at": "2026-12-16T21:40:59+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "f600975dfdb474f4",
+      "prompt_characters": 2751,
+      "input_tokens": 817,
+      "output_tokens": 80,
+      "estimated_cost_eur": 0.00015055,
+      "elapsed_seconds": 0.747
+    }
+  ],
+  "calls": 12,
+  "tokens_in": 9807,
+  "tokens_out": 779,
+  "cost_eur": 0.001744,
+  "cost_per_100_lines": 0.0145,
+  "run_at": "2026-12-16T21:40:59+00:00",
+  "commit": null
+}
