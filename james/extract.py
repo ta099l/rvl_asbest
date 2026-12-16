@@ -307,6 +307,12 @@ def _two_table_layout(pdf) -> Optional[Tuple[List[str], List[str], List[str]]]:
     m = re.search(r"Datum rapportage\s*:\s*(.+)", full)
     if m:
         head.append("Date: " + m.group(1).strip())
+    # One certificate number for the whole report ("Certificaat: L-26-9001" at the top): the linker gives it to
+    # every line, so the inspector does not type it per line. Only this exact label; nothing is guessed.
+    m = re.search(r"^\s*(?:certificaat(?:nummer)?|certificate(?:\s+(?:no\.?|number))?)\s*:\s*(\S.*?)\s*$", full,
+                  re.IGNORECASE | re.MULTILINE)
+    if m:
+        head.append("Certificate: " + m.group(1))
     m = re.search(r"vervangt document\s+([^,]+?)\s*,", full)
     if m:
         old = re.sub(r"\s*/\s*", "/", m.group(1).strip())

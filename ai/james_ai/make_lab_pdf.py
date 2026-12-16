@@ -9,7 +9,7 @@ which holds fictional data only. Lab IDs are made up ("T-LAB 001", ...).
 import argparse
 import re
 import textwrap
-from typing import List
+from typing import List, Optional
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -49,8 +49,9 @@ def _wrap(text: str, width: int) -> str:
     return "\n".join(textwrap.wrap(text, width)) or text
 
 
-def make_lab_pdf(path: str, lines: List[str], project: str, report: str) -> None:
-    """One overview table (lab ID -> our code + place) and one results table (lab ID -> result)."""
+def make_lab_pdf(path: str, lines: List[str], project: str, report: str, certificate: Optional[str] = None) -> None:
+    """One overview table (lab ID -> our code + place) and one results table (lab ID -> result).
+    With a certificate, the header says "Certificaat: ..." as many labs do, so James can give it to every line."""
     st = getSampleStyleSheet()["Normal"]
     overview = [["ID", "Uw referentie", "Ontvangst\nMonstername", "Analysemethode(s)\nDatum analyse - analist"]]
     results = [["ID", "Test/parameter", "Resultaat", "Eenheid"]]
@@ -65,6 +66,7 @@ def make_lab_pdf(path: str, lines: List[str], project: str, report: str) -> None
         Paragraph(f"Analyserapport: {report}", st),
         Paragraph("Datum rapportage : 01 januari 2099", st),
         Paragraph(f"Uw referentie : Project {project} | fictional test report", st),
+        *([Paragraph(f"Certificaat: {certificate}", st)] if certificate else []),
         Spacer(1, 12),
         Table(overview, style=GRID, colWidths=[55, 220, 75, 120], repeatRows=1),
         PageBreak(),

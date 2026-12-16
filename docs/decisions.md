@@ -888,3 +888,18 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Next.** (1) A rule in code: a code whose prefix is not an RVL prefix (like `PCB`) never goes to the AI, so g6 cannot happen whatever the prompt. (2) Measure v3_rules_order on Mistral. (3) Only then the hold-out set, once.
 
 **Found on the server (16 Dec):** `JAMES_PROMPT` is not set in `/etc/james.env`, so the live app uses **v1_baseline**, the version with the most wrong links on Groq. The one live AI call today (20:52 UTC, 602 tokens in, €0.00023) used v1. **Done (16 Dec, with Tasnim's OK):** `JAMES_PROMPT=v2_rules` added to `/etc/james.env` (backup of the old file in `/root/`, root only), James restarted, running, no errors. Also, with debug mode on, the Lab results note still says "hand-written stand-in answers, no real AI yet" when Scaleway is used (`app/server.py`, `ai_note`): Ivan: to review.
+
+## 2026-12-16: Report language menu says "Dutch" (Tasnim, Ivan: to review)
+
+**Why.** The menu said "English / Nederlands": the rest of the app is in English, so the Dutch option is now named in English too. (Nederlands is the Dutch word for the language; the country is Nederland.)
+**What.** `app/static/index.html`, the Report language menu on the Report page: "Nederlands" → "Dutch". The value stays `nl`, so the export does not change.
+
+## 2026-12-16: The two-table lab layout reads "Certificaat:" at the top (Tasnim's OK, Ivan: to review)
+
+**Why.** In the Zeemeeuw demo the inspector typed the certificate number 8 times, once per line. The linker already gives a report-wide certificate to every line (since 8 Dec), but the reader of our lab's two-table layout only passed on report number, project, date and "replaces"; a certificate line at the top was skipped.
+**What.**
+- `james/extract.py` (`_two_table_layout`): a line at the top that says exactly `Certificaat:`, `Certificaatnummer:`, `Certificate:`, `Certificate no.:` or `Certificate number:` becomes the header line `Certificate: …`. Nothing else is guessed.
+- A certificate column in the table still wins (unchanged, `parse_report`).
+- `ai/james_ai/make_lab_pdf.py`: optional `certificate=`; without it the PDFs stay as before (dev4 unchanged).
+- The Zeemeeuw kit report now says "Certificaat: L-26-9001" and has 9 lines (MM-9, never registered, for the no-link demo; the separate L-26-9002 is removed).
+**Tests.** 2 new in `tests/test_extract_two_tables.py` (three spellings fill every line; no certificate line fills nothing). `tests/` 214 → 216 OK, `app/` 360 OK. Checked with the kit: all 9 lines get L-26-9001.

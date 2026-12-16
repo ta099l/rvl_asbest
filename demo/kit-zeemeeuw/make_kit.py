@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 from ai.james_ai.make_lab_pdf import make_lab_pdf  # noqa: E402
 
 # The lab's lines: "code as the lab wrote it | lab description | test: result".
-# M-02 is the older notation of MM-2; OS-1 is a "< DL" result; MM-3 is "not detected".
+# M-02 is the older notation of MM-2; OS-1 is a "< DL" result; MM-3 is "not detected"; MM-9 is not registered.
 LAB_LINES = [
     "MM-1 | Uitlaatleiding machinekamer, isolatie. Kleur: wit | Asbest (NEN 5896): Chrysotile 10-15%",
     "M-02 | Flensdichting stuurmachinekamer. Kleur: grijs | Asbest (NEN 5896): Chrysotile 2-5%",
@@ -30,11 +30,8 @@ LAB_LINES = [
     "HM-1 | Reling hoofddek, verflaag. Kleur: wit, rood. Lagen: 3 | Elementen: Lood (Pb) 3200 mg/kg; Zink (Zn) 900 mg/kg",
     "CR6-1 | Luikhoofd ruim 1, primer. Kleur: geel | Chroom-6: Cr(VI) 1400 mg/kg",
     "PAH-1 | Dekbedekking achterschip, bitumen. Kleur: zwart | PAK: PAH 85 mg/kg",
-]
-
-# A second lab report with one line whose code is NOT in the register (MM-9 was never sampled on this ship).
-# For the demo: James must show "no link" with its reason, never a guess (safety rules 2 and 3).
-LAB_LINES_NO_LINK = [
+    # MM-9 was never registered on this ship: James must show "no link" with its reason, never a guess
+    # (safety rules 2 and 3). The inspector rejects this line before signing.
     "MM-9 | Pijpisolatie ketelruim. Kleur: wit | Asbest (NEN 5896): Chrysotile 5%",
 ]
 
@@ -110,8 +107,8 @@ def sds(path: Path) -> None:
 
 def main() -> None:
     (HERE / "photos").mkdir(exist_ok=True)
-    make_lab_pdf(str(HERE / "lab-report L-26-9001.pdf"), LAB_LINES, "J-26-099", "L-26-9001 (fictional)")
-    make_lab_pdf(str(HERE / "lab-report L-26-9002.pdf"), LAB_LINES_NO_LINK, "J-26-099", "L-26-9002 (fictional)")
+    make_lab_pdf(str(HERE / "lab-report L-26-9001.pdf"), LAB_LINES, "J-26-099", "L-26-9001 (fictional)",
+                 certificate="L-26-9001")
     for name, (back, front, label) in PHOTOS.items():
         photo(HERE / "photos" / name, back, front, label)
     drawing(HERE / "GA-01 general arrangement.png")

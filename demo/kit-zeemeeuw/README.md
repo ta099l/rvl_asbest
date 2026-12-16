@@ -8,8 +8,7 @@ To make the files again: `.venv/bin/python demo/kit-zeemeeuw/make_kit.py`
 
 | File | What it is | Where it goes in James |
 | --- | --- | --- |
-| `lab-report L-26-9001.pdf` | Lab report in our lab's two-table layout, 8 lines. Includes the older notation `M-02` (= MM-2), a "not detected" line (MM-3) and a "< DL" line (OS-1). | Upload |
-| `lab-report L-26-9002.pdf` | A second lab report with **one** line, `MM-9`: a code that was never registered on this ship. James must show **no link** with the reason "The lab code MM-9 is not in the sample register." | Upload, after the first report (to show the safety rule) |
+| `lab-report L-26-9001.pdf` | Lab report in our lab's two-table layout, 9 lines. Includes the older notation `M-02` (= MM-2), a "not detected" line (MM-3), a "< DL" line (OS-1) and **MM-9, a code that was never registered**: James shows **no link** with the reason "The lab code MM-9 is not in the sample register." | Upload |
 | `GA-01 general arrangement.png` | GA drawing, side view, positions 1–9 | Upload (James files it as a drawing because the name starts with "GA-") |
 | `photos/*.jpg` | 11 pictures. 10 carry a sample code in the name; `IMG_0042.jpg` deliberately has none | Upload |
 | `SDS deck coating (fictional).pdf` | A safety data sheet without a results table | Desk research, kind "SDS" |
@@ -28,11 +27,10 @@ To make the files again: `.venv/bin/python demo/kit-zeemeeuw/make_kit.py`
 4. **Upload**: drop the lab report, the GA drawing and all photos in one go.
 5. **Fieldwork → Photos**: accept the proposals. Link `IMG_0042.jpg` yourself.
 6. **Desk research**: add the SDS with kind "SDS".
-7. **Lab results**: check and approve the 8 lines. Fill in the certificate number L-26-9001. Mark the MM-1/HM-1 warning as checked.
+7. **Lab results**: check and approve the 8 linked lines. **Reject MM-9** (reason: "not sampled on this ship"): point out that James did not guess the closest sample (MM-1 is also asbestos pipe insulation). The certificate number L-26-9001 is filled in on every line by itself (it is at the top of the lab report). Mark the MM-1/HM-1 warning as checked.
 8. **Source records**: fill in what is still empty (accessibility; for EI-1: hazardous material and status).
 9. **Report**: sign, then download the .odt.
 
-**Showing "no link" (optional, at the end):** upload `lab-report L-26-9002.pdf`. On Lab results, choose report L-26-9002: the MM-9 line shows **no link** and why. Then reject it (reason: "not sampled on this ship"), so nothing stays open. Point out that James did not guess the closest sample (MM-1 is also asbestos pipe insulation).
 
 ## The samples
 
