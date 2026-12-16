@@ -848,3 +848,17 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Not built (waits for a separate go):** the grey proposal "Register sample CR6-3?" that opens the new-sample form filled in; nothing would be saved until the inspector saves. This also answers the earlier open point "the kit's photos all say No sample found … a hint like register the samples first could help later".
 
 **Note: CLAUDE.md is out of date on `ZM`.** CLAUDE.md says `ZM` is unknown, but the code reads it as zware metalen (`ALIASES` in `ai/james_ai/linker.py`: `ZM` → `HM`). We follow the code; Rolf is asked to confirm (question 25 in `docs/questions-rolf-joris.md`). Tasnim updates CLAUDE.md after Rolf confirms.
+
+## 2026-12-16: Survey period and Survey date from a calendar (Tasnim, Ivan: to review)
+
+**Why.** Tasnim asked to pick the survey dates from a calendar instead of typing them: fewer typos, one format.
+
+**What.** On Project details and New project, "Survey period" shows two date pickers (From, To; leave To empty for one day) and "Survey date" one. They are the browser's own `<input type="date">`, no library. "To" cannot be before "From" (`min`).
+
+**Nothing changes on the server, in the database or in the report.** The page turns the dates into the same text as before and keeps it in the hidden field `in-survey_period` / `in-survey_date`, which is what is saved: "1–2 Dec 2026", "28 Nov – 2 Dec 2026", "30 Dec 2026 – 2 Jan 2027", or "1 Dec 2026". Older saved text ("6–7 Oct 2026", "1–2 December 2026", "2026-10-06") is read back into the calendars. Text that is not a real date ("week 48", "31 Feb 2026") is never guessed: it stays saved, and the page says "Saved as text: … Pick dates to replace it." The "Missing" link jumps to the first date picker.
+
+**Files.** `app/static/index.html` (`DATE_FIELDS`, `parseDay`, `periodText`, `periodDates`, `dateField` in `intakePage`, the date listener in `wireIntake`, the jump to a missing field, `.date-pair` styles), `app/test_project_details.py` (7 new tests, class `Calendars`).
+
+**Tests.** `app/` 353 → 360 OK, `tests/` 214 OK. Checked in a test James on port 8001 (light and dark): the demo's "6–7 Oct 2026" opens as 6 Oct to 7 Oct; picking 28 Nov and 2 Dec showed the save bar, and Save stored "28 Nov – 2 Dec 2026" and Survey date "28 Nov 2026" in the database.
+
+**Note.** How a date looks inside the picker (10/06/2026 or 06-10-2026) follows the browser's language setting; the saved text is always "6 Oct 2026".

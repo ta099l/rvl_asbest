@@ -23,9 +23,19 @@ def func(name: str) -> str:
     return m.group(0)
 
 
+DATE_BITS = (re.search(r"const MONTHS = .*\n", PAGE).group(0) + re.search(r"const MONTH_WORDS = .*\n", PAGE).group(0)
+             + func("showDate"))
+
+
+def dates(expr: str):
+    """Run the calendar helpers of the page in Node and return the value of one expression."""
+    script = DATE_BITS + block("// Calendar fields (16 Dec 2026)", "let intakeSavedUntil") + f"console.log(JSON.stringify({expr}));"
+    return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+
+
 def render(state: dict, is_new=False) -> str:
     """intakePage() with a fictional project state."""
-    script = (re.search(r"const esc = .*\n", PAGE).group(0) + "const localTime = (t) => t;\n" + func("pageHead")
+    script = (re.search(r"const esc = .*\n", PAGE).group(0) + "const localTime = (t) => t;\n" + func("pageHead") + DATE_BITS
               + block("// Project details (was", "// The Desk research tile")
               + re.search(r"const plural = .*\n", PAGE).group(0) + func("intakeStatus")
               + block("// A fold says what is inside", "function wireIntake(")
@@ -192,3 +202,53 @@ class DeleteProject(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class Calendars(unittest.TestCase):
+    """Survey period and Survey date come from a calendar; the saved text keeps today's format."""
+
+    def test_dates_become_the_same_text_as_before(self):
+        for a, b, text in (("2026-12-01", "2026-12-02", "1–2 Dec 2026"), ("2026-11-28", "2026-12-02", "28 Nov – 2 Dec 2026"),
+                           ("2026-12-30", "2027-01-02", "30 Dec 2026 – 2 Jan 2027"), ("2026-12-01", "", "1 Dec 2026"),
+                           ("2026-12-01", "2026-12-01", "1 Dec 2026"), ("", "2026-12-03", "3 Dec 2026"), ("", "", "")):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(dates(f"periodText({json.dumps(a)}, {json.dumps(b)})"), text)
+
+    def test_saved_text_is_read_back_into_the_calendars(self):
+        for text, pair in (("6–7 Oct 2026", ["2026-10-06", "2026-10-07"]), ("1–2 December 2026", ["2026-12-01", "2026-12-02"]),
+                           ("28 Nov – 2 Dec 2026", ["2026-11-28", "2026-12-02"]), ("6-7 Oct 2026", ["2026-10-06", "2026-10-07"]),
+                           ("30 Dec 2026 – 2 Jan 2027", ["2026-12-30", "2027-01-02"]), ("6 Oct 2026", ["2026-10-06", ""]),
+                           ("2026-10-06", ["2026-10-06", ""]), ("", ["", ""])):
+            with self.subTest(text=text):
+                self.assertEqual(dates(f"periodDates({json.dumps(text)})"), pair)
+
+    def test_text_that_is_not_a_date_is_not_guessed(self):
+        for text in ("week 48", "31 Feb 2026", "7–6 Oct 2026", "early December"):
+            with self.subTest(text=text):
+                self.assertIsNone(dates(f"periodDates({json.dumps(text)})"))
+
+    def test_the_page_shows_calendars_and_keeps_the_text_in_a_hidden_field(self):
+        html = render(project(survey_period="6–7 Oct 2026"))
+        self.assertIn('type="date" id="in-survey_period-from" value="2026-10-06"', html)
+        self.assertIn('type="date" id="in-survey_period-to" value="2026-10-07"', html)
+        self.assertIn('min="2026-10-06"', html)                                  # "to" cannot be before "from"
+        self.assertRegex(html, r'<input id="in-survey_period" value="6–7 Oct 2026" hidden')
+        self.assertIn('type="date" id="in-survey_date-day"', html)
+        self.assertNotIn("date-old", html)
+
+    def test_old_text_that_cannot_be_read_stays_and_is_shown(self):
+        html = render(project(survey_period="week 48"))
+        self.assertRegex(html, r'<input id="in-survey_period" value="week 48" hidden')
+        self.assertIn("Saved as text: “week 48”. Pick dates to replace it.", html)
+
+    def test_a_new_project_gets_the_calendars_too(self):
+        html = render({"object": {}, "register_log": []}, is_new=True)
+        self.assertIn('id="in-survey_period-from"', html)
+        self.assertIn('id="in-survey_date-day"', html)
+
+    def test_a_picked_date_fills_the_hidden_field_before_create_or_save(self):
+        wire = func("wireIntake")
+        self.assertLess(wire.index("data-date-for"), wire.index("if (isNew)"))    # the new-project page is wired too
+        self.assertIn("periodText(from.value, to.value)", wire)
+        self.assertIn('querySelector("input[type=date]")', wire)                 # "Missing" jumps to the first date

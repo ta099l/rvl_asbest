@@ -396,6 +396,9 @@
   /* Project details (14 Dec 2026): one wide form (Tasnim tried a narrow column and two columns, and chose this);
      short fields share a row, marks only where needed */
   .form-grid.g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .date-pair { display: flex; align-items: center; gap: var(--s-2); }
+  .date-pair input { flex: 1 1 0; min-width: 0; }
+  .date-old { color: var(--warn); font-weight: 400; }
   .form-grid.g6 .field { align-content: start; }      /* a "Missing" line in one field does not push its neighbours down */
   .form-grid .w-s { grid-column: span 2; } .form-grid .w-m { grid-column: span 3; } .form-grid .w-f { grid-column: span 6; }
   .field .not-rep { color: var(--text-3); font-weight: 400; font-size: var(--fs-xs); }
@@ -1096,11 +1099,63 @@ function dangerText(pv) {
   return `Permanently deletes ${what}.` + (pv.signed ? ` This project has the signed report ${pv.signed}: keep the exported .odt first.` : "");
 }
 const WARN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// Calendar fields (16 Dec 2026): Survey period and Survey date are picked from the browser's own calendar. The page
+// turns the dates into the same text as before ("1–2 Dec 2026"), so the server, the database and the report do not change.
+const DATE_FIELDS = { survey_period: "period", survey_date: "day" };
+const isoDay = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const dayText = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+function parseDay(text) {          // "6 Oct 2026", "2026-10-06" or "6-10-2026" -> "2026-10-06"; "" when it is not one real day
+  const m = showDate(text).match(/^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/);
+  if (!m) return "";
+  const mon = MONTHS.indexOf(m[2]), dt = new Date(+m[3], mon, +m[1]);
+  return mon >= 0 && dt.getMonth() === mon ? isoDay(+m[3], mon, +m[1]) : "";
+}
+function periodText(from, to) {    // two calendar dates -> "6–7 Oct 2026", "28 Nov – 2 Dec 2026", or one day
+  if (!from) [from, to] = [to, ""];
+  if (!from) return "";
+  if (!to || to === from) return dayText(from);
+  if (to < from) [from, to] = [to, from];
+  const [y1, m1, d1] = from.split("-").map(Number), [y2, m2, d2] = to.split("-").map(Number);
+  if (y1 === y2 && m1 === m2) return `${d1}–${d2} ${MONTHS[m2 - 1]} ${y2}`;
+  if (y1 === y2) return `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
+  return `${dayText(from)} – ${dayText(to)}`;
+}
+function periodDates(text) {       // saved text -> [from, to] for the calendars; null when the text cannot be read as dates
+  const t = String(text || "").trim();
+  if (!t) return ["", ""];
+  const one = parseDay(t); if (one) return [one, ""];
+  const parts = t.split(/\s*[–—]\s*|\s+-\s+|(?<=^\d{1,2})-(?=\d{1,2}\s)/);
+  if (parts.length !== 2) return null;
+  const to = parseDay(parts[1]); if (!to) return null;
+  let from = parseDay(parts[0]);
+  if (!from) {                     // "6–7 Oct 2026" or "28 Nov – 2 Dec 2026": the first part borrows month and year
+    const [ty, tm] = to.split("-").map(Number), m = parts[0].match(/^(\d{1,2})(?:\s+([A-Za-z]{3})[a-z]*\.?)?$/);
+    if (!m) return null;
+    const mon = m[2] ? MONTH_WORDS[m[2].toLowerCase()] : tm - 1;
+    if (mon === undefined) return null;
+    from = parseDay(`${m[1]} ${MONTHS[mon]} ${ty}`);
+  }
+  return from && from <= to ? [from, to] : null;
+}
 let intakeSavedUntil = 0;                         // "Saved" shows in the save bar for a few seconds
 const intakeDirty = () => [...document.querySelectorAll("#page .intake-form input[id^='in-']")].some(changed);
 function intakePage(isNew) {
   const label = Object.fromEntries(INTAKE.map(([k, l]) => [k, l]));
+  // A calendar field: the visible date pickers fill a hidden text field, which is what is saved (as before).
+  const dateField = ([k, lab, req, w]) => {
+    const v = intakeValue(k), period = DATE_FIELDS[k] === "period";
+    const dates = period ? periodDates(v) : !v ? [""] : parseDay(v) ? [parseDay(v)] : null;
+    const [a = "", b = ""] = dates || [];
+    const cal = (part, val, word) => `<input type="date" id="in-${k}-${part}" value="${esc(val)}" data-date-for="${k}"
+        aria-label="${esc(lab)}: ${word}"${part === "to" && a ? ` min="${a}"` : ""}>`;
+    return `<div class="field w-${w || "m"}" role="group" aria-labelledby="lab-${k}"><span id="lab-${k}">${esc(lab)}</span>
+      <span class="date-pair">${period ? cal("from", a, "from") + `<span class="small">to</span>` + cal("to", b, "to (empty for one day)") : cal("day", a, "date")}</span>
+      <input id="in-${k}" value="${esc(v)}" hidden ${req ? "data-req" : ""}>
+      ${dates ? "" : `<span class="small date-old">Saved as text: “${esc(v)}”. Pick dates to replace it.</span>`}
+      ${req && !isNew ? `<span class="miss" data-miss="${k}" ${v ? "hidden" : ""}>Missing</span>` : ""}</div>`;
+  };
   const field = ([k, lab, req, w]) => {
+    if (DATE_FIELDS[k]) return dateField([k, lab, req, w]);
     const v = intakeValue(k), notIn = NOT_IN_REPORT.has(k);
     return `<label class="field w-${w || "m"}" for="in-${k}">${esc(lab)}${notIn ? ' <span class="not-rep">not in the report</span>' : ""}
       <input id="in-${k}" value="${esc(v)}" ${req ? "data-req" : ""}>
@@ -1163,6 +1218,15 @@ function wireIntake(isNew) {
     };
   };
   const form = () => { const f = {}; INTAKE.forEach(([k]) => f[k] = $("#in-" + k).value); return f; };
+  // A picked date writes the text into the hidden field first; the page's own input listener then shows the save bar.
+  document.querySelectorAll("#page [data-date-for]").forEach(inp => inp.addEventListener("input", () => {
+    const k = inp.dataset.dateFor, hidden = $("#in-" + k);
+    if (DATE_FIELDS[k] === "period") {
+      const from = $(`#in-${k}-from`), to = $(`#in-${k}-to`);
+      to.min = from.value; hidden.value = periodText(from.value, to.value);
+    } else hidden.value = inp.value ? dayText(inp.value) : "";
+    const old = inp.closest(".field").querySelector(".date-old"); if (old) old.remove();
+  }));
   if (isNew) {
     if (imo) { imo.addEventListener("input", showCopy); showCopy(); }
     $("#in-create").onclick = () => post("/api/project", form(), { to: "intake" }).then(() => toast("Project created.")).catch(() => {});
@@ -1194,7 +1258,9 @@ function wireIntake(isNew) {
     const first = [...document.querySelectorAll("#page [data-miss]")].find(m => !m.hidden);
     if (!first) return;
     const fold = first.closest("details"); if (fold) fold.open = true;
-    const el = $("#in-" + first.dataset.miss); el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true });
+    let el = $("#in-" + first.dataset.miss);
+    if (el.hidden) el = el.closest(".field").querySelector("input[type=date]") || el;   // a calendar field: its first date
+    el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true });
   };
   $("#in-discard").onclick = () => update({ clear: ["in-"] });
   $("#in-save").onclick = () => {
