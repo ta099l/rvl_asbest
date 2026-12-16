@@ -101,6 +101,14 @@ Every term used in this project, in one plain sentence with an everyday comparis
 | **Save bar** | The bar that appears at the bottom of the screen as soon as something on Project details is changed and not yet saved: "Unsaved changes · Discard · Save". | The "you have unsaved changes" warning in a word processor. |
 | **Danger zone** | The section at the bottom of Project details with the one action that cannot be undone: deleting the whole project. It shows what would be deleted. | The red emergency button behind a glass cover. |
 
+## Learning or not (added 16 Dec 2026)
+
+| Term | What it means | Like... |
+|---|---|---|
+| **Self-learning** | A system that changes its own behaviour from the corrections it gets, without a person deciding. James is **not** self-learning. | A satnav that quietly changes its routes after every trip, without telling you. |
+| **Training** | Changing the AI model itself by showing it many examples, so its inner settings change. We never do this; we use the model as it is. | Sending someone on a long course so they think differently. |
+| **Prompting** | Giving the AI written instructions and examples with each question. Its behaviour changes only when we write a new prompt version. | Handing a temp worker a clear instruction sheet each morning. |
+
 ## Tools
 
 | Term | What it means | Like... |

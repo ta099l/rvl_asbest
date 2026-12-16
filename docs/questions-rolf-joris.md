@@ -40,3 +40,15 @@ Still open: 2, 3, 4, 5, 7, 8, 10 (which AI tool), 11–14, and:
 | 19 | May the export add the rows **IMO Number**, **Flag** and **Year Built** to Project Information (right after Vessel Name)? | Lloyd's checklist requires the IMO number on the cover; the template has no row for it. Switch: `vessel_rows` in `app/report_options.json`. | Export, Project Information |
 | 20 | May the export add a desk-findings table (Document \| Supplier/Component \| Hazardous material present \| Remark) in 2.2, after "... presented in the following tables."? | The template has no table there; the app copies the consultation table's styling. Switch: `desk_findings_table`. | Export 2.2 |
 | 21 | May the export list the desk research documents (name and kind) under Appendix C? | The template has no content there yet. Switch: `appendix_c_list`. | Export Appendix C |
+
+## New questions after the meeting of 16 December 2026
+
+Background and our proposed answers: `docs/rolf-open-questions-16dec.md`.
+
+| # | Question | Why we ask | Blocks |
+|---|---|---|---|
+| 22 | Which file do you fill in on site for the samples (VSCP, Excel, paper)? Can you send one fictional example? | Fieldwork is 78 of the 112 typed fields in the Zeemeeuw test (`docs/report/06-how-james-works.md`). Importing that list saves most of them. | Sample list import |
+| 23 | Is 4 photos per Source Record a real limit, or should a source be able to show more? | The template's photo grid has 4 places; James warns above 4. | Link check, export photo grid |
+| 24 | Which changes do you want to make to the website yourself: screen texts, report wording, sample codes, thresholds, layout? | Decides between a settings screen and a request route (proposal for Ivan). | Website editing |
+| 25 | Is `ZM` (zware metalen) the old notation for heavy metals, so `ZM-4` = `HM-4`? | The code reads it that way now (follow-up to question 15); CLAUDE.md still says ZM is unknown. | Alias table, CLAUDE.md |
+| 26 | Is it all right that James does not learn by itself, and that improvements only go live after they are measured? | Explains how James gets better; fits "James only proposes". | – |

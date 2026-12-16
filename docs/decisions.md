@@ -836,3 +836,15 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Files.** `app/static/index.html` (field list with widths, `NOT_IN_REPORT`, `foldWords`, `dangerText`, `intakePage`, `wireIntake`, the project menu, the leave check, styles), `app/server.py` (`split_site`, `intake_proposals`, `intake_proposals` in the view, `signed` in the delete preview), `app/test_project_details.py` (new, 19 tests), `app/test_dashboard.py` (one check: the page uses `intakeStatus()`), `docs/report/06-how-james-works.md`, `docs/glossary.md`. Tests: `app/` 332 → 351 OK, `tests/` 214 OK. Screenshots (light and dark) went to Tasnim.
 
 **Open for Ivan:** the delete dialog's list says "1 lab reports" (the server's preview text, older than this change); a small grammar fix.
+
+## 2026-12-16: Photo name with an unregistered code gets an honest reason (Tasnim, Ivan: to review)
+
+**Why.** After the meeting with Rolf (photo naming, `docs/rolf-open-questions-16dec.md`). A photo called `CR6-3.1.jpg`, where CR6-3 is not registered yet, got the reason "no sample or source code in the file name". That is wrong: the code is there, it is just not in the register, and the inspector could not see what to fix.
+
+**What.** `app/photos.py`: `propose()` now says "CR6-3 is in the file name but not in the register: register the sample first" when the name holds a code with an RVL sample prefix (`PREFIX_GROUP` in `app/ihm.py`) that is not registered. New helper `unregistered_code()`. Still **no link** (safety rule 2): only the message changes. Camera names (`IMG_4471`), unknown prefixes (`MI02`) and source numbers keep the old reason. A name with a registered source still proposes that source, as before.
+
+**Tests.** 2 new tests in `app/test_photos.py` (CR6-3.1, CH6-03, M12, ZM-4 named; IMG_4471, overview, MI02, B9 keep the plain reason). `app/` 351 → 353 OK, `tests/` 214 OK.
+
+**Not built (waits for a separate go):** the grey proposal "Register sample CR6-3?" that opens the new-sample form filled in; nothing would be saved until the inspector saves. This also answers the earlier open point "the kit's photos all say No sample found … a hint like register the samples first could help later".
+
+**Note: CLAUDE.md is out of date on `ZM`.** CLAUDE.md says `ZM` is unknown, but the code reads it as zware metalen (`ALIASES` in `ai/james_ai/linker.py`: `ZM` → `HM`). We follow the code; Rolf is asked to confirm (question 25 in `docs/questions-rolf-joris.md`). Tasnim updates CLAUDE.md after Rolf confirms.
