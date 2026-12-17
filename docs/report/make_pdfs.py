@@ -4,7 +4,11 @@
 
 Why: the documents are kept as Markdown (easy to edit and review in git) and handed in as PDF.
 Only the Markdown this folder uses is supported: headings, paragraphs, bold, inline code,
-bullet and numbered lists, and pipe tables.
+bullet and numbered lists, pipe tables, <!-- comments --> (left out of the PDF) and Mermaid diagrams.
+
+A Mermaid diagram is drawn as a picture rendered beforehand: the block names it on a line
+`%% png: img/<name>.png` (Mermaid ignores %% lines). Without that line, or without the file,
+the build stops, so a PDF never shows diagram code instead of the diagram.
 """
 import re
 from pathlib import Path
@@ -15,7 +19,7 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 HERE = Path(__file__).resolve().parent
 BRAND = colors.HexColor("#1f5a43")
@@ -73,13 +77,43 @@ def table(rows, width):
     return t
 
 
-def flowables(md: str, width: float):
+MERMAID_PNG = re.compile(r"^\s*%%\s*png:\s*(\S+)\s*$")
+
+
+def mermaid_picture(block: list, base: Path, width: float) -> Image:
+    """The pre-rendered picture of a Mermaid block, scaled to the text width (at most 125 mm high)."""
+    names = [m.group(1) for m in map(MERMAID_PNG.match, block) if m]
+    if not names:
+        raise ValueError("a mermaid block needs a line '%% png: img/<name>.png' naming its rendered picture")
+    path = base / names[0]
+    if not path.is_file():
+        raise ValueError(f"the picture for a mermaid block is missing: {path}")
+    pic = Image(str(path))
+    scale = min(width / pic.imageWidth, 125 * mm / pic.imageHeight)
+    pic.drawWidth, pic.drawHeight = pic.imageWidth * scale, pic.imageHeight * scale
+    return pic
+
+
+def flowables(md: str, width: float, base: Path = HERE):
     out, lines, i = [], md.splitlines(), 0
     first_h1 = True
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip():
             i += 1
+            continue
+        if ln.lstrip().startswith("<!--"):                   # a comment for whoever edits the Markdown
+            while i < len(lines) and "-->" not in lines[i]:
+                i += 1
+            i += 1
+            continue
+        if ln.strip() == "```mermaid":
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].strip() == "```"), None)
+            if end is None:
+                raise ValueError("a mermaid block is not closed with ```")
+            out.append(mermaid_picture(lines[i + 1:end], base, width))
+            out.append(Spacer(1, 8))
+            i = end + 1
             continue
         if ln.startswith("# "):
             out.append(Paragraph(inline(ln[2:]), STYLES["h1"]))
@@ -139,7 +173,7 @@ def build(md_path: Path, pdf_path: Path) -> None:
 
     doc = SimpleDocTemplate(str(pdf_path), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
                             topMargin=16 * mm, bottomMargin=18 * mm, title=title, author="Tasnim (James project team)")
-    doc.build(flowables(md, A4[0] - 36 * mm), onFirstPage=footer, onLaterPages=footer)
+    doc.build(flowables(md, A4[0] - 36 * mm, md_path.parent), onFirstPage=footer, onLaterPages=footer)
 
 
 if __name__ == "__main__":

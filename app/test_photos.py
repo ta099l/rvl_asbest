@@ -89,6 +89,18 @@ class Proposals(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(propose(name, self.SAMPLES, self.SOURCES)[:2], (None, None))
 
+    def test_a_code_that_is_not_registered_is_named(self):
+        for name, code in (("CR6-3.1.jpg", "CR6-3"), ("CH6-03.jpg", "CR6-3"), ("M12.jpg", "MM-12"), ("ZM-4 railing.jpg", "HM-4")):
+            with self.subTest(name=name):
+                sample, source, reason = propose(name, self.SAMPLES, self.SOURCES)
+                self.assertEqual((sample, source), (None, None))          # still no link: never guessed
+                self.assertEqual(reason, f"{code} is in the file name but not in the register: register the sample first")
+
+    def test_a_camera_name_keeps_the_plain_reason(self):
+        for name in ("IMG_4471.jpg", "overview.jpg", "MI02.jpg", "B9.jpg"):
+            with self.subTest(name=name):
+                self.assertEqual(propose(name, self.SAMPLES, self.SOURCES)[2], "no sample or source code in the file name")
+
     def test_two_samples_in_one_name_is_not_guessed(self):
         sample, source, reason = propose("MM-1 HM-12.jpg", self.SAMPLES, self.SOURCES)
         self.assertEqual((sample, source), (None, None))

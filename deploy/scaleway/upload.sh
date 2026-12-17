@@ -5,7 +5,20 @@
 set -euo pipefail
 IP="${1:?Usage: bash deploy/scaleway/upload.sh SERVER_IP}"
 cd "$(dirname "$0")/../.."
+# Never to the server: Rolf's test data (not approved for use outside this computer), local uploads
+# (./photos, ./data), databases and RVL's report templates (./templates: sent on their own, below).
+# tar also packs files git ignores, so they are excluded here by name.
 COPYFILE_DISABLE=1 tar czf /tmp/james.tar.gz --exclude=.git --exclude=context --exclude=.venv \
-  --exclude=data --exclude=__pycache__ --exclude='*.db' .
-scp /tmp/james.tar.gz deploy/scaleway/Caddyfile deploy/scaleway/james.service deploy/scaleway/setup.sh "root@$IP:/root/"
+  --exclude=data --exclude='*data_from_rolf*' --exclude=./photos --exclude=./templates --exclude=__pycache__ --exclude='*.db' .
+# Safety check: stop before anything is copied if the package still holds Rolf's data or local uploads.
+if tar tzf /tmp/james.tar.gz | grep -E 'data_from_rolf|^\./photos/|^\./data/|^\./templates/|\.db$'; then
+  echo "STOPPED: the files above must not go to the server. Nothing was copied." >&2
+  rm -f /tmp/james.tar.gz
+  exit 1
+fi
+# RVL's report templates (git-ignored, never in the package): copied on their own when they are here.
+TEMPLATES=()
+for t in templates/ihm-en.odt templates/ihm-nl.odt; do [ -f "$t" ] && TEMPLATES+=("$t"); done
+[ ${#TEMPLATES[@]} -gt 0 ] || echo "Note: no templates/ihm-en.odt or ihm-nl.odt here; the server keeps the ones it has."
+scp /tmp/james.tar.gz "${TEMPLATES[@]}" deploy/scaleway/Caddyfile deploy/scaleway/james.service deploy/scaleway/setup.sh "root@$IP:/root/"
 ssh "root@$IP" "cd /root && bash setup.sh"

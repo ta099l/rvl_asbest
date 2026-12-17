@@ -70,12 +70,20 @@ def _group_lines(words: List[Word]) -> List[List[Word]]:
 # are joined first, so "analysisresult" and "analysismethod" stay two columns.
 HEADER_NAMES = {
     "id": "id", "sample": "id", "sampleid": "id", "samplenumber": "id", "sampleno": "id",
-    "description": "description", "materialuse": "description",
+    "description": "description", "materialuse": "description", "material": "description",
     "method": "method", "analysismethod": "method",
     "result": "result", "results": "result", "analysisresult": "result", "analysisresults": "result",
     "certificate": "certificate", "certificatenumber": "certificate", "certificateno": "certificate",
     "quantity": "quantity", "remarks": "remarks",
+    "source": "source", "sourceno": "source", "sourcenumber": "source",   # kept apart, never glued onto the sample code
 }
+RESULT_WORDS = ("result", "results", "resultaat")    # "Simulated result", "Test result": any header ending in result
+
+
+def _column(t: str) -> Optional[str]:
+    return HEADER_NAMES.get(t) or ("result" if t.endswith(RESULT_WORDS) else None)
+
+
 Columns = List[Tuple[float, str]]          # (left edge x, column name), left to right
 
 
@@ -94,7 +102,7 @@ def _header_cells(line: List[Word]) -> List[Tuple[float, str]]:
 def _find_columns(lines: List[List[Word]]) -> Optional[Tuple[int, Columns]]:
     """Return (header line index, columns) from the first line that has a description and a result header."""
     for i, ln in enumerate(lines):
-        cols = [(x - 3, HEADER_NAMES[t]) for x, t in _header_cells(ln) if t in HEADER_NAMES]
+        cols = [(x - 3, _column(t)) for x, t in _header_cells(ln) if _column(t)]
         names = [n for _, n in cols]
         if "description" in names and "result" in names:
             if names[0] != "id":                    # the first column holds the sample ID, named or not
@@ -115,6 +123,13 @@ def _cells(line: List[Word], cols: Columns) -> List[str]:
     for k, (x, _) in enumerate(cols):
         out.append(" ".join(w.text for w in line if (k == 0 or w.x0 >= x) and w.x0 < edges[k]))
     return out
+
+
+def _is_sentence(code_cell: str) -> bool:
+    """A sample code is short and has no ordinary words: 'MM-1', 'T-LAB 001', 'MM 03'. Three or more words with
+    a lower-case word in them is running text that crossed the table's columns."""
+    words = code_cell.split()
+    return len(words) >= 3 and any(w.isalpha() and w.islower() and len(w) >= 3 for w in words)
 
 
 def words_to_lab_lines(words: List[Word], cols: Optional[Columns] = None):
@@ -143,6 +158,8 @@ def words_to_lab_lines(words: List[Word], cols: Optional[Columns] = None):
     for ln in lines[start:]:
         cells = _cells(ln, cols)
         if not any(cells):
+            continue
+        if _is_sentence(cells[0]):             # a note under the table ("For software testing only. ..."), not a sample
             continue
         cells[0] = cells[0] or "-"
         rows.append(" | ".join(cells))
@@ -290,6 +307,12 @@ def _two_table_layout(pdf) -> Optional[Tuple[List[str], List[str], List[str]]]:
     m = re.search(r"Datum rapportage\s*:\s*(.+)", full)
     if m:
         head.append("Date: " + m.group(1).strip())
+    # One certificate number for the whole report ("Certificaat: L-26-9001" at the top): the linker gives it to
+    # every line, so the inspector does not type it per line. Only this exact label; nothing is guessed.
+    m = re.search(r"^\s*(?:certificaat(?:nummer)?|certificate(?:\s+(?:no\.?|number))?)\s*:\s*(\S.*?)\s*$", full,
+                  re.IGNORECASE | re.MULTILINE)
+    if m:
+        head.append("Certificate: " + m.group(1))
     m = re.search(r"vervangt document\s+([^,]+?)\s*,", full)
     if m:
         old = re.sub(r"\s*/\s*", "/", m.group(1).strip())

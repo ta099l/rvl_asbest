@@ -4,7 +4,7 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 import re
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from ai.james_ai.linker import alias_key
 from .linker import Sample, link
@@ -19,16 +19,26 @@ _NEW_COLUMNS = {
     "sample": [("deck", "TEXT"), ("status", "TEXT NOT NULL DEFAULT 'sampled'"), ("restriction", "TEXT"),
                ("drawing", "TEXT"), ("quantity", "TEXT"), ("unit", "TEXT")],
     "lab_report": [("source_file", "TEXT"), ("source_sha256", "TEXT"), ("read_method", "TEXT"),
-                   ("linker_version", "TEXT"), ("prompt_version", "TEXT")],
+                   ("linker_version", "TEXT"), ("prompt_version", "TEXT"),
+                   # soft removal (13 Dec 2026): hidden everywhere, kept with its lines and decisions until the
+                   # whole project is deleted
+                   ("removed_at", "TEXT"), ("removed_by", "TEXT"), ("removed_reason", "TEXT")],
     "lab_row": [("certificate", "TEXT"), ("method", "TEXT"), ("quantity", "TEXT"), ("remarks", "TEXT"),
                 ("ai_code", "TEXT"), ("ai_confidence", "TEXT"), ("ai_reason", "TEXT"), ("ai_source", "TEXT"),
                 ("ai_prompt_version", "TEXT"), ("ai_sent", "INTEGER")],
     "photo": [("proposed_sample", "TEXT"), ("proposed_source", "TEXT"), ("proposal_reason", "TEXT")],
+    # R4: the Source Record fields of Rolf's sample report
+    "source": [("application", "TEXT"), ("ihm_part", "TEXT"), ("ihm_reference", "TEXT"), ("hazardous_material", "TEXT"),
+               ("identification_method", "TEXT"), ("identification_status", "TEXT"), ("accessibility", "TEXT"),
+               ("visual_reference", "TEXT"), ("reporting_limit", "TEXT"), ("photo_note", "TEXT")],
 }
 # Tables added after the first version; on an old file they are created and filled once (see _upgrade).
-_NEW_TABLES = ("source", "photo", "document", "consultation", "desk_finding")
+_NEW_TABLES = ("source", "photo", "document", "consultation", "desk_finding", "deletion_log")
 # What an inspector may change on a source (bronblad). The source number itself never changes.
-SOURCE_FIELDS = ("substance_group", "description", "condition", "quantity", "unit", "assessment", "conclusion", "drawing")
+SOURCE_FIELDS = ("substance_group", "description", "condition", "quantity", "unit", "assessment", "conclusion", "drawing",
+                 # R4: the Source Record fields of Rolf's sample report
+                 "application", "ihm_part", "ihm_reference", "hazardous_material", "identification_method",
+                 "identification_status", "accessibility", "visual_reference", "reporting_limit", "photo_note")
 ASSESSMENTS = ("confirmed", "not hazardous", "PCHM", "not accessible")
 # register_log actions about sources, photos, link-check confirmations and certificates typed in by the
 # inspector start with these words. They do not change what the linker reads, so they never mark lab
@@ -148,11 +158,13 @@ class Store:
             raise ValueError("the sample register has duplicate codes: " + ", ".join(dupes) +
                              ". Fix the field registration first; the system will not choose between them.")
         with self.db:
-            cur = self.db.execute(
-                "INSERT INTO object(name,kind,ref,site,project,survey_date,info) VALUES (?,?,?,?,?,?,?)",
-                (name.strip(), kind, ref, site.strip(), project.strip(), survey_date,
+            # Never reuse the number of a deleted project: a window that still has it open must not land in a new one.
+            oid = 1 + self.db.execute("SELECT MAX(n) FROM (SELECT COALESCE(MAX(id), 0) n FROM object "
+                                      "UNION ALL SELECT COALESCE(MAX(object_id), 0) FROM deletion_log)").fetchone()[0]
+            self.db.execute(
+                "INSERT INTO object(id,name,kind,ref,site,project,survey_date,info) VALUES (?,?,?,?,?,?,?,?)",
+                (oid, name.strip(), kind, ref, site.strip(), project.strip(), survey_date,
                  json.dumps({k: (info or {}).get(k, "") for k in PROJECT_INFO})))
-            oid = cur.lastrowid
             self.db.executemany(
                 "INSERT INTO sample(object_id,code,source,location,part,material,notes,photo,deck,status,"
                 "restriction,drawing,quantity,unit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -220,7 +232,8 @@ class Store:
                 (object_id, s.id, s.source, s.location, s.part, s.material, s.notes, s.photo, s.deck,
                  s.status, s.restriction, s.drawing, s.quantity, s.unit))
             self._log_register(object_id, s.id, "added", f"{s.material} at {s.location}"
-                               + (f" ({s.status}: {s.restriction})" if s.status == NOT_SAMPLED else ""), by)
+                               + (f" ({s.status}: {s.restriction})" if s.status == NOT_SAMPLED else "")
+                               + ("; code reused after removal" if s.id in self.removed_codes(object_id) else ""), by)
         self._sync_sample(object_id, s, by)
 
     def update_sample(self, object_id: int, code: str, changes: Dict[str, str], by: str) -> None:
@@ -471,7 +484,262 @@ class Store:
                                "; ".join(f"{k}: {row[k]}" for k in ROW_TABLES[table] if row[k]) or "empty row", by)
 
     def lab_report_by_sha(self, object_id: int, sha: str) -> Optional[sqlite3.Row]:
-        return self.db.execute("SELECT * FROM lab_report WHERE object_id=? AND source_sha256=?", (object_id, sha)).fetchone()
+        """A removed report does not count: the same PDF may be uploaded again."""
+        return self.db.execute("SELECT * FROM lab_report WHERE object_id=? AND source_sha256=? AND removed_at IS NULL",
+                               (object_id, sha)).fetchone()
+
+    # ---------- removing mistakes (13 Dec 2026): a named inspector and a reason, one log line each ----------
+    SIGNED_LOCK = ("is in the signed report {label} and can no longer change. Correcting a signed report is not "
+                   "possible in James yet: ask the team.")
+
+    def live_reports(self, object_id: int) -> List[sqlite3.Row]:
+        """The lab reports of a project that are not removed, oldest first."""
+        return self.db.execute("SELECT * FROM lab_report WHERE object_id=? AND removed_at IS NULL ORDER BY id",
+                               (object_id,)).fetchall()
+
+    def signed_report(self, object_id: int) -> Optional[sqlite3.Row]:
+        """The first signed report of a project that is not removed, or None."""
+        return self.db.execute("SELECT l.* FROM lab_report l WHERE l.object_id=? AND l.removed_at IS NULL AND EXISTS "
+                               "(SELECT 1 FROM signoff s WHERE s.report_id = l.id) ORDER BY l.id LIMIT 1",
+                               (object_id,)).fetchone()
+
+    @staticmethod
+    def _who_why(by: str, why: str) -> Tuple[str, str]:
+        """A named inspector is required; a reason is optional (Tasnim, 13 Dec 2026)."""
+        if not (by or "").strip():
+            raise ValueError("enter the inspector name first: every removal is signed")
+        return by.strip(), (why or "").strip()
+
+    @staticmethod
+    def _because(why: str, sep: str = "; reason: ") -> str:
+        """The reason part of a log line, or nothing when no reason was given."""
+        return f"{sep}{why}" if why else ""
+
+    def photo_lock(self, object_id: int, row: sqlite3.Row) -> Optional[str]:
+        """Why a photo cannot be removed, or None. A linked photo is part of a signed report's Source Records."""
+        signed = self.signed_report(object_id)
+        if signed is not None and (row["sample_code"] or row["source_no"]):
+            return f"Photo {row['photo_no']} " + self.SIGNED_LOCK.format(label=signed["label"])
+        return None
+
+    def document_lock(self, object_id: int, row: sqlite3.Row) -> Optional[str]:
+        """Appendix C of a signed report lists every document of the project."""
+        signed = self.signed_report(object_id)
+        if signed is not None:
+            return f"Document {row['original_name'] or row['id']} " + self.SIGNED_LOCK.format(label=signed["label"])
+        return None
+
+    def report_lock(self, report: sqlite3.Row) -> Optional[str]:
+        if self.signoff(report["id"]):
+            return f"Lab report {report['label']} is signed and can no longer change. Correcting a signed report " \
+                   "is not possible in James yet: ask the team."
+        return None
+
+    def remove_photo_item(self, object_id: int, photo_id: int, by: str, why: str) -> Optional[str]:
+        """Remove a photo row. Returns its stored file name, for the caller to delete the file when unused."""
+        by, why = self._who_why(by, why)
+        row = self.photo(photo_id)
+        if row is None or row["object_id"] != object_id:
+            raise ValueError("unknown photo in this project")
+        lock = self.photo_lock(object_id, row)
+        if lock:
+            raise ValueError(lock)
+        with self.db:
+            self.db.execute("DELETE FROM photo WHERE id=?", (photo_id,))
+            self._log_register(object_id, row["photo_no"], "photo removed",
+                               f"{row['original_name'] or 'no file'}" + self._because(why), by)
+        return row["stored_name"]
+
+    def remove_document_item(self, object_id: int, doc_id: int, by: str, why: str) -> str:
+        """Remove a document row; desk findings keep their text but lose the link. Returns the stored file name."""
+        by, why = self._who_why(by, why)
+        row = self.document(doc_id)
+        if row is None or row["object_id"] != object_id:
+            raise ValueError("unknown document in this project")
+        lock = self.document_lock(object_id, row)
+        if lock:
+            raise ValueError(lock)
+        with self.db:
+            n = self.db.execute("UPDATE desk_finding SET document_id=NULL WHERE object_id=? AND document_id=?",
+                                (object_id, doc_id)).rowcount
+            self.db.execute("DELETE FROM document WHERE id=?", (doc_id,))
+            self._log_register(object_id, row["original_name"] or str(doc_id), "document removed",
+                               f"{row['kind']}" + (f"; {n} desk finding(s) keep their text, link cleared" if n else "")
+                               + self._because(why), by)
+        return row["stored_name"]
+
+    def removed_codes(self, object_id: int) -> set:
+        """Sample codes that were removed from this project: never suggested again (the inspector may type one)."""
+        return {r["code"] for r in self.db.execute(
+            "SELECT code FROM register_log WHERE object_id=? AND action='sample removed'", (object_id,))}
+
+    def removed_sources(self, object_id: int) -> set:
+        """Source numbers that were removed: never given out again, so the report keeps the gap (R4)."""
+        return {r["code"] for r in self.db.execute(
+            "SELECT code FROM register_log WHERE object_id=? AND action='source removed'", (object_id,))}
+
+    def sample_lock(self, object_id: int, code: str) -> Optional[str]:
+        """Why a sample cannot be removed: ANY current decision (approved or corrected, on a report that is not
+        removed) links to it, also a correction made on another lab line."""
+        for rep in self.live_reports(object_id):
+            for d in self.current_decisions(rep["id"]).values():
+                if d["state"] in ("approved", "corrected") and d["sample_code"] == code:
+                    if self.signoff(rep["id"]):
+                        return (f"{code} is in the signed report {rep['label']} and can no longer change. Correcting "
+                                "a signed report is not possible in James yet: ask the team.")
+                    return (f"{code} is linked to a lab result (line {d['idx'] + 1} of {rep['label']}). First withdraw "
+                            "that: Lab results → Change decision → Reject or link elsewhere.")
+        return None
+
+    def remove_sample_item(self, object_id: int, code: str, by: str, why: str) -> dict:
+        """Remove a sample. Its photos are unlinked (they stay, under Unlinked photos); a 'photo missing' row that
+        exists only because this sample named that number goes too. The source stays."""
+        by, why = self._who_why(by, why)
+        smp = next((x for x in self.register(object_id) if x.id == code), None)
+        if smp is None:
+            raise ValueError(f"unknown sample {code!r} in this project")
+        lock = self.sample_lock(object_id, code)
+        if lock:
+            raise ValueError(lock)
+        with self.db:
+            placeholders = self.db.execute("DELETE FROM photo WHERE object_id=? AND sample_code=? AND stored_name IS NULL",
+                                           (object_id, code)).rowcount
+            unlinked = self.db.execute("UPDATE photo SET sample_code=NULL, source_no=NULL WHERE object_id=? AND sample_code=?",
+                                       (object_id, code)).rowcount
+            self.db.execute("DELETE FROM sample WHERE object_id=? AND code=?", (object_id, code))
+            self._log_register(object_id, code, "sample removed",
+                               f"{smp.material or '–'} at {smp.location or '–'}"
+                               + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
+                               + (f"; {placeholders} photo number(s) without a file removed" if placeholders else "")
+                               + self._because(why), by)
+        return {"unlinked": unlinked, "placeholders": placeholders}
+
+    def source_lock(self, object_id: int, source_no: str, remove_samples: bool) -> Optional[str]:
+        """A source with a sample in a signed report cannot change at all. Removing its samples too needs every one
+        of them free; moving them to another source is still possible then."""
+        for code in [x.id for x in self.register(object_id) if (x.source or "").strip() == source_no]:
+            lock = self.sample_lock(object_id, code)
+            if lock and "signed report" in lock:
+                return f"Source {source_no}: {lock}"
+            if lock and remove_samples:
+                return (f"Source {source_no} cannot be removed together with its samples: {lock} "
+                        "Or choose to move the samples to another source.")
+        return None
+
+    def remove_source_item(self, object_id: int, source_no: str, by: str, why: str, move_to: Optional[str]) -> dict:
+        """Remove a source. Its samples move to `move_to` (another source) or, with move_to None, are removed too.
+        Photos linked only to this source are unlinked. The number is never given out again."""
+        by, why = self._who_why(by, why)
+        if source_no not in self.sources(object_id):
+            raise ValueError(f"unknown source {source_no!r} in this project")
+        codes = [x.id for x in self.register(object_id) if (x.source or "").strip() == source_no]
+        if move_to is not None:
+            move_to = move_to.strip()
+            if move_to == source_no or move_to not in self.sources(object_id):
+                raise ValueError("choose another existing source to move the samples to")
+        lock = self.source_lock(object_id, source_no, remove_samples=bool(codes) and move_to is None)
+        if lock:
+            raise ValueError(lock)
+        for code in codes:                         # each step logged on its own, as for any other change
+            if move_to is None:
+                self.remove_sample_item(object_id, code, by, f"removed with source {source_no}" + self._because(why, ": "))
+            else:
+                self.update_sample(object_id, code, {"source": move_to}, by)
+        with self.db:
+            unlinked = self.db.execute("UPDATE photo SET source_no=NULL WHERE object_id=? AND source_no=? AND sample_code IS NULL",
+                                       (object_id, source_no)).rowcount
+            self.db.execute("DELETE FROM source WHERE object_id=? AND source_no=?", (object_id, source_no))
+            self._log_register(object_id, source_no, "source removed",
+                               (f"{len(codes)} sample(s) " + (f"moved to {move_to}" if move_to else "removed too") if codes
+                                else "no samples") + (f"; {unlinked} photo(s) unlinked" if unlinked else "")
+                               + self._because(why), by)
+        return {"samples": len(codes), "unlinked": unlinked}
+
+    # ---------- deleting a whole project (13 Dec 2026) ----------
+    def project_counts(self, object_id: int) -> Dict[str, int]:
+        q = lambda sql: self.db.execute(sql, (object_id,)).fetchone()[0]
+        return {"samples": q("SELECT COUNT(*) FROM sample WHERE object_id=?"),
+                "sources": q("SELECT COUNT(*) FROM source WHERE object_id=?"),
+                "photos": q("SELECT COUNT(*) FROM photo WHERE object_id=?"),
+                "documents": q("SELECT COUNT(*) FROM document WHERE object_id=?"),
+                "lab reports": q("SELECT COUNT(*) FROM lab_report WHERE object_id=?"),
+                "decisions": q("SELECT COUNT(*) FROM decision d JOIN lab_row r ON r.id = d.lab_row_id "
+                               "JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=?")}
+
+    def had_signed(self, object_id: int) -> bool:
+        return self.db.execute("SELECT 1 FROM signoff s JOIN lab_report l ON l.id = s.report_id WHERE l.object_id=? "
+                               "LIMIT 1", (object_id,)).fetchone() is not None
+
+    def delete_project(self, object_id: int, by: str, typed_project: str) -> List[int]:
+        """Delete every row of a project in one transaction, after one line in deletion_log (number, who, when,
+        counts, signed: nothing else). Returns the ids of its lab reports, so the caller can clear its memory."""
+        if not (by or "").strip():
+            raise ValueError("enter the inspector name first: every delete is signed")
+        obj = self.object(object_id)
+        if obj is None:
+            raise ValueError("unknown project")
+        if (typed_project or "").strip() != obj["project"].strip():
+            raise ValueError(f"type the project number {obj['project']} exactly to confirm; nothing was deleted")
+        reports = [r["id"] for r in self.db.execute("SELECT id FROM lab_report WHERE object_id=?", (object_id,))]
+        rows = "SELECT id FROM lab_row WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)"
+        with self.db:
+            self.db.execute("INSERT INTO deletion_log(object_id,project,deleted_by,deleted_at,counts,had_signed) "
+                            "VALUES (?,?,?,?,?,?)", (object_id, obj["project"], by.strip(), _now(),
+                                                    json.dumps(self.project_counts(object_id)), int(self.had_signed(object_id))))
+            self.db.execute(f"DELETE FROM decision WHERE lab_row_id IN ({rows})", (object_id,))
+            self.db.execute("DELETE FROM asset_entry WHERE version_id IN (SELECT id FROM asset_version WHERE object_id=?)",
+                            (object_id,))
+            self.db.execute(f"DELETE FROM asset_entry WHERE lab_row_id IN ({rows})", (object_id,))
+            self.db.execute("DELETE FROM signoff WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)", (object_id,))
+            self.db.execute("DELETE FROM lab_row WHERE report_id IN (SELECT id FROM lab_report WHERE object_id=?)", (object_id,))
+            for table in ("lab_report", "asset_version", "photo", "document", "consultation", "desk_finding", "source",
+                          "sample", "register_log"):
+                self.db.execute(f"DELETE FROM {table} WHERE object_id=?", (object_id,))
+            self.db.execute("DELETE FROM object WHERE id=?", (object_id,))
+        return reports
+
+    def deletions(self) -> List[dict]:
+        return [{"project": r["project"], "by": r["deleted_by"], "at": r["deleted_at"], "counts": json.loads(r["counts"]),
+                 "had_signed": bool(r["had_signed"])}
+                for r in self.db.execute("SELECT * FROM deletion_log ORDER BY id DESC")]
+
+    def deletion_of(self, object_id: int) -> Optional[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM deletion_log WHERE object_id=? ORDER BY id DESC LIMIT 1",
+                               (object_id,)).fetchone()
+
+    def remove_lab_report(self, object_id: int, report_id: int, by: str, why: str, practice: bool = False) -> str:
+        """'deleted' when no line was decided; else 'soft': hidden, every approved or corrected line withdrawn by a
+        new decision (never erased), lines and decisions kept until the whole project is deleted."""
+        by, why = self._who_why(by, why)
+        rep = self.db.execute("SELECT * FROM lab_report WHERE id=?", (report_id,)).fetchone()
+        if rep is None or rep["object_id"] != object_id or rep["removed_at"]:
+            raise ValueError("unknown lab report in this project")
+        lock = self.report_lock(rep)
+        if lock:
+            raise ValueError(lock)
+        current = self.current_decisions(report_id)
+        with self.db:
+            if not current:
+                self.db.execute("DELETE FROM lab_row WHERE report_id=?", (report_id,))
+                self.db.execute("DELETE FROM lab_report WHERE id=?", (report_id,))
+                kind = "deleted"
+            else:
+                withdrawn = 0
+                if not practice:
+                    for d in current.values():
+                        if d["state"] in ("approved", "corrected"):
+                            self.db.execute("INSERT INTO decision(lab_row_id,state,sample_code,decided_by,decided_at,note) "
+                                            "VALUES (?,?,?,?,?,?)", (d["lab_row_id"], "rejected", None, by, _now(),
+                                                                     "withdrawn: report removed" + self._because(why, " – ")))
+                            withdrawn += 1
+                self.db.execute("UPDATE lab_report SET removed_at=?, removed_by=?, removed_reason=? WHERE id=?",
+                                (_now(), by, why, report_id))
+                kind = "soft"
+            self._log_register(object_id, rep["label"], "lab report removed",
+                               (f"{len(current)} decided line(s) kept" + (f", {withdrawn} approval(s) withdrawn"
+                                if kind == "soft" and not practice else "") if kind == "soft" else "no decisions; lines deleted")
+                               + self._because(why), by)
+        return kind
 
     def set_certificate(self, report_id: int, idx: int, certificate: str, by: str) -> None:
         """The inspector types the certificate number of a lab line that has none (read from the certificate
@@ -540,7 +808,8 @@ class Store:
 
     def _has_links(self, object_id: int, code: str) -> bool:
         q = """SELECT 1 FROM decision d JOIN lab_row r ON r.id = d.lab_row_id JOIN lab_report l ON l.id = r.report_id
-               WHERE l.object_id=? AND d.sample_code=? AND d.state IN ('approved','corrected') LIMIT 1"""
+               WHERE l.object_id=? AND l.removed_at IS NULL AND d.sample_code=? AND d.state IN ('approved','corrected')
+               LIMIT 1"""
         return self.db.execute(q, (object_id, code)).fetchone() is not None
 
     def _log_register(self, object_id: int, code: str, action: str, detail: str, by: str) -> None:

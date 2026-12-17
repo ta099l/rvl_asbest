@@ -29,6 +29,8 @@ The Scaleway client has a hard limit in code (`ai/james_ai/client_scaleway.py`).
 ## Update the code later
 Repeat step 3. Data and `/etc/james.env` are kept.
 
+`upload.sh` never sends `data_from_rolf/`, `data_from_rolf.zip`, the local `photos/` and `data/` folders or databases, and it stops before copying anything if the package still contains one of them.
+
 ## Hand over to RVL (Rolf)
 The Scaleway organisation and the domain `james.report` already belong to RVL, so a hand-over is mostly paperwork:
 1. Billing: Rolf puts his own payment method on the Scaleway organisation and removes the old one (Billing in the console). Nothing on the server changes.

@@ -92,7 +92,7 @@ class ServiceTests(unittest.TestCase):
         self.decide_all(rid)
         self.s.sign(rid, "B. Reviewer")
         info = dict(self.rep(rid)[0]["ihm"]["project"])
-        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1"))
+        self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1.0"))
 
     def test_report_keeps_its_evidence(self):
         r, _ = self.rep()
@@ -417,7 +417,8 @@ class ConditionOfASource(unittest.TestCase):
         self.assertEqual(self.condition_of("MM-2"), "Damaged")            # same source, same condition
         self.s.update_sample("MM-2", {"condition": "Weathered"}, INSPECTOR, self.oid)
         self.assertEqual(self.condition_of("MM-1"), "Weathered")
-        self.assertEqual(self.s.view(None, self.oid)["conditions"], ["Good", "Damaged", "Weathered", "Unknown"])
+        self.assertEqual(self.s.view(None, self.oid)["conditions"],
+                         ["Generally intact", "Locally worn", "Slightly deteriorated", "Damaged", "Good", "Weathered", "Unknown"])
 
     def test_condition_needs_a_source_number_and_a_known_value(self):
         with self.assertRaisesRegex(ValueError, "enter the source number first"):
@@ -479,6 +480,47 @@ class IhmReading(unittest.TestCase):
         f = findings("Lood (Pb) 95 mg/kg; Zink (Zn) 18000 mg/kg", code="CR6-2")
         self.assertEqual([x["key"] for x in f], ["pb", None])
         self.assertEqual(f[1]["name"], "Unknown substance")
+
+    def test_cybutryne_is_its_own_substance_with_its_own_threshold(self):
+        f = self.one("Cybutryne: 1850 mg/kg dry paint", code="AF-2")
+        self.assertEqual((f["key"], f["status"], f["table"]), ("cybutryne", "above", "A"))   # 1,000 mg/kg, not TBT's 2,500
+        f = self.one("Cybutryne: 1,850 mg/kg dry paint", code="AF-2")                       # 1.85 or 1850? never guessed
+        self.assertEqual((f["key"], f["status"]), ("cybutryne", "unknown"))
+        self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["key"], "cybutryne")
+        self.assertEqual(self.one("Irgarol 1051 800 mg/kg")["status"], "below")
+        self.assertEqual(self.one("TBT 3200 mg/kg", code="AF-1")["key"], "tbt")             # TBT still works
+
+    def test_the_letters_nd_inside_a_word_are_not_a_not_detected_result(self):
+        """'and', 'found', 'band' once read as 'n.d.': HBCDD at 1500 mg/kg came out 'not hazardous' (8 Dec 2026)."""
+        f = self.one("Total HBCDD (a-, b- and g-HBCDD): 1500 mg/kg")
+        self.assertEqual((f["key"], f["status"]), ("hbcdd", "above"))
+        self.assertEqual(self.one("Chrysotile found in band 5%")["status"], "above")
+        for text in ("Asbest niet aangetoond", "Asbestos not detected", "No asbestos detected", "PCB n.d.",
+                     "PCB nd", "PCB N.D.", "Asbestos absent"):
+            with self.subTest(text=text):
+                self.assertEqual(self.one(text)["status"], "below")
+
+    def test_a_percent_value_is_read_as_mg_per_kg(self):
+        """1 % w/w = 10,000 mg/kg. A second number on the line must agree, and it can settle a comma."""
+        f = self.one("Total Pb: 98.0% w/w (980,000 mg/kg)")
+        self.assertEqual((f["key"], f["status"], f["value"], f["unit"]), ("pb", "above", 980000, "mg/kg"))
+        f = self.one("Total Pb: 38,500 mg/kg (3.85% w/w)")                  # 38,500 alone would be unclear
+        self.assertEqual((f["status"], f["value"]), ("above", 38500))
+        self.assertEqual(self.one("SCCP (C10–C13): 21,000 mg/kg (2.10% w/w)")["status"], "above")   # limit 10,000
+        self.assertEqual(self.one("Total Cd: <0.001% w/w")["status"], "below")                        # 10 < 100
+        f = self.one("Total Pb: 38,500 mg/kg (0.39% w/w)")                  # the two numbers disagree
+        self.assertEqual(f["status"], "unknown")
+        self.assertIn("do not agree", f["note"])
+        self.assertEqual(self.one("Total Pb: 38,500 mg/kg")["status"], "unknown")            # no %: still unclear
+        self.assertEqual(self.one("PFOS: <0.010 mg/kg")["status"], "below")                  # a leading 0 is never thousands
+        f = self.one("Chrysotile 2–5%")                                      # asbestos stays in %
+        self.assertEqual((f["status"], f["unit"]), ("above", "%"))
+
+    def test_an_anti_fouling_code_alone_never_means_tbt(self):
+        """AF can be TBT or cybutryne: without a substance in the result, the inspector classifies."""
+        f = self.one("3200 mg/kg", code="AF-1")
+        self.assertEqual((f["key"], f["status"]), (None, "unknown"))
+        self.assertEqual(self.one("3200 mg/kg", code="TBT-1")["key"], "tbt")               # a TBT code still says it
 
     def test_pah_is_read_but_never_listed_as_ihm_material(self):
         f = self.one("Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg")

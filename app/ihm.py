@@ -17,6 +17,7 @@ NAMES = {
     "pcb": r"\bPCBs?\b",
     "ods": r"\bODS\b|\bH?CFC|halon",
     "tbt": r"\bTBT\b|organotin|tributyltin",
+    "cybutryne": r"cybutryn|irgarol",                     # anti-fouling biocide, Table A-4 (MEPC.379(80))
     "pfos": r"\bPFOS\b",
     "cd": r"\bCd\b|cadmium",
     "cr6": r"Cr\s*\(?VI\)?|CrVI|Cr6|chroo?m\w*[- ]?6|hexavalent",          # Dutch: Chroom-6
@@ -25,14 +26,26 @@ NAMES = {
     "hbcdd": r"HBCDD?",
     "radio": r"radioactiv",
     "pah": r"\bPAH\b|\bPAK\b|poly-?\s?aromati|polycyclic aromatic",   # not an IHM substance: no table
+    # R7: the other groups of Rolf's sample report (2.3.9-2.3.15). Thresholds in thresholds.json, to confirm.
+    "pbb": r"\bPBBs?\b|polybrominated biphenyl",
+    "pbde": r"\bPBDEs?\b|polybrominated diphenyl",
+    "sccp": r"\bSCCPs?\b|short[- ]chain chlorinated",
+    "pcn": r"\bPCNs?\b|polychlorinated naphthalen",
+    "pfas": r"\bPFAS\b|polyfluoroalkyl",
+    "refrigerant": r"\bHFCs?\b|\bR-?(?:134a|404A|407C|410A|507A?)\b",
 }
 # Sample code prefixes RVL uses, as a hint when the result itself names no substance.
+# AF (anti-fouling) is deliberately absent: it can be TBT or cybutryne, so the lab result must say which.
 PREFIX_HINT = {"M": "asbestos", "MM": "asbestos", "KM": "asbestos", "PBS": "pcb", "SS": "pcb", "OS": "pcb",
-               "ODS": "ods", "PFOS": "pfos", "HBCDD": "hbcdd", "CH6": "cr6", "CR6": "cr6"}
+               "ODS": "ods", "PFOS": "pfos", "HBCDD": "hbcdd", "CH6": "cr6", "CR6": "cr6",
+               "TBT": "tbt", "PBB": "pbb", "PBDE": "pbde", "SCCP": "sccp", "PCN": "pcn",
+               "PFAS": "pfas", "REF": "refrigerant"}
 # A result that names its own substance, e.g. "Zink (Zn) 18000 mg/kg". When that substance is not in
 # NAMES, it must not be guessed from the method or the sample code: zinc is not chromium-6.
 NAMED_SUBSTANCE = re.compile(r"[A-Za-z]{3,}\s*\([A-Z][a-z]?\)")
-NOT_DETECTED = re.compile(r"not\s+detected|n\.?d\.?\b|none\s+detected|absent", re.I)
+# "n.d." only as a word of its own: inside "and", "found" or "aangetoond" it is not a result (bug of 8 Dec 2026).
+NOT_DETECTED = re.compile(r"not\s+detected|\bno\s+(?:\w+\s+)?detected|niet\s+aangetoond|niet\s+gedetecteerd"
+                          r"|\bn\.?d\.?(?![a-z0-9])|none\s+detected|\babsent\b", re.I)
 DETECTED = re.compile(r"detected|present|positive", re.I)
 VALUE = re.compile(r"(<|≤|>|≥)?\s*(\d[\d.,]*)(?:\s*[–-]\s*(\d[\d.,]*))?\s*(%|mg/kg|ppm)", re.I)
 
@@ -45,7 +58,8 @@ SECTIONS_2_3 = [
     ("2.3.5", "HBCDD", ["hbcdd"]),
     ("2.3.6", "Heavy metals (Lead - Pb + Chromium - Cr + Cadmium - Cd)", ["pb", "cr6", "cd", "hg"]),
     ("2.3.7", "Radioactive Materials", ["radio"]),
-    ("2.3.x", "Other substances (not a section in the template)", ["tbt", "pah", None]),
+    ("2.3.x", "Other substances (not a section in the template)",
+     ["tbt", "cybutryne", "pah", "pbb", "pbde", "sccp", "pcn", "pfas", "refrigerant", None]),
 ]
 # The fixed lines of Table A (Table 15) and Table B (Table 16) in the RVL IHM template.
 # (label, table, substance keys, extra test on the source: None, "paint" or "battery")
@@ -53,7 +67,7 @@ TABLE_LINES = [
     ("A-1 Asbestos", "A", ["asbestos"], None),
     ("A-2 Polychlorinated Biphenyls (PCB)", "A", ["pcb"], None),
     ("A-3 Ozone Depleting Substances (ODS)", "A", ["ods"], None),
-    ("A-4 Anti-fouling Systems Containing Organotin Compounds", "A", ["tbt"], None),
+    ("A-4 Anti-fouling Systems Containing Organotin Compounds", "A", ["tbt", "cybutryne"], None),
     ("B1 Hexavalent Chromium, B2 Cadmium", "B", ["cr6", "cd"], None),
     ("B3 Lead – Paint", "B", ["pb"], "paint"),
     ("B3 Lead – Batteries", "B", ["pb"], "battery"),
@@ -89,6 +103,14 @@ PREFIX_GROUP = {
     "V": ("other", None, "visual registration, no lab sample (older notation, to check: Rolf question 14)"),
     "DR": ("other", None, "document review, no lab sample"),
     "EI": ("other", None, "equipment identification, no lab sample"),
+    # R7: prefixes for the groups of Rolf's sample report. Their own sections exist only in the new report
+    # layout (app/export_sources.py); the fieldwork tab stays Other. To confirm with Rolf (question 14).
+    "AF": ("other", "tbt", "anti-fouling system"),
+    "PBB": ("other", "pbb", "polybrominated biphenyls"),
+    "PBDE": ("other", "pbde", "polybrominated diphenyl ethers"),
+    "SCCP": ("other", "sccp", "short-chain chlorinated paraffins"),
+    "PCN": ("other", "pcn", "polychlorinated naphthalenes"),
+    "REF": ("other", "refrigerant", "refrigerant, not ozone depleting (HFC)"),
 }
 # The tabs, in order: (group, label, main prefix for a new sample, always shown)
 GROUPS = [
@@ -131,16 +153,17 @@ def group_section(group: str) -> str:
     return section_2_3(PREFIX_GROUP[main][1] if main else None)
 
 
-def next_code(codes: List[str], group: str) -> Optional[str]:
+def next_code(codes: List[str], group: str, style: str = "MM-1") -> Optional[str]:
     """The next free code for a new sample in a group, in the style the project already uses:
-    M03 after M02, PBS04 after PBS03, MM-6 after MM-5. An empty group starts with RVL's standard
-    form (MM-1). Other has no main prefix, so the inspector types the code."""
+    M03 after M02, PBS04 after PBS03, MM-6 after MM-5. An empty group starts in the house style:
+    "MM-1" (Rolf, 6 Nov) or "MM01" (his sample report); a setting until he chooses (report_options.json
+    code_style). Other has no main prefix, so the inspector types the code."""
     main = next(m for g, _, m, _ in GROUPS if g == group)
     if not main:
         return None
     same = [(p[2], c.strip()) for c in codes for p in [_std_parts(c)] if p and p[1] == main]
     if not same:
-        return f"{main}-1"
+        return f"{main}01" if style == "MM01" else f"{main}-1"
     n, last = max(same)
     m = re.match(r"^(.*?)(\d+)$", last)
     digits = m.group(2)
@@ -177,7 +200,7 @@ def load_thresholds(path: Path = THRESHOLDS) -> Dict[str, dict]:
     return {s["key"]: s for s in data["substances"]}
 
 
-AMBIGUOUS = re.compile(r"^\d{1,3}[.,]\d{3}$")       # 1,400 is 1400 in English and 1.4 in Dutch
+AMBIGUOUS = re.compile(r"^[1-9]\d{0,2}[.,]\d{3}$")   # 1,400 is 1400 in English and 1.4 in Dutch; 0,010 is always 0.01
 
 
 def _num(s: str) -> float:
@@ -217,19 +240,54 @@ def findings(result: str, method: str = "", code: str = "", table: Optional[Dict
     return out
 
 
+def _readings(s: str) -> set:
+    """Every way a number can be read: '38,500' is 38.5 (Dutch) or 38500 (English)."""
+    out = set()
+    for txt in (s.replace(",", "."), s.replace(",", "").replace(".", "") if AMBIGUOUS.match(s) else None):
+        try:
+            out.add(float(txt)) if txt else None
+        except ValueError:
+            pass
+    return out
+
+
+def _from_percent(seg: str):
+    """A % w/w value for a substance with a mg/kg threshold: 1 % = 10,000 mg/kg.
+
+    Returns (sign, mg/kg, "mg/kg"), None when there is no clear % value, or "disagree" when the line also
+    gives a mg/kg value that neither reading of matches. '38,500 mg/kg (3.85% w/w)' is clear: 38500."""
+    found = list(VALUE.finditer(seg))
+    pct = next((m for m in found if m.group(4) == "%" and not AMBIGUOUS.match(m.group(3) or m.group(2))), None)
+    if pct is None:
+        return None
+    value = _num(pct.group(3) or pct.group(2)) * 10000
+    for m in found:
+        if m.group(4).lower() in ("mg/kg", "ppm"):
+            if not any(abs(x - value) <= 0.01 * value for x in _readings(m.group(3) or m.group(2))):
+                return "disagree"
+    return pct.group(1), value, "mg/kg"
+
+
 def _judge(key: str, seg: str, t: dict) -> dict:
     f = {"key": key, "name": t["name"], "table": t["table"], "value": None, "unit": t["unit"], "text": seg,
          "threshold": t["threshold"], "status": "unknown", "note": ""}
     if NOT_DETECTED.search(seg):
         f.update(status="below", note="not detected")
         return f
+    via = _from_percent(seg) if t["unit"] == "mg/kg" else None
+    if via == "disagree":
+        f.update(note="the % and the mg/kg value on this line do not agree: the inspector reads the certificate")
+        return f
     m = VALUE.search(seg)
     if m:
         sign, lo, hi, unit = m.group(1), m.group(2), m.group(3), m.group(4).lower().replace("ppm", "mg/kg")
-        if AMBIGUOUS.match(hi or lo):
+        if via:
+            sign, value, unit = via
+        elif AMBIGUOUS.match(hi or lo):
             f.update(unit=unit, note=f"“{hi or lo}” can be read as thousands or as decimals: the inspector reads the certificate")
             return f
-        value = _num(hi or lo)
+        else:
+            value = _num(hi or lo)
         f.update(value=value, unit=unit)
         if sign in ("<", "≤"):
             f.update(status="below", note=f"below the detection limit ({seg})")
@@ -269,7 +327,9 @@ def part_i(material: str, part: str, location: str = "") -> str:
 
 # Sample type from the code family in the RVL Sample Identification Key.
 SAMPLE_TYPES = {"KM": "Asbestos dust sample", "SS": "PCB surface wipe sample", "OS": "PCB oil sample",
-                "V": "Visual registration"}
+                "V": "Visual registration", "VI": "Visual inspection; no material sample taken",
+                "EI": "Equipment identification; no material sample taken",
+                "DR": "Document review; no material sample taken"}
 
 
 def sample_type(code: str) -> str:

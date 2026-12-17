@@ -176,7 +176,7 @@ class DemoExport(unittest.TestCase):
         self.assertTrue([i for i in self.s.link_check(self.oid) if i["severity"] == "error"])
         with mock.patch.dict(os.environ, {"JAMES_IHM_TEMPLATE": str(self.tpl)}):
             data, name = self.s.export(self.rid)
-        self.assertTrue(name.endswith("_DRAFT.odt"))
+        self.assertTrue(name.endswith("_DRAFT_EN.odt"))
         content = zipfile.ZipFile(io.BytesIO(data)).read("content.xml").decode()
         self.assertNotIn(">Final<", content)
 

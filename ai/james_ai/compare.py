@@ -18,7 +18,8 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
-from .ai_step import DEFAULT_PROMPT, PROMPTS_DIR, ReplayClient, build_prompt, prompt_key, propose
+from .ai_step import (DEFAULT_PROMPT, PROMPTS_DIR, ReplayClient, build_prompt, prompt_key, propose,
+                      usage_mark, usage_since)
 from .evaluate import outcome
 from .hybrid import hybrid, rules_response
 from .linker import parse_report
@@ -39,6 +40,12 @@ class PacedClient:
         self.calls += 1
         return self.client.complete(text)
 
+    def usage_mark(self):                      # usage records live in the real client underneath
+        return usage_mark(self.client)
+
+    def usage_since(self, mark):
+        return usage_since(self.client, mark)
+
 
 class MemoizedClient:
     """Reuse the exact AI reply when the comparison asks the same prompt twice."""
@@ -57,6 +64,33 @@ class MemoizedClient:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+    def usage_mark(self):                      # an answer from memory makes no call, so no record
+        return usage_mark(self.client)
+
+    def usage_since(self, mark):
+        return usage_since(self.client, mark)
+
+
+def usage_fields(records: List[dict], lines: int, provider: str, model: Optional[str]) -> dict:
+    """What a run cost: the six fields saved with every run.
+
+    Replay makes no calls: zeros. Groq calls are not recorded: null, so it never looks free.
+    A model without a price in PRICES_PER_MILLION_EUR: cost null with a note, never 0 or a guess."""
+    if provider == "groq":
+        return {"usage": [], "calls": None, "tokens_in": None, "tokens_out": None, "cost_eur": None,
+                "cost_per_100_lines": None, "cost_note": "usage not recorded for Groq"}
+    out = {"usage": records, "calls": len(records),
+           "tokens_in": sum(r.get("input_tokens") or 0 for r in records),
+           "tokens_out": sum(r.get("output_tokens") or 0 for r in records)}
+    costs = [r.get("estimated_cost_eur") for r in records]
+    if any(c is None for c in costs):
+        out.update(cost_eur=None, cost_per_100_lines=None,
+                   cost_note=f"no price for model {model} in PRICES_PER_MILLION_EUR (client_scaleway.py)")
+        return out
+    cost = round(float(sum(costs)), 6)         # always a decimal number, also when no call was made
+    out.update(cost_eur=cost, cost_per_100_lines=round(cost / lines * 100, 4) if lines else None)
+    return out
 
 
 def case_request(case: dict, register: List[dict]) -> dict:
@@ -101,6 +135,13 @@ def table(result: dict, details: bool = True) -> str:
            f"  {'variant':8}" + "".join(f"{k:>18}" for k in OUTCOMES)]
     for v in VARIANTS:
         out.append(f"  {v:8}" + "".join(f"{result['counts'][v][k]:>18}" for k in OUTCOMES))
+    if "calls" in result:                      # runs saved before 6 Dec 2026 have no usage fields
+        if result["cost_eur"] is None:
+            out += ["", f"AI usage: {result.get('cost_note')}"]
+        else:
+            out += ["", f"AI usage: {result['calls']} calls, {result['tokens_in']} tokens in, "
+                        f"{result['tokens_out']} out, EUR {result['cost_eur']:.6f} "
+                        f"(EUR {result['cost_per_100_lines']} per 100 lines)"]
     if not details:
         return "\n".join(out)
     short = {"correct": "ok", "wrong": "WRONG", "abstained_ok": "none ok", "abstained_missed": "missed"}
@@ -172,10 +213,12 @@ def main(argv: Optional[List[str]] = None, cases_file: Path = CASES_FILE,
         client = ReplayClient(args.replay)
         model = None
     client = MemoizedClient(PacedClient(client, args.pause))   # a repeated prompt is not paced
+    mark = usage_mark(client)
     result = compare_set(data, args.set_name, client, args.prompt)
     result["replay"] = str(args.replay) if args.replay else None
     result["provider"] = args.provider
     result["model"] = model
+    result.update(usage_fields(usage_since(client, mark), result["lines"], args.provider, model))
     if args.set_name == HOLD:
         print("WARNING: hold-out set. Use it once per final version and never tune on it.\n")
         print(table(result, details=False))

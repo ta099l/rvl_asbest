@@ -473,3 +473,441 @@ Found while testing the full flow with the fictional set dev5 (upload, approve, 
 - **Parked (agreed):** drawing markers on a GA drawing (a separate step), regulatory advice, fieldwork on site.
 - **Tests:** new `app/test_intake.py` (13). Browser checks in local headless Chrome, demo data and the fixture template: 8 of 8.
 - **Agreed by:** Tasnim (asked for it). Ivan: to review.
+
+## 2026-12-01: R2 and R3, measuring against Rolf's sample report and the first pages (made at Tasnim's request, for Ivan to review)
+
+- **R2, measuring stick:** `tools/compare_structure.py` compares an export with Rolf's sample report on structure only (headings, table header rows, Source Record field labels, caption patterns, footer) and prints one score. It never prints cell content, so the score can go in the repository. Baseline in `docs/real-report-gap.md` §8.
+- **R3, first pages** (`app/export_odt.py`, `app/server.py`):
+  - Cover: the vessel name under the title instead of the template word "Object"; label "Internal Authorization" instead of "Interne autorisatie"; the leftover word "Titelblad" removed (its page break stays); "On behalf of James: <technical responsible person>", and the date when the report is signed.
+  - Footer: "Project nr. <no> | <vessel> | <type>" as in Rolf's report; the tabs and page number stay.
+  - Units: m² and m³ instead of m2 and m3, L instead of l, in quantity and unit values.
+  - Vessel Type keeps the type only. Older projects wrote "General cargo · NL"; the flag is split off and used as Flag when no flag is stored.
+  - Report Version "1.0" for a first version (was "0" before signing, "1" after).
+  - **Bug fixed:** "No desk research documents recorded." landed under 1.2. The template has empty, self-closing headings (`<text:h …/>`), and the Appendix C and 2.2 patterns started at one of those. Patterns now start at real headings only. Found and tested with the real template, which also showed a second bug the fixture could not: the copied paragraph style kept a "/" and broke the XML. Fixed, with a test.
+- **Tests:** new `tests/test_compare_structure.py` (5), `app/test_export_first_pages.py` (7); `app/test_app.py` expects version "1.0".
+- **Agreed by:** Tasnim (asked for the R steps on 1 Dec). Ivan: to review.
+
+## 2026-12-01: R4, sources the way Rolf works (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap items 2 and 7 (`docs/real-report-gap.md`). Rolf numbers every source once (01–NN) and reports sources that were identified without a lab; he leaves "not detected" samples out of 2.3.
+- **Source numbers:** a source number never changes in James (every link and the log use it). So an older `B01` is **shown** as `01` (`app/source_record.display_no`); nothing is renamed. A new project's first source is `01`, then `02`, …; an existing project keeps its own format (`B12` after `B11`).
+- **New source fields** (additive columns on `source`, in `schema.sql` and `Store._upgrade`): application (the Source Record title), IHM part (I-1/I-2/I-3), IHM reference, hazardous material, identification method, identification status, accessibility, visual reference (for a source without a sample, such as "V01 – No sample taken"), reporting limit, and a photo note (why there is no photo). An old file gets the columns empty; tested twice on a file made before R4.
+- **Proposals, not facts** (`app/source_record.py`): when a field is empty, James proposes a value from the approved results and the field registration only (for example "Confirmed by laboratory analysis", "EU Annex I – Asbestos"). The page shows the proposal in grey; what the inspector types always wins. The terms come from Rolf's sample report and live in `app/source_fields.json`, marked "to confirm with Rolf".
+- **Status of a source:** confirmed, PCHM, not hazardous (every approved result below the threshold or not detected) or open (results still to classify). The bronbladen page shows a new pill "Not hazardous". Leaving negative sources out of 2.3 happens in the export (R5/R6), behind a setting (question 3 for Rolf).
+- **Sources without a sample:** allowed (equipment documentation, markings, documents). The link check asks no lab result for them. A source may give a reason instead of a photo ("No photographs available due to restricted access."); then the link check accepts it, as Rolf's report does.
+- **Conditions:** Rolf's terms added first (Generally intact, Locally worn, Slightly deteriorated, Damaged); the earlier values stay for older projects. Accessibility is a separate field (Accessible, Partially accessible, Inaccessible).
+- **Bronbladen page:** the fields in the order of Rolf's Source Record, with his phrases as suggestions; the heading reads "Source 01 – <application>".
+- **Demo:** source B11 (smoke detectors, identified from equipment documentation, no sample) and B10 with Rolf's PCHM wording. B09 (PBS-2, "< 2 mg/kg") now shows as not hazardous.
+- **Tests:** new `app/test_source_record.py` (10); three tests updated for the new demo source, the new conditions and B09's status.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the terms and the treatment of negatives (question 3).
+
+## 2026-12-01: R5/R6, the report in the layout of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap items 1, 3, 4 and 5. Rolf's report is built per SOURCE for the whole project; James built it per lab report.
+- **What:** new `app/export_sources.py`, used by `app/export_odt.export` when `report_options.json` has `source_layout: "sample_report"` (the new default). `"template"` gives the old export, unchanged (tested).
+  - 2.3.x: one Source Record per source ("Source 01 – Exhaust pipe"), its fields in Rolf's order, "Conclusions and Recommendations", "Photographic Record" with "Overview | MM-1" / "Detail | MM-1" captions, or the photo note.
+  - Part I tables I-1/I-2/I-3: one row per source, No. = source number, the code and finding in Remarks.
+  - Table 15 (counts per classification) and Table 16 (Table B sources, sorted by B line) rebuilt in the style of the template's Table 16. "A total of N source records have been established."
+  - Restrictions table: PCHM and partly accessible sources, R01, R02, …
+  - Appendix A (drawing references), B (certificates, including sources left out of 2.3), C (desk documents).
+- **Settings, for Rolf to decide:** `show_negative_sources` (false), `vessel_rows`, `desk_findings_table`, `appendix_c_list`, `summary_paragraph` (all false, as in his sample).
+- **Two new paragraph styles** (`JamesSourceH4`, `JamesSourceH5`) for the Source Record headings: the template's own heading prints like body text.
+- **Only approved results** reach the report; empty fields carry James's proposal from R4. Nothing is decided by the export.
+- **Score:** headings 35/94, tables 8/20, record fields 12/19 (was 21/94, 7/20, 1/19). The demo has 7 reportable sources against 33 in Rolf's sample.
+- **Tests:** new `app/test_export_sources.py` (12); `app/test_export.py` checks the new layout on the real template and keeps the old layout behind the setting.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: the settings above.
+
+## 2026-12-01: R7, the 15 substance groups of Rolf's sample report (made at Tasnim's request, for Ivan to review)
+
+- **Why:** gap item 6. Rolf's 2.3 has 15 sections (2.3.1 Asbestos … 2.3.15 Refrigerants (Non-ODS)); the template has 7, and James put everything else in one "Other" section.
+- **Export (new layout only):** `export_sources.add_rolf_sections` renames 2.3.2/2.3.4/2.3.5 as Rolf writes them (the template has them as plain paragraphs; they become headings) and copies 2.3.7 as 2.3.8–2.3.15. "2.3.16 Other Substances" appears only when a source fits none of the groups (TPH, VOC). An empty group says "No sources of this group were identified during the survey."
+- **Which section:** `rolf_section` looks at the approved findings first, then the sample code (PFAS-1 goes to 2.3.14, not to PFOS), then the hazardous material the inspector wrote, then the fieldwork tab.
+- **New substances** in `app/ihm.py` and `app/thresholds.json`: PBB 50, PBDE 1000, PCN 50, SCCP 10,000 mg/kg (Table B), PFAS and non-ODS refrigerants (no table). All marked **TO CONFIRM BY RVL**. New prefixes AF, PBB, PBDE, SCCP, PCN, REF; their fieldwork tab stays Other. PFAS keeps its PFOS tab (question 17) but gets its own report section.
+- **Appendix titles** A, B and D as in Rolf's report; also replaced in the table of contents text.
+- **Code style:** `report_options.json` `code_style` = "MM-1" (Rolf, 6 Nov). "MM01" is what his sample report writes. Only the first code of an empty group follows it; a project keeps its own style; the lab's code is never changed. Question for Rolf.
+- **Linker:** not changed. dev 8/0/2/2, dev2 8/0/2/1, dev3 8/0/2/0 (correct/wrong/abstained_ok/abstained_missed): zero wrong links, same as before. Hold-out not used.
+- **Score:** headings 46/94 (was 35).
+- **Tests:** `app/test_export_sources.py` now 22; `app/test_export.py` checks the new sections on the real template.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review. Rolf: thresholds, code style, section wording.
+
+## 2026-12-01: Test data from Rolf (data_from_rolf/)
+
+- Rolf provided data_from_rolf/ for testing; stated fictional; consent given [week of 23 Nov] (Tasnim fills in the exact date).
+- **Kept out of Git** (`data_from_rolf/` in `.gitignore`) until we decide whether it becomes a test set.
+- Until Rolf confirms in writing: no content from it in code, tests, docs or commits, and the AI provider stays on replay.
+- **Agreed by:** Tasnim.
+
+## 2026-12-01: Dashboard tile for Desk research shows real counts (made at Tasnim's request, for Ivan to review)
+
+- **Why:** the Desk research tile still said "Not built yet", although the Desk research page works since 21 November. The user manual had to explain this away.
+- **What:** `app/static/index.html`, new `deskCard()`. The tile now shows "N documents · N consultations" and the number of desk findings. When nothing is added yet, it says "Nothing added yet". Files waiting for the "lab report or drawing?" answer make the tile open (amber). It uses only data the page already had (`documents`, `consultation`, `desk_findings`); no server change.
+- **Tests:** `app/test_intake.py` (1 new). App suite 171 of 171. Browser check (local headless Chrome, demo data): empty project, then after one consultation.
+- **Agreed by:** Tasnim (asked for it). Ivan: to review.
+
+## 2026-12-06: One Scaleway client (Ivan's); every saved run says what it cost
+
+- **Client decision:** Ivan's `ai/james_ai/client_scaleway.py` (merged, with the spending guard) is the only Scaleway client. Tasnim's uncommitted `ai/james_ai/client_ai.py` and `tests/test_client_ai.py` are dropped: they did the same thing with other setting names (`JAMES_AI_API_KEY`), nothing in the app or `compare.py` used them, and their tests gave 2 errors. They were moved to `../james-backup/`, outside the repo, not deleted. `list_models.py` is kept, now Scaleway only, with `SCW_SECRET_KEY` and Ivan's API address.
+- **Usage kept:** `ScalewayClient` keeps the usage record it already logs (same fields: tokens, estimated cost, prompt version and fingerprint; never prompt, answer or key). It also keeps a per-thread list, so `propose()` gives each `AiRun` only the records of its own run, also when the app's request threads share one client. Checked first: no worker threads or pools anywhere around the AI calls.
+- **Run files:** `compare.py --save` adds `usage`, `calls`, `tokens_in`, `tokens_out`, `cost_eur`, `cost_per_100_lines`.
+  - Replay: zeros. Fully answered from memory: 0.0 (no call, known price).
+  - A model without a price in `PRICES_PER_MILLION_EUR`: `null` + `cost_note`, never 0 or a guess.
+  - Groq: `null` + "usage not recorded for Groq" (zeros would look free).
+  - Old run files still load.
+- **Note:** a comparison sends every lab line to the AI, so its cost per 100 lines is an upper bound; the app's hybrid sends only unclear lines.
+- **Docs:** `docs/using-scaleway.md` rewritten with Ivan's setting names and the new fields.
+- **Tests:** `tests/` 196 (2 errors) → 195, all pass (14 old tests of the dropped client out; 7 new in `test_client_scaleway.py`, 6 in new `test_compare_usage.py`). `app/` 171, unchanged. No network, no key: Scaleway is faked.
+- **Agreed by:** Tasnim. Ivan: to review (`client_scaleway.py` is his code).
+
+## 2026-12-06: Two privacy gaps found by the DPIA quick scan (for Ivan to review, not fixed)
+
+- **Why:** found while writing `docs/report/05-dpia-quick-scan.md` (risks R6 and R10). Both are in `app/`, so they are Ivan's to decide and fix; nothing was changed.
+- **R6, EXIF in image drawings:** photos are re-saved without EXIF (`app/photos.py` lines 66–79), but a JPG or PNG filed as a drawing is stored exactly as received (`app/uploads.py` line 63), so it keeps its EXIF data, GPS included. Proposal: strip EXIF from image drawings as well (PDFs stay as they are).
+- **R10, plain-text passwords:** `JAMES_USERS` holds name:password pairs as plain text in `/etc/james.env` (`app/auth.py` lines 4–6; `docs/hosting-scaleway.md` line 19). The file is root-only and the comparison is constant-time, but a copy of the file reveals every password. Proposal: store only a password hash (for example PBKDF2 from the standard library) and compare against that.
+- **Agreed by:** Tasnim (asked for it to be logged). Ivan: to review.
+
+## 2026-12-07: Merged tasnim/rolf-report into tasnim/ai
+
+Merged tasnim/rolf-report into tasnim/ai on 7 Dec. The R3–R7 app/ changes are still waiting for Ivan's review before they go to the hosted version on Scaleway.
+
+Both branches had built a different `tools/compare_structure.py`. The 1 Dec version stays under that name (it measured R2–R7 and `tools/compare_text.py` uses it); the 6 Dec version is now `tools/compare_layout.py`. Their scores are not comparable.
+
+## 2026-12-07: A source without a lab sample follows the inspector's choice (made at Tasnim's request, Ivan: to review)
+
+**Problem.** A source registered with a "not sampled" sample (for example `EI-1`, smoke detectors identified from their marking) was always PCHM. James checked "every sample not sampled" before it looked at the inspector's own identification status, so an inspector's "Confirmed by equipment documentation" was overruled. Found in the run-through of the fictional Zeemeeuw kit and in the local rebuild of Rolf's sample dataset (6 equipment/document sources that Rolf reports as confirmed came out as PCHM).
+
+**Decision.**
+- `app/source_record.py` `status_of`: an inspector's "PCHM" still wins first; then, for a source without lab results, an inspector's "Confirmed …" (or assessment "confirmed") makes it confirmed; without such a choice it stays PCHM. James never confirms by itself.
+- `proposed`: the identification method follows the code family: `EI` → "Equipment identification and review of manufacturer material information", `DR` → "Documentary evidence", others keep "Visual assessment; no safe access for sampling".
+- `app/ihm.py` `SAMPLE_TYPES`: `EI`, `DR` and `VI` get "… no material sample taken" instead of "Bulk material sample".
+
+**Not changed.** James does not suggest the substance for such a source (for example "smoke detector → radioactive"); the inspector still chooses it.
+
+**Tests.** 3 new tests in `app/test_source_record.py` (they fail on the old code). `app/` 211 → 214 OK, `tests/` 209 OK.
+
+## 2026-12-07: Cybutryne is its own substance; an AF code no longer means TBT (made at Tasnim's request, Ivan: to review)
+
+**Problem.** In the local rebuild of Rolf's sample dataset, source 06 (cybutryne, sample AF02) came out as "Organotin compounds (TBT)". James did not know the word cybutryne, so it fell back on the sample code, and `AF` was wired to TBT. It then compared the value with TBT's 2,500 mg/kg instead of cybutryne's 1,000 mg/kg. A wrong value that looks right: the worst kind of error (CLAUDE.md rule 2).
+
+**Decision.**
+- `app/ihm.py`: "cybutryne" and "Irgarol" are read as cybutryne. `AF` is removed from the code hints: an anti-fouling code can mean TBT or cybutryne, so without a substance in the result the inspector classifies. AF still sorts into section 2.3.8.
+- `app/thresholds.json`: cybutryne, Table A, 1,000 mg/kg, as in Rolf's sample report. **To confirm with Rolf**, like every threshold in that file.
+- `app/source_fields.json`: reference "EU SRR Annex I | IMO Table A-4", name "Cybutryne".
+- `app/export_sources.py` and the Part I table line A-4: cybutryne next to TBT. The A-4 label stays the template's wording ("… Organotin Compounds"): to update with Rolf.
+
+**Seen on the way, not changed.** A value written "1,850" is read as unclear on purpose (Dutch comma = decimal, English comma = thousands), so the inspector reads the certificate. Rolf's sample report uses English thousands separators; question for Rolf: which style do his labs use?
+
+**Tests.** 3 new or extended tests (2 fail on the old code). `app/` 214 → 217 OK, `tests/` 209 OK. Rebuild: AF02 now "Cybutryne", Table A-4.
+
+## 2026-12-07: A % w/w value is read as mg/kg, checked against the mg/kg value on the same line (made at Tasnim's request, Ivan: to review)
+
+**Problem.** James took the first number of a lab result. "Total Pb: 98.0% w/w (980,000 mg/kg)" gave "units differ, inspector compares"; "Total Pb: 38,500 mg/kg (3.85% w/w)" gave "38,500 is unclear". In the local rebuild of Rolf's sample dataset this kept lead, cadmium, SCCP, PBB and PBDE sources open although the line itself holds the answer.
+
+**Decision** (`app/ihm.py`).
+- For a substance with a mg/kg threshold, a clear % value is read as mg/kg: 1 % = 10,000 mg/kg. Asbestos stays in %.
+- When the line also gives a mg/kg value, it must agree with the % (within 1 %), under either reading of its comma. "38,500 mg/kg (3.85%)" is therefore clear. If they disagree, the inspector reads the certificate.
+- A number that starts with 0 is never read as thousands: "0,010" is always 0.01 (it was "unclear" before, e.g. "PFOS: <0.010 mg/kg").
+- Unchanged: a line with only "1,850 mg/kg" stays unclear.
+
+**Tests.** 1 new test with 9 cases (fails on the old code). `app/` 217 → 218 OK, `tests/` 209 OK. Rebuild: confirmed sources 8 → 15; the 10 still open are PCB "detected" without a value (3), an unclear comma without a % (5: Cr(VI), HBCDD ×2, TBT, cybutryne) and PAH/PFAS, which are not in Table A/B (2). All are for the inspector, by design.
+
+## 2026-12-08: "n.d." only counts as a word of its own (made at Tasnim's request, Ivan: to review)
+
+**Problem.** The rule for "not detected" also matched the letters "nd" inside ordinary words. "Total HBCDD (α-, β- **and** γ-HBCDD): 1,500 mg/kg" was read as not detected, so two HBCDD sources came out "not hazardous" in the rehearsal of the James Discovery demo. The same would happen with "found", "band", "sand". A wrong answer that looks right, turning a hazardous material into a harmless one (CLAUDE.md rule 2). The Dutch "Asbest niet aangetoond" was only recognised *because of* this bug ("aangetoo**nd**").
+
+**Decision** (`app/ihm.py`, `NOT_DETECTED`). "n.d." / "nd" counts only as a word of its own. "niet aangetoond", "niet gedetecteerd" and "no … detected" (Rolf's "No asbestos detected") are named explicitly; "absent" only as a whole word.
+
+**Tests.** 1 new test with 9 cases (fails on the old rule). `app/` 218 → 219 OK, `tests/` 209 OK. Demo rehearsal: HBCDD01 and HBCDD02 no longer "not hazardous".
+
+## 2026-12-08: Lab results: open lines first, decided lines fold away, the next line comes up (made at Tasnim's request, Ivan: to review)
+
+**Problem.** After approving a line it stayed where it was and the page kept it in place, so with 25 lines the inspector had to keep scrolling down to find the next open one. Tiring in a real report and in the demo.
+
+**Decision** (`app/static/index.html`, Lab results).
+- "To decide (n)" at the top holds only lines without a decision (still "Needs your attention" first, then "Certain links").
+- "Decided (n of total)" at the bottom, folded shut (it stays open if the inspector opened it). "Change decision" still works from there and moves the line back up.
+- After approve, link or reject, the page shows the next open line under the top bar, with its Approve button focused. After the last one: the first open line. When all are decided: "All n lines decided" with a link to the Source Records.
+- Unchanged: one decision per line, signed. No "approve all" (DPIA risk R2, over-trust); a test guards that.
+
+**Tests.** New `app/test_lab_page.py` (3 tests; the "next line" rule runs in Node, skipped when Node is missing). `app/` 219 → 222 OK, `tests/` 209 OK. Checked in a test James with 6 of 25 lines approved: 19 to decide on top, 6 in the folded pile.
+
+## 2026-12-08: More lab column names, and one certificate for the whole report (made at Tasnim's request; `james/extract.py` with Tasnim's consent, Ivan: to review)
+
+**Problem.** Rolf tested app.james.report with a fictional lab certificate (columns Sample | Source | Material | Simulated result, "Certificate: …" above the table). James read 0 lines: it finds the results table by its column names and knew neither "Material" nor "Simulated result". With those renamed, the unknown "Source" column (B1, B2) was glued onto the sample code ("MM-1 B1"), so the link would fail.
+
+**Decision.**
+- `james/extract.py`: "Material" is a description column; any header that ends in "result" ("Simulated result", "Test result", "Resultaat") is the result column; "Source" is a column of its own.
+- `ai/james_ai/linker.py`: a certificate above the table ("Certificate:", "Certificate number:", "Certificaat:") belongs to every line when the table has no certificate column. A certificate column always wins.
+
+**Tests.** 3 new tests in `tests/test_lab_columns.py`, one with a PDF in this layout (2 fail on the old code). `tests/` 209 → 212 OK, `app/` 222 OK. Both demo lab reports read as before.
+
+**To do.** app.james.report runs the old code: Ivan has to put this version on the server before Rolf can try again there.
+
+## 2026-12-08: upload.sh never sends Rolf's data to the server (made at Tasnim's request, Ivan: to review)
+
+**Problem.** `deploy/scaleway/upload.sh` packs the whole project folder with `tar`, which also packs files that git ignores. On Tasnim's computer that included `data_from_rolf/`, `data_from_rolf.zip` (Rolf's test data, not approved for use outside this computer) and the local `photos/` folder. Found before anyone ran it.
+
+**Decision.** `upload.sh` excludes `*data_from_rolf*` and `./photos` (besides `data`, `.db`, `.git`, `context`, `.venv`), and checks the package before copying: if it still holds Rolf's data, local uploads or a database, it stops and copies nothing. `docs/hosting-scaleway.md` says so.
+
+**Checked.** Dry run without copying: 232 files, none of Rolf's data. With the exclusion removed on purpose, the check stopped and removed the package.
+
+## 2026-12-08: A lab report in a project without samples no longer crashes James; notes under the table are not lab lines (made at Tasnim's request, Ivan: to review)
+
+**Problem 1.** Rolf uploaded a lab report to app.james.report before any sample was registered. The linker crashed (IndexError on an empty register), the request got no answer, and the screen showed "refused by the server (502)". The AI step would also have stopped: the contract requires a non-empty register.
+**Problem 2.** A sentence under the table ("For software testing only. …") ran across the columns and was read as a 7th lab line.
+
+**Decision.**
+- `ai/james_ai/linker.py`: with an empty register every line gets "no link" with the reason "the sample register of this project is empty: register the samples on Fieldwork first, then let the agent read the report again".
+- `ai/james_ai/hybrid.py`: with an empty register the AI is not called; the rules' "no link" is the answer. The contract itself is unchanged.
+- `james/extract.py` (with Tasnim's consent): a code cell of three or more words with an ordinary lower-case word in it is running text, not a sample code, and is skipped.
+
+**Tests.** 3 new tests and 1 extended (all four fail on the old code). `tests/` 212 → 214 OK, `app/` 222 → 223 OK. Rolf's test certificate: 6 lines; in an empty project "no link" with the reason; after registering MM-1 to MM-6 and reading again, all 6 linked with certificate DEMO-2026-FW01.
+
+**To do.** Put this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).
+
+## 2026-12-13: Removing mistakes, phase 1: a photo, a document or drawing, a lab report (made at Tasnim's request, Ivan: to review)
+
+**Why.** Rolf asked (13 Dec) for a way to remove mistakes. James deleted almost nothing on purpose (rule 5: decisions are append-only). This phase adds removal without breaking that rule.
+
+**Decision.**
+- One route, `/api/remove`, in two steps: `preview` (what exactly goes, or why it is protected and what the inspector can do) and the removal itself. Every removal needs a named inspector and a reason, and writes one line in the project log (who, when, what, reason; no file content). The screen shows the preview in a dialog inside the app, with a required reason; a protected item shows only the explanation.
+- **Photo:** the row, its file and thumbnail go. **Document/drawing:** the row and its file go; desk findings keep their text, only the link is cleared. A file is deleted only when no other row of the project still uses it (same stored name = same SHA-256).
+- **Lab report without decisions:** its lines and the report are deleted. **With decisions: soft removal.** The report is marked removed (`removed_at`, `removed_by`, `removed_reason`) and disappears from every screen, the link check, the dashboard counts, the export and the duplicate check, so the same PDF can be uploaded again. Every approved or corrected line gets a new decision "rejected" with the note "withdrawn: report removed – <reason>"; old decisions are never erased. Practice reports get no withdrawals.
+- **Stored PDF of a soft-removed report:** James never stores lab PDFs, only the extracted text (`raw_text`). That text stays in the database with the kept lines and decisions until the whole project is deleted (phase 3): removed from view, deleted with the project, in line with the DPIA.
+- **Protected after signing:** a signed lab report, a linked photo of a project with a signed report, and every document of such a project (Appendix C lists them all). James has no way to correct a signed report (no unsign, no new version), so the message says: "Correcting a signed report is not possible in James yet: ask the team."
+- **Fixed on the way:** "Move to drawings / photos" left the old file on disk. It now deletes it when unused.
+- **Not counted as AI errors:** nothing in `ai/` or `tools/` reads decisions (scores and the iteration log use the test sets only). In the app, removed reports are left out of every count; a test checks that another report's figures do not change.
+
+**Open questions for Rolf** (to the DPIA list in phase 4): how should a signed report be corrected; how long must signed reports be kept.
+
+**Tests.** New `app/test_remove.py` (13 tests). `app/` 223 → 236 OK, `tests/` 214 OK. Checked in a test James on port 8001 with the Zeemeeuw kit: photo, drawing and lab report removed over the screen's own routes, reason required, the same lab PDF read again afterwards, one log line each, files on disk 11 → 10.
+
+## 2026-12-13: Removing mistakes, phase 2: a sample, a source, and the Unlinked photos list (made at Tasnim's request, Ivan: to review)
+
+**Decision.**
+- **Sample.** Protected when ANY current decision on a report that is not removed links to it (approved, or corrected, also a correction made on another lab line). The message names the line and says what to do first: "Lab results → Change decision → Reject or link elsewhere" (a new logged decision). In a signed report: "Correcting a signed report is not possible in James yet: ask the team." On removal the sample row goes; its photos are unlinked (sample and source cleared) and stay under the new **Unlinked photos** list on the photos page; a "photo missing" row without a file that exists only for this sample goes too; the source stays (the dialog says when it is left without samples). Lab lines that only proposed the sample get the existing "registration changed, read again" warning.
+- **Source.** The dialog lists its samples and the inspector must choose: move them to another source (each move logged; their photos follow) or remove them too (only when none of them is protected; the message names the one that blocks it). A source with a sample in a signed report cannot change at all. Photos linked only to the source are unlinked.
+- **Numbers and codes are never reused.** A removed source number is never given out again: the next source after removing 03 is the next free number, so the report keeps the gap (numbers never change, R4). A removed sample code is not suggested as the next code; the inspector may still type it, and then the log line says "code reused after removal". Both come from the project log ("source removed", "sample removed"), no extra table.
+- **Photos page.** "Unlinked photos (n)" first, each with its link and "Remove…", then "Linked photos (n)".
+- Every removal: a named inspector and a reason, one log line (who, when, what, reason; the Source Record text is not copied into the log).
+
+**Tests.** 10 new tests in `app/test_remove.py` (23 in all), among them: a photo unlinked by removing its sample shows in the Unlinked list; line 3 proposed MM-2 but was corrected to MM-1, so MM-1 cannot be removed; after removing source 03 the next new source is 04; a removed code is not suggested, and typing it logs "code reused after removal". `app/` 236 → 246 OK, `tests/` 214 OK. Checked in a test James on port 8001 with the Zeemeeuw kit: MM-1 protected with its line named, MM-3 removed and its photo under "Unlinked photos (2)", source 02 moved to 01, the next new source is 10 (02 stays a gap), the next suggested code is MM-4.
+
+## 2026-12-13: Removing mistakes, phase 3: delete a whole project, and the Deleted projects list (made at Tasnim's request, Ivan: to review)
+
+**Decision.**
+- **Delete project** (Intake page, "Delete this project…"): a dialog with the counts, a warning when the project has a signed report ("keep the exported .odt first") or is the last project, and the project number typed exactly. A named inspector is required. Route `/api/project-delete` (preview, then the delete with `confirm_project`).
+- **What goes**, in one transaction: decisions, history entries, sign-offs, lab lines and lab reports (soft-removed ones and their kept text included), photos, documents, consultations, desk findings, sources, samples, the project log and the project itself. Then the folders `photos/<id>/` and `docs/<id>/` (checked to sit inside the data folder), then the project's AI proposals, practice answers and agent log lines in memory.
+- **Before it goes:** one line in the new table `deletion_log`, kept outside the project: project number, who, when, counts, had a signed report, and the project's internal number. Nothing else (no vessel name, no content). The projects page shows these lines read-only under **Deleted projects**.
+- **A deleted project's number is never given to a new project.** Before this, SQLite could hand the highest number out again, so a window that still had the deleted project open would have landed in a new one.
+- **A second inspector** who still has the deleted project open gets, on the next request, status 410 with "This project (<number>) was deleted by <name> at <time> (UTC)" and the screen goes back to the projects list; no error page.
+- The fallback project moves to another one; deleting the last project creates the demo ship again, so James always has a project.
+
+**Where else project data can be (checked 13 Dec).** Exported .odt files are made in memory and never stored on the server (copies people downloaded are on their own computers). PDF reading uses a temporary folder that is deleted right after. `JAMES_AI_USAGE_FILE` holds only the day, the number of calls and tokens. The Scaleway usage log line holds no prompt, answer or report number. Request logging is off; only a crash writes a traceback (program lines). **Backups are outside James:** `deploy/scaleway/backup.sh` copies everything to the computer of whoever runs it, and Scaleway snapshots are not switched on yet (docs/hosting-scaleway.md). A deleted project is removed from James at once and from backups only when they expire.
+
+**For Ivan to answer:** how long are backups and snapshots kept (or: will they be switched on, with what retention)? That period goes into the DPIA quick scan in phase 4 ("removed from backups when they expire after <period>").
+
+**Tests.** 9 new tests in `app/test_remove.py` (32 in all): deleting A leaves B and its files untouched; no row or file of A remains; one deletion_log line with counts and no vessel name; a wrong or missing number or name deletes nothing; a signed project warns and is logged; a deleted number is never reused; the fallback and the demo come back; a second inspector gets 410 with who and when (over HTTP, including the preview route). `app/` 246 → 255 OK, `tests/` 214 OK. Checked in a test James on port 8001 with the Zeemeeuw kit: 23 files and both folders gone, the demo project untouched, the second window got the message, Deleted projects shows the line. An older database file gets the new table automatically.
+
+**Found during the check:** the preview route crashed (no report number set), because the tests called the code directly. Fixed, and the HTTP test now also calls the preview route.
+
+## 2026-12-13: Removing mistakes, phase 4: documents, and an overview of the four phases (Ivan: to review)
+
+**Overview for Ivan's review.** Rolf asked (13 Dec) to delete projects and remove mistakes. Built in three phases on `tasnim/ai`, each with its own entry above and its own commit:
+1. Remove a photo, a document or drawing, a lab report (soft removal when it has decisions) — commit `7313724`.
+2. Remove a sample or a source; the Unlinked photos list; numbers and codes never reused — commit `6e69890`.
+3. Delete a whole project with a typed project number; the Deleted projects list; a second window told who deleted it — commit `0498551`.
+
+The rule that stays: decisions are never erased. What was approved is withdrawn by a new logged decision; what is in a signed report cannot be removed. Every removal needs a named inspector and a reason, and writes one log line without file content.
+
+**Documents updated.**
+- `docs/report/05-dpia-quick-scan.md` (+ PDF): risk R7 down from High to Medium (deletion by hand exists; retention periods still open); new section 8 "Removing and deleting"; open questions for Rolf: retention period for signed reports, how long the deleted-projects list is kept, how a signed report should be corrected; backups: "removed from James at once, removed from backups when they expire after a period still to be set (to confirm with Ivan)".
+- `docs/report/06-how-james-works.md` (+ PDF): version 2 with section 6 "Removing mistakes and deleting a project"; the screen table, the certificate (read from the top of a lab report since 8 Dec) and the smoke-detector route (since 7 Dec) brought up to date.
+
+**Open for Ivan:** the backup and snapshot retention period (for the DPIA); review of the six removal-related app/ and james/ changes; putting this version on app.james.report (`bash deploy/scaleway/upload.sh <IP>`).
+
+## 2026-12-13: The reason for a removal is optional (Tasnim's decision, Ivan: to review)
+
+**Change.** Tasnim tried the remove dialog and decided the reason should not be required. The field stays, now marked "Reason (optional)". A named inspector is still required, the preview and the one log line stay. With a reason the log line ends in "reason: …"; without one it has no reason part. A lab report removed without a reason withdraws its approvals with the note "withdrawn: report removed".
+
+**Trade-off, for the record.** Without a reason the log says who removed what and when, but not why; that is less helpful when someone checks a removal later.
+
+**Files.** `james/store.py` (`_who_why`, `_because`), `app/server.py` (preview text), `app/static/index.html` (label, no check), `app/test_remove.py` (the "refused without a reason" tests now check that it works and the log line has no reason), `docs/report/05-dpia-quick-scan.md` and `docs/report/06-how-james-works.md` (+ PDFs). Tests: `app/` 255 → 256 OK, `tests/` 214 OK.
+
+## 2026-12-13: A calm Lab results page (Tasnim's design, Ivan: to review)
+
+**Change.** The Lab results page shows each line as one card with only what the inspector needs to decide. The card has a title ("Line 3 · M-03 → MM-3"), the result, one "why" sentence, the facts (source, certificate, photo), and the buttons Approve, "Link to another sample" and "Reject". A note is asked for only after "Link" or "Reject", and it is then required. The checks go behind "Details". Every line has one status: Approved (green), To review (no colour), Needs check (amber: notation, description, certificate, confidence or the AI step does not add up), No match (amber), Rejected and Withdrawn (grey). A line linked by hand shows as Approved with "Linked by hand to …". Colour means status only. One font, two weights, one radius, no shadows. The light theme is the default, with a dark theme. Both are built from the same CSS variables and every text pair meets WCAG AA (lowest contrast 5.06).
+
+**Technical text hidden.** The linker reason, "AI call failed", the "%" scores and the prompt fingerprints are no longer shown to inspectors. A team-only debug mode (Settings, off by default) shows them inside Details. A failed AI step is invisible to the inspector; the line keeps the rules' proposal and its normal status.
+
+**The "why" sentence** is built in `app/line_review.py` from facts the line already has: the code the lab wrote, the register, the linker's flags and the description score. It says "matches" only when the score is at least 0.5, "only partly matches" from 0.2, and otherwise "does not match".
+
+**Files.** `app/line_review.py` (new), `app/server.py` (the fields status, why and debug, and the counts to_review, needs_check and no_match; the decision routes are unchanged), `app/static/index.html` (tokens, Settings with theme and debug mode kept in localStorage, the new card, the table without the Analysis column), `app/render_cards.js` (new: renders the cards with the page's own code, for tests and screenshots), `app/test_line_review.py` (new, 13 tests: every sentence template, and no template says more than the facts), `app/test_lab_page.py` (5 new: no technical text with debug off, debug text only inside Details, the theme kept after a reload). Tests: `app/` 256 → 274 OK, `tests/` 214 → 214 OK.
+
+**Open for Ivan:** the other pages still use the old look (step 3, one page at a time after Tasnim's feedback). render_cards.js needs Node for its tests; without Node they skip.
+
+**Follow-up, 14 Dec (Tasnim's feedback on the live site).** The Settings panel looked messy: the general form styles made the theme list and the checkbox large and "Debug mode" broke over two lines. Now:
+- **Sun / moon button** in the top bar, next to Settings: a moon in the light theme ("Switch to dark theme"), a sun in the dark theme. One click switches; the choice is still remembered in the browser. The icons are inline SVG, with an aria-label and a tooltip.
+- **Settings panel** holds only Debug mode, on one line, with a small on/off switch (still a real checkbox, `role="switch"`) and the help text below it.
+- **Remove buttons** were grey text without a border. All five (photo, document, sample, source, lab report) now share one style: red text and a thin red border, light red on hover. The last button in the Remove and Delete-project dialogs is solid red, so the colour gets stronger step by step. Edit and Remove… sit side by side at the same height.
+- **Focus ring** (the frame that shows where the keyboard is) is now 2px in James's green instead of black, still at least 3:1 against the background.
+
+Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it sits next to Settings and the panel has no theme list; every Remove button has the same style and only the dialogs are solid red; the new colours meet WCAG AA in both themes). `app/` 290 → 294 OK, `tests/` 214 OK.
+
+**Follow-up, 14 Dec: the lab table was cut off.** On a laptop the table "as it arrived from the lab" was wider than its half of the page; it scrolled sideways, but the scrollbar was out of sight at the bottom, so the Status column looked cut off. Now the table has four columns (Lab code, Description, Result, Status). One certificate for every line is shown once above the table; otherwise each line's certificate sits under its code in small grey text, and a missing one says "Certificate missing" in red, so nothing is hidden. Codes and statuses never break in the middle. Up to 1320px wide the two halves of the page are equal (was 5 to 7); below 1100px it is one column, as before. Measured in the browser at 700, 900, 1100, 1150, 1280 and 1440px: the table is never wider than its frame. Tests: `app/test_lab_page.py` +4 (shared certificate once above four columns; different certificates under each code; a missing one said out loud; codes and status never break). `app/` 294 → 298 OK, `tests/` 214 OK.
+
+## 2026-12-14: RVL's new templates (V.01), English and Dutch, and an export that refuses instead of dropping (Tasnim's decision, Ivan: to review)
+
+**Change.** James now fills RVL's new final-draft templates "IHM 26-Studenten" V.01, one English and one Dutch. The report language is a choice per download, next to the download button (English by default). The file name ends in `_EN.odt` or `_NL.odt`. The Source Record layout is unchanged: the one from Rolf's sample report (about 15 fields). The new templates have a shorter 7-row record; side-by-side test pages for both layouts (both languages) went to Tasnim so she can ask Rolf which one he wants.
+
+**Templates stay out of git.** The templates are Rolf's and contain sensitive material. They live in `templates/ihm-en.odt` and `templates/ihm-nl.odt`; `templates/` is in `.gitignore`. Which file is used: `JAMES_IHM_TEMPLATE_EN` (or the older `JAMES_IHM_TEMPLATE`), else `templates/ihm-en.odt`, else the old `context/IHM 26-.odt`; Dutch: `JAMES_IHM_TEMPLATE_NL`, else `templates/ihm-nl.odt`. On the server: `deploy/scaleway/upload.sh` leaves `templates/` out of the code package (and stops if it is ever in it), copies the two files on their own, and `setup.sh` puts them in `/var/lib/james/templates/` and adds the two `JAMES_IHM_TEMPLATE_*` lines to `/etc/james.env` once. Tests that need the real templates skip themselves when `templates/` is missing.
+
+**A source is never lost without a word (the most important part).** Before this change, a section or table the export could not find was skipped and the export carried on. Now every "not found" stops the export with a message and no file (`ExportError`): a 2.3 section without its number, a missing Summary, 2.2, Table 15 or 16, appendix heading, footer placeholder, etc. After filling, James counts the Source Records in the finished report and compares them with the sources that should be shown; one missing, twice, or extra stops the export and names the source and its section. Example message: "Source 07 – Cold room, Insulation foam belongs in section 2.3.3 (Ozone Depleting Substances (ODS)), which James could not find in the template; 1 section(s) under 2.3 have no number … (was a heading renamed?). Nothing was exported." Tested in both languages, and with a template where heading 2.3.3 was renamed.
+
+**Found on the way (a bug that was already there).** Appendix A, B and C (the registers) never appeared in the export: James looked for "Part of IHM" in Table 16 after it had already replaced that table, found nothing and skipped silently. They now appear, styled like Table 16.
+
+**Sections by number, not by words.** The 2.3.x sections are now recognised by their number (2.3.4), found in a heading or in a normal paragraph (in the Dutch template they are paragraphs). Before, James counted photo grids and relied on heading styles; with the Dutch template, sources for 2.3.8 and later would have been dropped.
+
+**Dutch words.** Where Rolf's Dutch template has a term, James uses it (Bronomschrijving, Monsternummer, Laboratoriumcertificaat, Locatie, Materiaal, Analyseresultaat, Hoeveelheid, "Conclusies en/of aanbevelingen", "Dit betreft:", Laboratoriumresultaten, Certificaatnummer, Analysemethode, Opmerkingen, "Hoeveelheid (±)", "Bron <nr> – PCB"). Everything else is James's own Dutch, in `app/report_lang.py` (`OWN`), **for Rolf to check**:
+- Source Record labels: IHM-categorie / referentie, Gevaarlijke stof, Dekniveau / locatie, Materiaal / toepassing, Identificatiemethode, Monsternummer / visuele referentie, Analysemethode / analyseresultaat, Rapportagegrens, Identificatiestatus, Geschatte hoeveelheid, Conditie / bereikbaarheid, Tekeningreferentie, Fotografische registratie, Overzicht.
+- Identification and status: Materiaalbemonstering en laboratoriumanalyse; Visuele beoordeling; geen veilige toegang voor bemonstering; Identificatie van de installatie en beoordeling van fabrikantgegevens; Installatiedocumentatie; Documentair bewijs; Bevestigd (door laboratoriumanalyse / door installatiedocumentatie / documentair / visuele identificatie); Niet gevaarlijk: onder de grenswaarde.
+- Condition and access: Bereikbaar, Gedeeltelijk bereikbaar, Niet bereikbaar, Overwegend intact, Plaatselijk versleten, Licht verouderd, Beschadigd, Goed, Verweerd, Onbekend.
+- Samples and fixed phrases: Materiaalmonster, Visuele registratie, "Visuele inspectie / Identificatie van de installatie / Documentonderzoek; geen materiaalmonster genomen", Niet van toepassing, Niet geanalyseerd — PCHM, Nog te bepalen, Nog toe te wijzen, Geen foto's beschikbaar., Concept / Definitief, "Concept: nog niet geautoriseerd", PCHM, niet bemonsterd, Niet bemonsterd, "Behandelen als mogelijk gevaarlijk materiaal (PCHM) tot het is bemonsterd", "De niet bereikbare delen controleren vóór demontage", "Tijdens het onderzoek zijn geen bronnen van deze groep aangetroffen.", "In totaal zijn N bronbladen opgesteld:".
+- Substances and section titles 2.3.8–2.3.16: Antifoulingsystemen, Polybroombifenylen (PBB), Polybroomdifenylethers (PBDE), Kortketenige gechloreerde paraffines (SCCP), Polychloornaftalenen (PCN), Polycyclische aromatische koolwaterstoffen (PAK), Per- en polyfluoralkylstoffen (PFAS), Koudemiddelen (geen ODS), Overige stoffen; Cadmium (Cd) en cadmiumverbindingen, Lood (Pb) en loodverbindingen, Kwik (Hg) en kwikverbindingen.
+- Tables 15/16 and appendices: Classificatie, Aantal bronnen, "IHM – Bevestigde gevaarlijke materialen", "IHM – Mogelijk gevaarlijke materialen (PCHM)", "Aanvullende HazMat – Bevestigde gevaarlijke materialen", Totaal, IHM-referentie, "Geen materialen uit Tabel B aangetroffen", "Geen aangetroffen in de goedgekeurde resultaten", "Geen onderzoeksbeperkingen geregistreerd", Tekening / rev., Gebied, Bronnummers, Document / soort bewijs, Koppeling, and the "Geen … geregistreerd" lines; document kinds GA-tekening, Eerdere IHM, Veiligheidsinformatieblad (SDS), Onderhoudsrapport, Overig; desk table Leverancier/onderdeel, Gevaarlijke stof aanwezig, Opmerking, Ja/Nee; IMO-nummer, Vlag, Bouwjaar.
+
+**What stays as typed.** Text the inspector typed, and the lab's own method and result ("Asbestos (NEN 5896) | Chrysotile 10–15%"), stay exactly as written in a Dutch report: translating a lab result could change its meaning, and the certificate in Appendix B is the source. James's own pre-filled defaults (for example "EU Annex I – Asbestos") are translated. Question for Rolf: should the lab's wording stay as the lab wrote it?
+
+**Rolf's English stays.** Rolf's Dutch template still has English in it (the asbestos and radioactive Source Record headers, the lab table columns, table I-3, the table of contents, and others). We do not change his template; the list went to Tasnim to send to Rolf. The test "no English in a Dutch report" checks only the text James writes; it removes Rolf's own template text and the typed and lab text, and was checked to fail when a label is left in English.
+
+**Known gap in the other layout.** The 7-row layout (`"source_layout": "template"` in `app/report_options.json`, not reachable from the screens) is the older code and is not ready for the new templates: in Dutch the asbestos record stays empty, the added condition row is labelled "Bronomschrijving", sources are numbered "B01", and there is no record count check. If Rolf chooses this layout, it needs the same work before use.
+
+**Files.** `app/report_lang.py` (new: the word lists and translation helpers), `app/export_odt.py` (`ExportError`, `template_path(lang)`, `lang` through every step, cover/2.2/Summary/footer of the new templates, errors instead of skips), `app/export_sources.py` (sections by number, Dutch Source Records, `count_records`/`check_records`, Appendix A–C fixed, errors instead of skips), `app/server.py` (`lang` in `/api/export`, file name `_EN`/`_NL`, log line names the language), `app/static/index.html` (the Report language choice), `deploy/scaleway/upload.sh` and `setup.sh` (templates sent on their own), `.gitignore` (`templates/`). Tests: `app/test_report_lang.py` (new, 16 tests), `app/test_export.py` (the fixture template got a Summary, Table 16 and the appendix headings, as in RVL's template; file name `_DRAFT_EN.odt`), `app/test_export_photos.py` (file name). Tests: `app/` 274 → 290 OK, `tests/` 214 OK.
+
+**Open for Ivan:** review; put the templates on the server (`bash deploy/scaleway/upload.sh <IP>` from a folder that has `templates/`); check that a Dutch download works on app.james.report.
+
+## 2026-12-14: A dashboard that says what to do next (Tasnim's design, Ivan: to review)
+
+**Change.** The seven status cards (with coloured left borders that meant nothing) are replaced by: a header (project number and vessel type, the vessel name as title, location · survey date · report status on one line, and an "Upload files" button), a **Next step** panel with one sentence and one dark button, a checklist of the six steps in working order (Project details, Desk research, Fieldwork, Lab results, Source records, Report: an icon, one plain sentence, a status on the right, amber only when a step needs attention), and two quiet links at the bottom ("View history", "View audit log", no file names in their titles).
+
+**Next step logic** (`nextStep` in index.html). A problem first, in this order: lab lines without a decision > source record problems > fieldwork gaps > desk research > project details > report. Without problems: the first step not started, in working order. Everything done and the report a draft: "Ready to sign". Exception (Tasnim): lab lines with No match while the fieldwork is incomplete point to Fieldwork ("Register the missing samples, then review the lab lines"), because those lines cannot be linked until the samples exist.
+
+**All lab reports count (Tasnim's condition).** "Lab lines without a decision" and "Ready to sign" count every lab report of the project that is not removed. The server now sends an `open` count per report in `reports`, from one grouped query; `open_lines` (the tab badge) is their sum, so the two cannot disagree. The dashboard points to the oldest report with open lines. Limit, known and accepted: the No-match exception counts the selected report only (the Lab results counter), because counting No match over all reports would need the per-line status work for every report on every page load.
+
+**One number, one function.** `intakeStatus`, `deskStatus`, `fieldworkStatus`, `linkSummary` and `labStatus` work out each step; the dashboard and the step's own page (Intake, Fieldwork, Source records, Upload, Report) use the same function. The link check is named in plain words per rule ("10 photos not linked · 3 sources without a sample") instead of "N link issues".
+
+**Consistency across the app.** "Bronbladen" is "Source records" in every screen text and in one server message ("a source record holds at most 4"); the page address `#/p/…/bronbladen` stays, so nothing saved changes. Dates as "1 Jan 2027" (the deleted-projects list; a survey date the inspector typed is only shown that way when it clearly is a date, it is saved as typed). The "J" box is now the text logo "James"; the prototype bar is one small grey line in the footer; every fold-open item has one drawn chevron instead of the browser's triangle. The green stripe Tasnim saw is not in the app: none of the screenshots shows it (probably the browser's own bar).
+
+**Files.** `app/static/index.html` (dashboard, step functions, styles, renames, footer, logo, chevrons), `app/server.py` (`open` per report; one message renamed), `app/test_dashboard.py` (new, 20 tests: one per urgency level, "first step not started", "Ready to sign", a signed report, three for the No-match exception, two for "older report open, newest decided" (fictional state and the real app), the same-number checks, dates, the rename and the frame), `app/test_intake.py` (the desk test now looks at `deskStatus`, was `deskCard`). Tests: `app/` 298 → 318 OK, `tests/` 214 OK.
+
+**Open for Ivan / Tasnim:** the tab is still called "Intake" while the checklist row says "Project details"; one name for both is a small follow-up.
+
+## 2026-12-14: A softer light theme (Tasnim's feedback, Ivan: to review)
+
+**Change.** In the light theme the cards, top bar and fields were pure white (`#ffffff`) on an almost white page (`#f6f6f4`); Tasnim found it hard on the eyes. Only the light theme's colour values changed: page `#e9e7e1` (light stone), cards and fields `#f7f6f2` (off-white, "paper"), hover and table heads `#efede7`, lines `#dcd9d1` / `#c0bcb2`, main text `#23251f`, grey help text `#5f6460`, neutral background `#e6e3dc`. Layout, dark theme and status colours are unchanged. White stays only as text on dark buttons.
+
+**Checked.** Every text colour on every background meets WCAG AA in both themes (lowest pair in light: grey help text on the page, 4.88; minimum 4.5). Tests: `app/test_lab_page.py` +2 (no surface is pure white and cards stand out from the page; every text colour readable on every background, both themes). `app/` 318 → 320 OK, `tests/` 214 OK. Before/after screenshots of Dashboard, Lab results and Fieldwork went to Tasnim.
+
+## 2026-12-14: The Upload page shows one result per file (Tasnim's review, Ivan: to review)
+
+**Change.** The upload page now has one dashed drop area (icon, "Drop files here or", "Choose files" on one line, highlighted while a file is dragged over it) and one list, **Uploaded files**: File · Sorted as · Result, newest first. The result is one plain phrase that links to the page where it is handled: a lab report "8 lines read · 8 to review" (Lab results), a photo "Linked to MM-1" or "No sample found · link it" (Fieldwork, that photo), a PDF without a results table "No results table found · lab report or drawing?" with two answer buttons, a drawing "Filed as a drawing". Amber means it needs action, red means the file was refused, plain means nothing is left to do. "Move to drawings" / "Move to photos" stay on the row.
+
+**Nothing worked out twice.** The list is built from what the server already sends (`reports`, `photos`, `documents`). The server now also sends `lines` per lab report (next to `open`) and the upload time of each photo (`at`). Only what the server does not keep comes from the browser session: "Already uploaded · not added", refusals, and while uploading a "Waiting" / "Uploading…" row per file. Those rows do not count in "N files in this project". There is no progress bar or toast on the Upload page itself; on other tabs one short line says "Uploading N of M … See the list".
+
+**Name.** Logged in: the top bar says "Signed in as <name>" and there is no name field; the server already signs every decision and upload with the login name, whatever the request sends (now tested for a file upload too: logged in as Tasnim, header "Mallory", stored as Tasnim). Login off (own laptop): a neutral field with placeholder "Your name", no red "need" style.
+
+**Smaller.** "Fictitious files only" is gone from the page (the footer still says "fictitious data only"). The sun/moon button is updated in place instead of being rebuilt, so a mouse click leaves no thick ring; the focus ring shows for the keyboard only (`:focus-visible`).
+
+**Files.** `app/static/index.html` (`uploadFiles`, `uploadRows`, `uploadPage`, `wireUpload`, `renderBatch`, `wireTheme`, the name field, styles), `app/server.py` (`lines` per report, `at` per photo), `app/test_upload_page.py` (new, 10 tests), `app/test_auth.py` (+2), `app/test_dashboard.py` (one check moved: the Upload page no longer shows the summary lines). Tests: `app/` 320 → 332 OK, `tests/` 214 OK. Screenshots (light and dark: empty, after the Zeemeeuw kit, after a re-upload) went to Tasnim.
+
+**Open for Ivan:** the kit's photos all say "No sample found" on a new project, because no samples are registered yet; that is correct, but a hint like "register the samples first" could help later.
+
+## 2026-12-14: Project details (was "Intake"): a calmer form, proposals, and a Danger zone (Tasnim's review, Ivan: to review)
+
+**Name.** The tab and the page are now called **Project details** (the dashboard row already was). The page address stays `#/p/…/intake`, so nothing saved or bookmarked changes. The docs (`docs/report/06-how-james-works.md`, `docs/glossary.md`) use the app's names: "Project details" and "Source records"; the glossary keeps the old names once ("formerly Intake", "formerly Bronbladen").
+
+**Form.** No more "in the report" under every field: one line under the title ("Everything here appears on the title page of the report, unless marked 'not in the report'") and a small "not in the report" mark on the 8 fields that are not: contact person, reason, scope, planned work, survey type, yard (built), operator, dates at this location. Survey date is not marked (it stands in for Survey period when that is empty), nor are Yard / terminal, Quay / berth and Dock (they are part of the report's "Survey Location" line). The form is one wide panel, lined up with the tabs. (Tried and dropped after Tasnim looked at them: one 720 px column, left-aligned and then centred, and two columns side by side.) Short fields share a row (IMO number, Flag, Year built), addresses get a full row; labels in sentence case. An empty report field says "Missing" in amber under itself; the summary at the top ("4 report fields missing", from the same `intakeStatus()` as the dashboard) is a link to the first one and opens its fold. Each fold says what is in it ("More: contact person, reason for the survey, scope, planned work") and opens by itself when it holds a missing report field (none does today; the rule is there for when a field moves).
+
+**Saving.** A save bar sticks to the bottom of the screen as soon as a field differs from what is saved: "Unsaved changes · Discard · Save" (dark primary button). After saving it says "Saved" for 3 seconds. Closing the tab with unsaved changes asks first (the browser's own question); going to another page in James asks first too, and says the text stays as a draft until the tab is closed (the existing draft keeping still works).
+
+**Proposals (never filled in silently).** The server works them out in one place, `intake_proposals()` in `server.py`, and sends them with the page data; only for empty fields. Flag from the vessel type ("General cargo · NL" → Flag NL, Vessel type General cargo, with the same `split_vessel_type` the report already used). Port and country from the old one-line survey location ("Shipyard, Rotterdam" → Port Rotterdam, Country Netherlands); the rest of the text is proposed as Yard / terminal, because the report's Survey Location is rebuilt from the parts when they are saved, and "Shipyard" would otherwise be lost. A country is only proposed for a port in a short list (11 Dutch, 7 Belgian, 6 German ports) or when the text names the country; for any other port only the port is proposed, because a guessed country would look convincing and could be wrong. "Use" only fills the fields; nothing is stored until Save. Checked in the browser: before Save the database still held "General cargo · NL" / "Shipyard, Rotterdam"; after Save "General cargo" / "Shipyard, Rotterdam, Netherlands", logged under the login name.
+
+**Delete project.** Tasnim asked whether delete could go on the dashboard instead; it stays here: the dashboard is the daily work screen, where a destructive button sits in the path of fast clicks, and the "⋯" menu already reaches it from every page. A "⋯" menu next to the project selector (Project details · Delete project…) on every project page. At the bottom of Project details a Danger zone, set apart from the form (more space and a line above it, the heading "Danger zone" in red with a warning sign above the box, not inside it), in a box with a thin red border and no fill: "Delete project J-26-014", one line with the real counts from the existing delete preview (counts that are 0 are left out; "and all decisions" when there are any), "This can't be undone." in bold on its own line, and the signed report by name if there is one (the preview now also returns `signed`). The button is the red-text outline style. The dialog itself is unchanged (typed project number, preview list).
+
+**Files.** `app/static/index.html` (field list with widths, `NOT_IN_REPORT`, `foldWords`, `dangerText`, `intakePage`, `wireIntake`, the project menu, the leave check, styles), `app/server.py` (`split_site`, `intake_proposals`, `intake_proposals` in the view, `signed` in the delete preview), `app/test_project_details.py` (new, 19 tests), `app/test_dashboard.py` (one check: the page uses `intakeStatus()`), `docs/report/06-how-james-works.md`, `docs/glossary.md`. Tests: `app/` 332 → 351 OK, `tests/` 214 OK. Screenshots (light and dark) went to Tasnim.
+
+**Open for Ivan:** the delete dialog's list says "1 lab reports" (the server's preview text, older than this change); a small grammar fix.
+
+## 2026-12-16: Photo name with an unregistered code gets an honest reason (Tasnim, Ivan: to review)
+
+**Why.** After the meeting with Rolf (photo naming, `docs/rolf-open-questions-16dec.md`). A photo called `CR6-3.1.jpg`, where CR6-3 is not registered yet, got the reason "no sample or source code in the file name". That is wrong: the code is there, it is just not in the register, and the inspector could not see what to fix.
+
+**What.** `app/photos.py`: `propose()` now says "CR6-3 is in the file name but not in the register: register the sample first" when the name holds a code with an RVL sample prefix (`PREFIX_GROUP` in `app/ihm.py`) that is not registered. New helper `unregistered_code()`. Still **no link** (safety rule 2): only the message changes. Camera names (`IMG_4471`), unknown prefixes (`MI02`) and source numbers keep the old reason. A name with a registered source still proposes that source, as before.
+
+**Tests.** 2 new tests in `app/test_photos.py` (CR6-3.1, CH6-03, M12, ZM-4 named; IMG_4471, overview, MI02, B9 keep the plain reason). `app/` 351 → 353 OK, `tests/` 214 OK.
+
+**Not built (waits for a separate go):** the grey proposal "Register sample CR6-3?" that opens the new-sample form filled in; nothing would be saved until the inspector saves. This also answers the earlier open point "the kit's photos all say No sample found … a hint like register the samples first could help later".
+
+**Note: CLAUDE.md is out of date on `ZM`.** CLAUDE.md says `ZM` is unknown, but the code reads it as zware metalen (`ALIASES` in `ai/james_ai/linker.py`: `ZM` → `HM`). We follow the code; Rolf is asked to confirm (question 25 in `docs/questions-rolf-joris.md`). Tasnim updates CLAUDE.md after Rolf confirms.
+
+## 2026-12-16: Survey period and Survey date from a calendar (Tasnim, Ivan: to review)
+
+**Why.** Tasnim asked to pick the survey dates from a calendar instead of typing them: fewer typos, one format.
+
+**What.** On Project details and New project, "Survey period" shows two date pickers (From, To; leave To empty for one day) and "Survey date" one. They are the browser's own `<input type="date">`, no library. "To" cannot be before "From" (`min`).
+
+**Nothing changes on the server, in the database or in the report.** The page turns the dates into the same text as before and keeps it in the hidden field `in-survey_period` / `in-survey_date`, which is what is saved: "1–2 Dec 2026", "28 Nov – 2 Dec 2026", "30 Dec 2026 – 2 Jan 2027", or "1 Dec 2026". Older saved text ("6–7 Oct 2026", "1–2 December 2026", "2026-10-06") is read back into the calendars. Text that is not a real date ("week 48", "31 Feb 2026") is never guessed: it stays saved, and the page says "Saved as text: … Pick dates to replace it." The "Missing" link jumps to the first date picker.
+
+**Files.** `app/static/index.html` (`DATE_FIELDS`, `parseDay`, `periodText`, `periodDates`, `dateField` in `intakePage`, the date listener in `wireIntake`, the jump to a missing field, `.date-pair` styles), `app/test_project_details.py` (7 new tests, class `Calendars`).
+
+**Tests.** `app/` 353 → 360 OK, `tests/` 214 OK. Checked in a test James on port 8001 (light and dark): the demo's "6–7 Oct 2026" opens as 6 Oct to 7 Oct; picking 28 Nov and 2 Dec showed the save bar, and Save stored "28 Nov – 2 Dec 2026" and Survey date "28 Nov 2026" in the database.
+
+**Note.** How a date looks inside the picker (10/06/2026 or 06-10-2026) follows the browser's language setting; the saved text is always "6 Oct 2026".
+
+## 2026-12-16: First measurement on Mistral Small (Scaleway, EU) with prompt v2_rules
+
+**Why.** Until now every prompt was measured on Groq (`gpt-oss-20b`, US). Since 30 Nov the app uses Scaleway's `mistral-small-3.2-24b-instruct-2506` (Paris), which had not been measured on our test sets.
+
+**How.** Run on the server, where the key lives (it was never copied or shown): `compare --provider scaleway --prompt v2_rules --save` on dev, dev2, dev3 and dev4. Fictional data only; hold-out not used. The run files are in `ai/runs/20261216T2140*` (commit shows "?" because the server has no git folder).
+
+**Result (correct / wrong / abstained_ok / abstained_missed, 45 lines):**
+
+| Set | Rules | AI alone | Hybrid |
+|---|---|---|---|
+| dev | 8/0/2/2 | 9/0/2/1 | **9/0/2/1** |
+| dev2 | 8/0/2/1 | 9/1/1/0 | 8/0/2/1 |
+| dev3 | 8/0/2/0 | 8/0/2/0 | 8/0/2/0 |
+| dev4 | 8/1/2/1 | 8/1/2/1 | 7/**2**/1/2 |
+| **Total** | **32/1** | 34/2 | **32/2** |
+
+- **The AI added one correct link** the rules missed: d10, the Dutch line with the typo `S-0 4` → S-04.
+- **It also added one wrong link:** g6, `PCB-01` → SS-1. `PCB` is not an RVL prefix (provisional "no link" until Rolf answers question 15/16); the AI guessed the PCB swipe sample. The same mistake as Groq made on 14 Nov.
+- g5 (`ZM-03` → HM-3): the rules were right, the AI said no link, so the hybrid made it "no link" (disagreement). Safe, but a missed link.
+- **Overall:** on these 45 lines the hybrid is not better than the rules alone (same 32 correct, one wrong link more). AI value over the rules is **still not shown**; this is a valid finding (CLAUDE.md, Known limits).
+- **Cost:** 45 calls, 33,376 tokens in, 2,525 out, **€0.0059** for 45 lines (about €0.013 per 100 lines), within the free tier.
+
+**Next.** (1) A rule in code: a code whose prefix is not an RVL prefix (like `PCB`) never goes to the AI, so g6 cannot happen whatever the prompt. (2) Measure v3_rules_order on Mistral. (3) Only then the hold-out set, once.
+
+**Found on the server (16 Dec):** `JAMES_PROMPT` is not set in `/etc/james.env`, so the live app uses **v1_baseline**, the version with the most wrong links on Groq. The one live AI call today (20:52 UTC, 602 tokens in, €0.00023) used v1. **Done (16 Dec, with Tasnim's OK):** `JAMES_PROMPT=v2_rules` added to `/etc/james.env` (backup of the old file in `/root/`, root only), James restarted, running, no errors. Also, with debug mode on, the Lab results note still says "hand-written stand-in answers, no real AI yet" when Scaleway is used (`app/server.py`, `ai_note`): Ivan: to review.
+
+## 2026-12-16: Report language menu says "Dutch" (Tasnim, Ivan: to review)
+
+**Why.** The menu said "English / Nederlands": the rest of the app is in English, so the Dutch option is now named in English too. (Nederlands is the Dutch word for the language; the country is Nederland.)
+**What.** `app/static/index.html`, the Report language menu on the Report page: "Nederlands" → "Dutch". The value stays `nl`, so the export does not change.
+
+## 2026-12-16: The two-table lab layout reads "Certificaat:" at the top (Tasnim's OK, Ivan: to review)
+
+**Why.** In the Zeemeeuw demo the inspector typed the certificate number 8 times, once per line. The linker already gives a report-wide certificate to every line (since 8 Dec), but the reader of our lab's two-table layout only passed on report number, project, date and "replaces"; a certificate line at the top was skipped.
+**What.**
+- `james/extract.py` (`_two_table_layout`): a line at the top that says exactly `Certificaat:`, `Certificaatnummer:`, `Certificate:`, `Certificate no.:` or `Certificate number:` becomes the header line `Certificate: …`. Nothing else is guessed.
+- A certificate column in the table still wins (unchanged, `parse_report`).
+- `ai/james_ai/make_lab_pdf.py`: optional `certificate=`; without it the PDFs stay as before (dev4 unchanged).
+- The Zeemeeuw kit report now says "Certificaat: L-26-9001" and has 9 lines (MM-9, never registered, for the no-link demo; the separate L-26-9002 is removed).
+**Tests.** 2 new in `tests/test_extract_two_tables.py` (three spellings fill every line; no certificate line fills nothing). `tests/` 214 → 216 OK, `app/` 360 OK. Checked with the kit: all 9 lines get L-26-9001.
+
+## 2026-12-16: "No match" is red on Lab results (Tasnim, Ivan: to review)
+
+**Why.** "No match" and "Needs check" had the same amber label, so a line without any sample looked like a line that only needs a second look.
+**What.** `app/static/index.html`: the "No match" label is red (`--bad` on `--bad-soft`, also in the lab table text), and its card gets a thin red edge on the left (`.prop[data-status="no_match"]`). "Needs check" stays amber. The words stay "No match": it is the safe answer, not an error.
+**Tests.** 2 new in `app/test_lab_page.py` (class `NoMatchIsRed`). `app/` 360 → 362 OK, `tests/` 216 OK. Checked with the Zeemeeuw kit in light and dark (MM-9).
+
+**Planned after the presentation (Tasnim, 16 Dec): a Dutch → English word list for descriptions.** Every Zeemeeuw line says "Needs check" because the lab describes in Dutch ("Uitlaatleiding machinekamer, isolatie") and the register is in English ("Engine room, exhaust pipe · Insulation"): the code matches, the words do not. A small word list in the linker (isolatie → insulation, machinekamer → engine room, …) would let most of these become "certain". It changes how the linker scores, so it is measured on every dev set first: no new wrong links allowed. Item 4 in `docs/report/06-how-james-works.md`, section 5.

@@ -46,7 +46,10 @@ CREATE TABLE lab_report (
     source_sha256 TEXT,                 -- evidence: fingerprint of the exact file or text
     read_method TEXT,                   -- evidence: text layer, OCR, mixed, or pasted
     linker_version TEXT,                -- evidence: fingerprint of the linker code that proposed
-    prompt_version TEXT                 -- evidence: prompt used by the AI step, if any
+    prompt_version TEXT,                -- evidence: prompt used by the AI step, if any
+    removed_at  TEXT,                   -- soft removal: hidden everywhere, kept with its lines and decisions
+    removed_by  TEXT,                   --   until the whole project is deleted (13 Dec 2026)
+    removed_reason TEXT
 );
 
 CREATE TABLE lab_row (
@@ -137,6 +140,17 @@ CREATE TABLE source (
     assessment  TEXT,                   -- confirmed, not hazardous, PCHM, not accessible
     conclusion  TEXT,
     drawing     TEXT,
+    -- Fields of the Source Record in Rolf's sample report (R4). Empty = James proposes a value from the data.
+    application TEXT,                   -- the title: "Source 07 – <application>"
+    ihm_part    TEXT,                   -- I-1, I-2 or I-3
+    ihm_reference TEXT,                 -- e.g. "EU Annex I – Asbestos", "EU SRR Annex II | IMO Table B-3"
+    hazardous_material TEXT,
+    identification_method TEXT,         -- e.g. "Material sampling and laboratory analysis"
+    identification_status TEXT,         -- e.g. "Confirmed by laboratory analysis", "PCHM"
+    accessibility TEXT,                 -- Accessible, Partially accessible, Inaccessible
+    visual_reference TEXT,              -- a source identified without a lab sample: e.g. "V01 – No sample taken"
+    reporting_limit TEXT,
+    photo_note  TEXT,                   -- why there are no photos, e.g. "No photographs available due to restricted access."
     updated_by  TEXT,
     updated_at  TEXT,
     PRIMARY KEY (object_id, source_no)
@@ -209,4 +223,18 @@ CREATE TABLE desk_finding (
     sort_order  INTEGER,
     updated_by  TEXT,
     updated_at  TEXT
+);
+
+-- One line per deleted project (13 Dec 2026), kept outside the project so it survives the delete.
+-- Only: the project number, who, when, counts and whether it had a signed report. object_id is the deleted
+-- project's internal number: a window that still has it open is told who deleted it, and the number is never
+-- given to a new project.
+CREATE TABLE deletion_log (
+    id          INTEGER PRIMARY KEY,
+    object_id   INTEGER NOT NULL,
+    project     TEXT NOT NULL,
+    deleted_by  TEXT NOT NULL,
+    deleted_at  TEXT NOT NULL,
+    counts      TEXT NOT NULL,          -- JSON: samples, sources, photos, documents, lab reports, decisions
+    had_signed  INTEGER NOT NULL        -- 1 if the project had a signed report
 );

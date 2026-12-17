@@ -6,7 +6,7 @@
 
 The repository describes a local end-to-end prototype with project/sample registration, pasted-text and PDF intake, a PDF text/OCR extraction path, a rule-based linker, a hybrid linking pipeline, an AI client interface with replay/stand-in answers, human decisions and audit history, draft IHM sections, and ODT export. The app README and `docs/what-we-built.md` provide the feature-level record.
 
-The Groq client has now been added, but no live result has been recorded. Approved real-report processing, field-level OCR confidence/review, broad lab-layout support, hosted pilot controls and operational support remain unbuilt or unvalidated.
+Update 30 November: live runs on Groq were recorded from 8 to 16 November; the team has since switched to Scaleway (EU), where no live run is recorded yet. Approved real-report processing, field-level OCR confidence/review, broad lab-layout support, hosted pilot controls and operational support remain unbuilt or unvalidated.
 
 ## 4.2 Existing quantitative evidence
 
@@ -43,7 +43,7 @@ Targets recorded in `docs/context.md` include K1 ≥95%, K2 ≥98% and zero sile
 
 - No approved representative real lab reports have been evaluated.
 - OCR field-level accuracy and field-level uncertainty are not established.
-- The optional Groq client has not yet been evaluated; recorded stand-ins are not model output.
+- The Scaleway client has not yet been evaluated on the test sets; recorded stand-ins are not model output.
 - Manual processing-time baseline and user usability results are missing.
 - Thresholds, code notation, report conventions and sign-off roles still require RVL confirmation.
 - Hosted security, privacy, reliability and recovery have not been validated.

@@ -14,11 +14,12 @@ from ai.james_ai.linker import parse_report
 GRID = TableStyle([("GRID", (0, 0), (-1, -1), 0.5, "black"), ("VALIGN", (0, 0), (-1, -1), "TOP")])
 
 
-def make_two_table_pdf(path: str, replaces: bool = False) -> None:
+def make_two_table_pdf(path: str, replaces: bool = False, certificate: str = "") -> None:
     st = getSampleStyleSheet()["Normal"]
     parts = [Paragraph("Analyserapport: 99.0001/ T-ABC-1/ v2.0", st),
              Paragraph("Datum rapportage : 01 januari 2099", st),
              Paragraph("Uw referentie : Project 99-TEST | Demo bridge", st),
+             *([Paragraph(certificate, st)] if certificate else []),
              Spacer(1, 12)]
     overview = [["ID", "Uw referentie", "Ontvangst\nMonstername", "Analysemethode(s)\nDatum analyse - analist"],
                 ["T-ABC-1\n001", "HM-1\nLocatie: Demo railing. Kleur: groen", "01-01-2099\nOpdrachtgever",
@@ -93,6 +94,18 @@ class TwoTableLayout(unittest.TestCase):
         ex, head, _ = self.read(make_two_table_pdf, replaces=True)
         self.assertEqual(head["replaces"], "99.0001/T-ABC-1/v1.0")
         self.assertTrue(any("replaces" in n for n in ex.notes))
+
+    def test_a_certificate_at_the_top_goes_to_every_line(self):
+        for label in ("Certificaat: CERT-99-001", "Certificate number: CERT-99-001", "certificaatnummer : CERT-99-001"):
+            with self.subTest(label=label):
+                _, head, rows = self.read(make_two_table_pdf, certificate=label)
+                self.assertEqual(head["certificate"], "CERT-99-001")
+                self.assertEqual({r.extra.get("certificate") for r in rows}, {"CERT-99-001"})
+
+    def test_without_a_certificate_line_nothing_is_filled_in(self):
+        _, head, rows = self.read(make_two_table_pdf)
+        self.assertNotIn("certificate", head)
+        self.assertFalse(any((r.extra or {}).get("certificate") for r in rows))
 
     def test_unit_from_header_and_remark_letter_are_kept(self):
         ex, _, rows = self.read(make_single_value_pdf)

@@ -20,7 +20,7 @@ Four design decisions frame the prompt:
 ## 11.2 Method
 
 - **Test data:** 45 fictional lab lines in four sets (dev to dev4) covering simple codes, typed codes, RVL's standard notation with older notations, and the two-table lab layout. A hold-out set of 9 lines is not used for tuning.
-- **Model:** Groq `openai/gpt-oss-20b`, chosen after comparing it with `openai/gpt-oss-120b` (section 11.3). Fictional data only; RVL has not yet approved a provider for real data.
+- **Model:** the runs in this chapter used `openai/gpt-oss-20b` on Groq, chosen after comparing it with `openai/gpt-oss-120b` (section 11.3). Since 30 November the team uses Scaleway Generative APIs (EU) instead, so the data stays in the EU; prompt v3 still has to be run there. Fictional data only; RVL has not yet approved a provider for real data.
 - **Comparison:** three variants per run: rules only, AI only, and the hybrid that James actually uses.
 - **Rule for prompt changes:** every change answers a mistake measured in the previous version, and the rules are written in general terms, without naming test cases, so the prompt is not tuned to the test.
 

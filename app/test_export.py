@@ -9,6 +9,7 @@ import io
 import re
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -84,15 +85,22 @@ SECTION_2_2 = ('<text:h text:outline-level="2">2.2 Results Client/Manager Consul
 CONTENT = (f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}>{AUTOMATIC_STYLES}<office:body><office:text>'
            + table("p", row("Project Number", ph("projectnumber")), row("Vessel Name", ph("vesselname")),
                    row("Report Status", ph("reportstatus")))
+           + '<text:h text:outline-level="1">Summary</text:h><text:p text:style-name="P3">RVL standard summary text.</text:p>'
            + SECTION_2_2
            + table("i1", row("No.", "Application of Paint", "Name of Paints"), row(ph("no"), ph("application"), ph("paintname")))
            + table("i2", row("No.", "Name of Equipment"), row(ph("no"), ph("equipment")))
            + table("i3", row("No.", "Structural Component"), row(ph("no"), ph("component")))
            + "".join(section(f"2.3.{n}", "sampleno" if n == 1 else "sample_number") for n in range(1, 8))
            + table("lim", row("No.", "Restriction"), row(ph("restriction_number"), ph("restriction_reason")))
+           + '<text:h text:outline-level="3">Table 15: Part I of the IHM</text:h>'
            + table("t15", row("Hazardous Material", "Quantity", "Unit", "IHM Table"),
                    row("A-1 Asbestos", ph("quantity"), ph("unit"), "A"), row("A-2 Polychlorinated Biphenyls (PCB)", ph("quantity"), ph("unit"), "A"))
+           + table("t16", row("Hazardous Material", "Quantity", "Unit", "IHM Table"),
+                   row("B-1 Lead", ph("quantity"), ph("unit"), "B"), row("B-2 Mercury", ph("quantity"), ph("unit"), "B"),
+                   row("B-3 Other", ph("quantity"), ph("unit"), "B"))
            + f"<text:p>Survey Findings:{ph('surveyfindings')}</text:p>"
+           + '<text:h text:outline-level="1">Appendix A – Drawings</text:h>'
+           + '<text:h text:outline-level="1">Appendix B – Laboratory Certificates</text:h>'
            + '<text:h text:outline-level="1">Appendix C – Desk Research</text:h><text:p text:style-name="P9">Fixed appendix text.</text:p>'
            + "</office:text></office:body></office:document-content>")
 
@@ -173,7 +181,24 @@ class ExportTests(unittest.TestCase):
         data, name = self.s.export(self.rid)
         x = self.content(data)
         self.assertEqual(re.findall(r"&lt;[a-z_]+&gt;", x), [])
-        self.assertTrue(name.endswith("_DRAFT.odt"))
+        self.assertTrue(name.endswith("_DRAFT_EN.odt"))
+        text = re.sub(r"<[^>]+>", "", x)
+        # Rolf's layout (the default): Table 16 has one row per source, with the Table B line in the last column
+        self.assertIn("Lead – Railing", text)
+        self.assertIn("B-3", text)
+        self.assertIn("Source 01 – Exhaust pipe", text)
+        for no in ("2.3.8 Anti-fouling Systems", "2.3.14 Per- and Polyfluoroalkyl", "2.3.15 Refrigerants"):
+            self.assertIn(no, text)                                         # R7: Rolf's 15 groups
+        ET.fromstring(x)                                                    # still well-formed XML
+
+    @unittest.skipUnless(template_path().is_file(), "RVL's IHM template is not on this computer")
+    def test_real_template_old_layout(self):
+        """With source_layout 'template' the export is the same as before R5."""
+        old = {"source_layout": "template", "vessel_rows": True, "desk_findings_table": True,
+               "appendix_c_list": True, "summary_paragraph": True}
+        with mock.patch("app.export_odt.report_options", return_value=old):
+            x = self.content(self.s.export(self.rid)[0])
+        self.assertEqual(re.findall(r"&lt;[a-z_]+&gt;", x), [])
         self.assertIn("B3 Lead (100 mg/kg) – Paint", re.sub(r"<[^>]+>", "", x))
 
 

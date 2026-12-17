@@ -38,7 +38,7 @@ class Bronbladen(unittest.TestCase):
 
     def test_every_demo_source_in_group_order(self):
         bbs = self.s.view(None, self.oid)["bronbladen"]
-        self.assertEqual([b["no"] for b in bbs], ["B01", "B02", "B03", "B04", "B10", "B05", "B06", "B09", "B08", "B07"])
+        self.assertEqual([b["no"] for b in bbs], ["B01", "B02", "B03", "B04", "B10", "B05", "B06", "B09", "B08", "B07", "B11"])
         self.assertEqual([b["group"] for b in bbs][:5], ["asbestos"] * 5)
         b01 = bbs[0]
         self.assertEqual([x["code"] for x in b01["samples"]], ["MM-1"])
@@ -96,7 +96,9 @@ class Bronbladen(unittest.TestCase):
         self.assertEqual(self.bb("B10")["status"], "not_accessible")    # MM-5: no access, PCHM
         self.photo("PBS-2 F-057 window.jpg")
         self.s.decide(self.rid, self.idx("PBS-2"), "approve", BY, None, "")
-        self.assertEqual(self.bb("B09")["status"], "complete")
+        # PBS-2's only result is "< 2 mg/kg": below the threshold, so this source is not hazardous (R4)
+        self.assertEqual(self.bb("B09")["status"], "not_hazardous")
+        self.assertEqual(self.bb("B09")["kind"], "negative")
         self.s.update_source(self.oid, "B09", {"assessment": "not accessible"}, BY)
         self.assertEqual(self.bb("B09")["status"], "not_accessible")
 
@@ -115,11 +117,12 @@ class Bronbladen(unittest.TestCase):
         self.s.add_sample({"code": "PBS-3", "location": "Bridge", "material": "Kit"}, BY, self.oid)
         pid = self.s.upload_photo(self.oid, "overview bridge.jpg", jpeg("gray"), BY)["id"]
         no = self.s.new_source(self.oid, "pcb", ["PBS-3"], [pid], BY)
-        self.assertEqual(no, "B11")
-        b = self.bb("B11")
+        self.assertEqual(no, "B12")                                     # B11 is the demo's source without a sample
+        b = self.bb("B12")
         self.assertEqual((b["group"], [x["code"] for x in b["samples"]], [p["id"] for p in b["photos"]]), ("pcb", ["PBS-3"], [pid]))
+        self.assertEqual(b["display_no"], "12")                         # shown as Rolf numbers sources
         actions = [(e["code"], e["action"]) for e in self.s.store.register_log(self.oid)]
-        self.assertIn(("B11", "source added"), actions)
+        self.assertIn(("B12", "source added"), actions)
         with self.assertRaisesRegex(ValueError, "already belongs to source"):
             self.s.new_source(self.oid, "pcb", ["PBS-1"], [], BY)
 

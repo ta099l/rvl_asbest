@@ -197,4 +197,4 @@ Priority: **Must** · Requirements: FR-31, NFR-09
 
 As the product owner, I want a shared copy that only team members can open, so that the team, the coach and RVL can try it safely.
 
-**Status:** Done (hosting on Render with a persistent disk; fictional data only).
+**Status:** Login done. Hosting moves to a Scaleway server in Amsterdam (EU); guide and scripts are ready. Fictional data only.

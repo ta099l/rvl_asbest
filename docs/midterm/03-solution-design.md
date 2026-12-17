@@ -33,7 +33,7 @@ flowchart LR
   DEC --> DRAFT[Draft IHM report / ODT export]
 ```
 
-The diagram reflects code paths and documentation. OCR availability depends on local `tesseract` and `pdftoppm`; hosted deployment would need those dependencies installed and maintained. Replay is the default AI client; an optional Groq client has been added for fictional-data evaluation, but no live model result is yet recorded.
+The diagram reflects code paths and documentation. OCR availability depends on local `tesseract` and `pdftoppm`; hosted deployment would need those dependencies installed and maintained. Replay is the default AI client. Update 30 November: the live client is now Scaleway Generative APIs (EU), with a daily and per-minute spending guard; the Groq client used for the fictional-data runs of 8 to 16 November stays only to repeat those runs.
 
 ## 3.3 Component responsibilities
 
@@ -57,9 +57,9 @@ The extractor first tries the PDF text layer. A page with too few extracted word
 
 ## 3.6 AI linking design and limits
 
-The app sends a structured request containing the register and lab rows. The response must return one proposal per row, with a registered code or `null`, confidence and a short reason. The response validator checks the contract; broken output is rejected safely. Rules settle high-confidence matches and safety conflicts before the AI step. If rules and AI disagree, the hybrid can abstain. Groq is available only when explicitly selected; real report data remains gated on RVL approval.
+The app sends a structured request containing the register and lab rows. The response must return one proposal per row, with a registered code or `null`, confidence and a short reason. The response validator checks the contract; broken output is rejected safely. Rules settle high-confidence matches and safety conflicts before the AI step. If rules and AI disagree, the hybrid can abstain. A live provider (Scaleway, or Groq for old runs) is used only when explicitly selected; real report data remains gated on RVL approval.
 
-The model is neither trained by this project nor allowed to sign off findings. AI-only links cannot label themselves high confidence; the hybrid caps them at medium. Prompt iterations and replay comparisons are recorded as experimentation; Groq's task accuracy still needs measurement.
+The model is neither trained by this project nor allowed to sign off findings. AI-only links cannot label themselves high confidence; the hybrid caps them at medium. Prompt iterations and replay comparisons are recorded as experimentation. Task accuracy was measured on Groq in November (Chapter 11) and still has to be measured on Scaleway.
 
 ## 3.7 Deployment boundary
 

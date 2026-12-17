@@ -25,6 +25,7 @@ import hashlib
 import binascii
 import json
 import os
+import shutil
 import re
 import sys
 import tempfile
@@ -41,7 +42,7 @@ if str(ROOT) not in sys.path:
 
 from ai.james_ai.ai_step import ReplayClient            # noqa: E402
 from ai.james_ai.contract import ContractError          # noqa: E402
-from app import export_odt, fieldnote, photos, speech, uploads   # noqa: E402
+from app import export_odt, fieldnote, photos, source_record, speech, uploads   # noqa: E402
 from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # noqa: E402
 from app.demo_data import SHIP                          # noqa: E402
 from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
@@ -49,8 +50,11 @@ from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, fin
                      sum_quantities, table_line)
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
+from app import line_review                             # noqa: E402
 from james.store import (ASSESSMENTS, DOCUMENT_KINDS, EDITABLE, HM_PRESENT, LOCATION_PARTS, OBJECT_FIELDS,  # noqa: E402
-                         PROJECT_INFO, ROW_TABLES, SOURCE_PHOTO_ACTIONS, Store)
+                         PROJECT_INFO, ROW_TABLES, SOURCE_FIELDS, SOURCE_PHOTO_ACTIONS, Store)
+# The Source Record fields of Rolf's sample report (R4), sent to the bronbladen page as they are stored.
+RECORD_FIELDS = SOURCE_FIELDS[SOURCE_FIELDS.index("application"):]
 
 STATIC = Path(__file__).resolve().parent / "static"
 # The condition values of a source, in one place (to confirm with Rolf).
@@ -82,6 +86,60 @@ def _one_letter_apart(a: str, b: str) -> bool:
     return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
 
 
+def split_vessel_type(kind: str, flag: str = "") -> tuple:
+    """Older projects (and the demo) wrote the flag into the type: 'General cargo · NL'. Rolf's report keeps
+    Vessel Type for the type only. Returns (type, flag); a flag stored on its own always wins."""
+    kind = (kind or "").strip()
+    m = re.match(r"^(.*\S)\s*·\s*([A-Z]{2,3})$", kind)
+    if m:
+        return m.group(1), (flag or m.group(2))
+    return kind, flag or ""
+
+
+# Proposals for the Project details page (14 Dec 2026). A country is only proposed when the port is in this short
+# list or the text names the country itself: a guessed country would look convincing and could be wrong.
+COUNTRY_NAMES = {"nl": "Netherlands", "netherlands": "Netherlands", "the netherlands": "Netherlands", "nederland": "Netherlands",
+                 "be": "Belgium", "belgium": "Belgium", "belgië": "Belgium", "belgie": "Belgium",
+                 "de": "Germany", "germany": "Germany", "duitsland": "Germany"}
+PORT_COUNTRY = {**{p: "Netherlands" for p in ("rotterdam", "amsterdam", "harlingen", "den helder", "vlissingen", "ijmuiden",
+                                              "delfzijl", "eemshaven", "dordrecht", "moerdijk", "terneuzen")},
+                **{p: "Belgium" for p in ("antwerp", "antwerpen", "ghent", "gent", "zeebrugge", "ostend", "oostende")},
+                **{p: "Germany" for p in ("hamburg", "bremerhaven", "bremen", "emden", "wilhelmshaven", "kiel")}}
+
+
+def split_site(site: str) -> dict:
+    """The old one-line survey location ('Shipyard, Rotterdam') in parts: the last part is the port (or the
+    country, then the part before it is the port); what is left goes to Yard / terminal, so nothing of the
+    old text is lost when the location is saved in parts. {} when there is no port to propose."""
+    parts = [p.strip() for p in (site or "").split(",") if p.strip()]
+    country = COUNTRY_NAMES.get(parts[-1].lower(), "") if parts else ""
+    if country:
+        parts = parts[:-1]
+    if not parts:
+        return {}
+    port = parts[-1]
+    out = {"loc_port": port, "loc_country": country or PORT_COUNTRY.get(port.lower(), "")}
+    if parts[:-1]:
+        out["loc_yard"] = ", ".join(parts[:-1])
+    return {k: v for k, v in out.items() if v}
+
+
+def intake_proposals(obj: dict, info: dict) -> list:
+    """Grey proposals on Project details; nothing is stored until the inspector presses Use and then Save.
+    Only for empty fields, so a value the inspector typed is never questioned."""
+    out = []
+    kind, flag = split_vessel_type(obj.get("kind") or "")
+    if flag and not (info.get("flag") or "").strip():
+        out.append({"id": "flag", "fields": {"flag": flag, "kind": kind},
+                    "why": f"From the vessel type “{obj.get('kind')}”"})
+    site = (obj.get("site") or "").strip()
+    if site and not any((info.get(k) or "").strip() for k in LOCATION_PARTS):
+        parts = split_site(site)
+        if parts:
+            out.append({"id": "location", "fields": parts, "why": f"From the old survey location “{site}”"})
+    return out
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -93,6 +151,10 @@ def norm(code: str) -> str:
 def minutes_between(a: str, b: str) -> float:
     fmt = "%Y-%m-%d %H:%M:%S"
     return round((datetime.strptime(b, fmt) - datetime.strptime(a, fmt)).total_seconds() / 60, 1)
+
+
+class ProjectDeleted(ValueError):
+    """The request names a project that was deleted (by another inspector, in another window)."""
 
 
 class Service:
@@ -118,12 +180,7 @@ class Service:
             # A database file (--db) keeps the demo ship between runs: reuse it instead of adding a copy each start.
             known = next((o["id"] for o in self.store.objects()
                           if (o["name"], o["ref"], o["project"]) == (SHIP["name"], SHIP["ref"], SHIP["project"])), None)
-            self.object_id = known or self.store.add_object(SHIP["name"], SHIP["kind"], SHIP["ref"], SHIP["site"],
-                                                            SHIP["project"], SHIP["samples"], SHIP.get("survey_date", ""),
-                                                            SHIP.get("info"))
-            if known is None:
-                for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
-                    self.store.update_source(self.object_id, no, fields, "James (demo data)")
+            self.object_id = known or self._add_demo_ship()
             self.demo_object = self.object_id
             self.runs: Dict[int, HybridRun] = {}
             self.read_at: Dict[int, str] = {}                 # report id -> when the agent last read it
@@ -143,6 +200,55 @@ class Service:
             if known is None:
                 self.load_demo("b1")
 
+    def _add_demo_ship(self) -> int:
+        oid = self.store.add_object(SHIP["name"], SHIP["kind"], SHIP["ref"], SHIP["site"], SHIP["project"],
+                                    SHIP["samples"], SHIP.get("survey_date", ""), SHIP.get("info"))
+        for no, fields in SHIP.get("sources", {}).items():     # the demo ship's bronbladen
+            if no not in self.store.sources(oid):               # a source identified without a sample
+                self.store.create_source(oid, no, fields.get("substance_group"), "James (demo data)")
+            self.store.update_source(oid, no, {k: v for k, v in fields.items() if k != "substance_group"},
+                                     "James (demo data)")
+        return oid
+
+    # ---------- deleting a whole project (13 Dec 2026) ----------
+    def project_delete_preview(self, object_id) -> dict:
+        with self.lock:
+            oid = self.oid(object_id)
+            obj = self.store.object(oid)
+            counts = self.store.project_counts(oid)
+            signed = self.store.signed_report(oid)
+            warnings = []
+            if signed is not None:
+                warnings.append(f"This project contains the signed report {signed['label']}. Keep the exported .odt "
+                                "first: after deleting, it cannot be made again.")
+            if len(self.store.objects()) == 1:
+                warnings.append("This is the last project: the demo ship is created again, so James always has a project.")
+            return {"project": obj["project"], "name": obj["name"], "counts": counts, "warnings": warnings,
+                    "signed": signed["label"] if signed is not None else None,      # the Danger zone names it
+                    "items": [f"{n} {k}" for k, n in counts.items() if n] +
+                             ["every photo, drawing and document file of this project", "the project log"]}
+
+    def delete_project(self, object_id, by: str, typed_project: str) -> str:
+        with self.lock:
+            oid = self.oid(object_id)
+            project = self.store.object(oid)["project"]
+            reports = self.store.delete_project(oid, by, typed_project)
+            for rid in reports:                                  # nothing of it stays in memory
+                self.runs.pop(rid, None)
+                self.read_at.pop(rid, None)
+                self.practice.pop(rid, None)
+            self.agent_log = [e for e in self.agent_log if e.get("report_id") not in reports]
+            for folder in (self.data_dir / "photos" / str(int(oid)), self.data_dir / "docs" / str(int(oid))):
+                if folder.resolve().parent.parent == self.data_dir.resolve() and folder.is_dir():
+                    shutil.rmtree(folder)
+            left = self.store.objects()
+            if not left:                                         # James always has a project
+                self.demo_object = self._add_demo_ship()
+                left = self.store.objects()
+            if self.object_id == oid:
+                self.object_id = left[-1]["id"]
+            return f"Project {project} deleted."
+
     def oid(self, object_id=None) -> int:
         """The project a request is about. The browser sends it with every request (from its URL), so two
         windows on two projects never affect each other. Without one, the last opened project is used:
@@ -154,6 +260,10 @@ class Service:
         except (TypeError, ValueError):
             raise ValueError("unknown project")
         if self.store.object(oid) is None:
+            gone = self.store.deletion_of(oid)
+            if gone is not None:
+                raise ProjectDeleted(f"This project ({gone['project']}) was deleted by {gone['deleted_by']} at "
+                                     f"{gone['deleted_at'][:16].replace('T', ' ')} (UTC).")
             raise ValueError("unknown project")
         return oid
 
@@ -478,8 +588,11 @@ class Service:
             self.store.sign(rid, by, view["open_items"])
             self.log(rid, f"Signed by {by.strip()} as Technical Responsible Person. Report status: Final.")
 
-    def export(self, rid: int):
-        """The report filled into RVL's IHM template: (bytes, file name). Practice reports are refused."""
+    def export(self, rid: int, lang: str = "en"):
+        """The report filled into RVL's IHM template, English (default) or Dutch: (bytes, file name).
+        Practice reports are refused."""
+        from app.report_lang import norm
+        lang = norm(lang)
         with self.lock:
             if self.store.db.execute("SELECT 1 FROM lab_report WHERE id=?", (rid,)).fetchone() is None:
                 raise ValueError("unknown report")
@@ -491,10 +604,12 @@ class Service:
                 view = dict(view, signed=None)
                 view["ihm"] = dict(view["ihm"], project=[(k, "Draft" if k == "Report Status" else v)
                                                         for k, v in view["ihm"]["project"]])
-            data = export_odt.export(view)
+            view = dict(view, source_model=self.source_model(self.report_object(rid)))
+            data = export_odt.export(view, lang=lang)
             project = re.sub(r"[^A-Za-z0-9-]+", "_", dict(view["ihm"]["project"])["Project Number"] or "project")
-            self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}).")
-            return data, f"IHM_{project}_{'final' if view['signed'] else 'DRAFT'}.odt"
+            self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}, "
+                          f"{'Dutch' if lang == 'nl' else 'English'}).")
+            return data, f"IHM_{project}_{'final' if view['signed'] else 'DRAFT'}_{lang.upper()}.odt"
 
     def save_history(self, rid: int, by: str) -> int:
         with self.lock:
@@ -638,16 +753,17 @@ class Service:
         for no, codes in by_source.items():
             n = sum(1 for r in rows if r["stored_name"] and (r["source_no"] == no or r["sample_code"] in codes))
             fix = {"page": "fieldwork", "photos": True, "group": group(codes[0]) if codes else None}
-            if n == 0:
+            if n == 0 and (sources[no]["photo_note"] or "").strip():
+                pass                                   # the bronblad says why there is no photo (Rolf's report does too)
+            elif n == 0:
                 add("source_no_photo", "error", f"Source {no} has no photo yet" + (f" ({', '.join(codes)})." if codes else "."), fix, source=no)
             elif n > 4:
-                add("source_too_many", "error", f"Source {no} has {n} photos; a bronblad holds at most 4. Unlink the extra ones.", fix, source=no)
+                add("source_too_many", "error", f"Source {no} has {n} photos; a source record holds at most 4. Unlink the extra ones.", fix, source=no)
         for s in reg:
             if not (s.source or "").strip():
                 add("sample_no_source", "error", f"Sample {s.id} has no source number.",
                     {"page": "fieldwork", "group": group(s.id), "sample": s.id})
-        reports = [r["id"] for r in self.store.db.execute("SELECT id FROM lab_report WHERE object_id=? ORDER BY id", (oid,))
-                   if not self.is_practice(r["id"])]
+        reports = [r["id"] for r in self.store.live_reports(oid) if not self.is_practice(r["id"])]
         approved, lines = set(), []
         for rid in reports:
             dec = self.store.current_decisions(rid)
@@ -792,6 +908,7 @@ class Service:
             out = self.add_document(oid, name, data, "ga_drawing", "filed", by)
             with self.lock:
                 self.store.remove_photo(oid, row["id"], by, f"moved to the drawings as {name}")
+                self.drop_file(oid, "photo", row["stored_name"])
             return out.get("message", "")
         if kind == "document":                                # drawing image -> photo
             with self.lock:
@@ -804,8 +921,132 @@ class Service:
             out = self.upload_photo(oid, row["original_name"] or "drawing.jpg", data, by)
             with self.lock:
                 self.store.remove_document(oid, row["id"], by, f"moved to the photos as photo {out.get('photo_no', '?')}")
+                self.drop_file(oid, "document", row["stored_name"])
             return out.get("message", "")
         raise ValueError("move a 'photo' or a 'document'")
+
+    # ---------- removing mistakes (13 Dec 2026): preview first, then remove with a name and a reason ----------
+    def drop_file(self, oid: int, kind: str, stored_name: Optional[str]) -> bool:
+        """Delete a stored file, but only when no row of this project still uses it (same name = same SHA-256)."""
+        if not stored_name:
+            return False
+        table = "photo" if kind == "photo" else "document"
+        if self.store.db.execute(f"SELECT 1 FROM {table} WHERE object_id=? AND stored_name=?", (oid, stored_name)).fetchone():
+            return False
+        paths = ([photos.photo_path(self.data_dir, oid, stored_name), photos.photo_path(self.data_dir, oid, stored_name, thumb=True)]
+                 if kind == "photo" else [uploads.document_path(self.data_dir, oid, stored_name)])
+        for path in paths:
+            path.unlink(missing_ok=True)
+        return True
+
+    def removal_preview(self, object_id, kind: str, item_id) -> dict:
+        """What exactly a removal takes away, or why it cannot be done and what the inspector can do instead."""
+        with self.lock:
+            oid = self.oid(object_id)
+            if kind == "photo":
+                row = self.store.photo(int(item_id))
+                if row is None or row["object_id"] != oid:
+                    raise ValueError("unknown photo in this project")
+                link = row["sample_code"] or row["source_no"]
+                items = [f"Photo {row['photo_no']}" + (f" ({row['original_name']})" if row["original_name"] else " (no file yet)")
+                         + (f", linked to {link}" if link else ""), "its file and thumbnail" if row["stored_name"] else None]
+                return {"kind": kind, "id": row["id"], "title": f"Remove photo {row['photo_no']}?",
+                        "items": [x for x in items if x], "lock": self.store.photo_lock(oid, row)}
+            if kind == "document":
+                row = self.store.document(int(item_id))
+                if row is None or row["object_id"] != oid:
+                    raise ValueError("unknown document in this project")
+                n = self.store.db.execute("SELECT COUNT(*) FROM desk_finding WHERE object_id=? AND document_id=?",
+                                          (oid, row["id"])).fetchone()[0]
+                items = [f"Document {row['original_name'] or row['id']} ({row['kind']})", "its file"]
+                if n:
+                    items.append(f"{n} desk finding(s) keep their text; only the link to this document is cleared")
+                return {"kind": kind, "id": row["id"], "title": f"Remove {row['original_name'] or 'this document'}?",
+                        "items": items, "lock": self.store.document_lock(oid, row)}
+            if kind == "lab_report":
+                rep = self.store.db.execute("SELECT * FROM lab_report WHERE id=? AND removed_at IS NULL", (int(item_id),)).fetchone()
+                if rep is None or rep["object_id"] != oid:
+                    raise ValueError("unknown lab report in this project")
+                rows = len(self.store.rows(rep["id"]))
+                cur = self.store.current_decisions(rep["id"])
+                linked = sum(1 for d in cur.values() if d["state"] in ("approved", "corrected"))
+                if not cur:
+                    items = [f"Lab report {rep['label']}", f"its {rows} lab line(s) and their proposals (no line was decided yet)"]
+                else:
+                    items = [f"Lab report {rep['label']} disappears from every screen, the link check and the report",
+                             f"its {rows} line(s) and {len(cur)} decision(s) are kept in the database for the audit trail"]
+                    if linked and not self.is_practice(rep["id"]):
+                        items.append(f"{linked} approval(s) are withdrawn by a new logged decision "
+                                     "(\"withdrawn: report removed\", with your reason if you give one)")
+                return {"kind": kind, "id": rep["id"], "title": f"Remove lab report {rep['label']}?",
+                        "items": items, "lock": self.store.report_lock(rep)}
+            if kind == "sample":
+                code = str(item_id)
+                smp = next((x for x in self.store.register(oid) if x.id == code), None)
+                if smp is None:
+                    raise ValueError(f"unknown sample {code!r} in this project")
+                pics = self.store.db.execute("SELECT photo_no, stored_name FROM photo WHERE object_id=? AND sample_code=?",
+                                             (oid, code)).fetchall()
+                items = [f"Sample {code} ({smp.material or '–'} at {smp.location or '–'})"]
+                with_file = [r["photo_no"] for r in pics if r["stored_name"]]
+                if with_file:
+                    items.append(f"{len(with_file)} photo(s) are unlinked and stay under Unlinked photos: {', '.join(with_file)}")
+                if len(pics) > len(with_file):
+                    items.append(f"{len(pics) - len(with_file)} photo number(s) without a file go too")
+                left = [x.id for x in self.store.register(oid) if x.source == smp.source and x.id != code] if smp.source else []
+                if smp.source and not left:
+                    items.append(f"Source {smp.source} then has no samples left (it stays; remove it on its Source Record if wanted)")
+                return {"kind": kind, "id": code, "title": f"Remove sample {code}?", "items": items,
+                        "lock": self.store.sample_lock(oid, code)}
+            if kind == "source":
+                no = str(item_id)
+                if no not in self.store.sources(oid):
+                    raise ValueError(f"unknown source {no!r} in this project")
+                codes = [x.id for x in self.store.register(oid) if (x.source or "").strip() == no]
+                loose = self.store.db.execute("SELECT COUNT(*) FROM photo WHERE object_id=? AND source_no=? AND sample_code IS NULL",
+                                              (oid, no)).fetchone()[0]
+                items = [f"Source {no} and its Source Record texts"]
+                if codes:
+                    items.append(f"It holds {len(codes)} sample(s): {', '.join(codes)}. Choose below: move them to another "
+                                 "source, or remove them too")
+                if loose:
+                    items.append(f"{loose} photo(s) linked only to this source are unlinked and stay under Unlinked photos")
+                items.append(f"The number {no} is never given out again; the report keeps the gap")
+                return {"kind": kind, "id": no, "title": f"Remove source {no}?", "items": items,
+                        "samples": codes, "move_to": [x for x in self.store.sources(oid) if x != no],
+                        "lock": self.store.source_lock(oid, no, remove_samples=False),
+                        "lock_remove_samples": self.store.source_lock(oid, no, remove_samples=True) if codes else None}
+        raise ValueError("remove a 'photo', a 'document', a 'lab_report', a 'sample' or a 'source'")
+
+    def remove_item(self, object_id, kind: str, item_id, by: str, why: str, move_to: Optional[str] = None,
+                    remove_samples: bool = False) -> str:
+        with self.lock:
+            oid = self.oid(object_id)
+            if kind == "photo":
+                stored = self.store.remove_photo_item(oid, int(item_id), by, why)
+                self.drop_file(oid, "photo", stored)
+                return "Photo removed."
+            if kind == "document":
+                stored = self.store.remove_document_item(oid, int(item_id), by, why)
+                self.drop_file(oid, "document", stored)
+                return "Document removed."
+            if kind == "lab_report":
+                rid = int(item_id)
+                how = self.store.remove_lab_report(oid, rid, by, why, practice=self.is_practice(rid))
+                self.runs.pop(rid, None)
+                self.read_at.pop(rid, None)
+                return "Lab report removed." + (" Its decisions stay in the audit trail." if how == "soft" else "")
+            if kind == "sample":
+                self.store.remove_sample_item(oid, str(item_id), by, why)
+                return f"Sample {item_id} removed."
+            if kind == "source":
+                has = any((x.source or "").strip() == str(item_id) for x in self.store.register(oid))
+                if has and not move_to and not remove_samples:
+                    raise ValueError("choose what happens to its samples: move them to another source, or remove them too")
+                out = self.store.remove_source_item(oid, str(item_id), by, why, move_to if move_to else None)
+                return f"Source {item_id} removed." + (f" Its samples moved to {move_to}." if move_to and out["samples"]
+                                                       else f" Its {out['samples']} sample(s) removed too." if out["samples"] else "")
+        raise ValueError("remove a 'photo', a 'document', a 'lab_report', a 'sample' or a 'source'")
 
     def document_file(self, object_id, doc_id: int):
         """(path, mime, original name) of a document, only when it belongs to the project the request names."""
@@ -830,7 +1071,7 @@ class Service:
         issues = self.link_check(oid) if issues is None else issues
         rows = self.store.photos(oid)
         lines = []
-        for rep_ in self.store.db.execute("SELECT id, label, report_ref FROM lab_report WHERE object_id=? ORDER BY id", (oid,)).fetchall():
+        for rep_ in self.store.live_reports(oid):
             if self.is_practice(rep_["id"]):
                 continue
             dec = self.store.current_decisions(rep_["id"])
@@ -848,13 +1089,15 @@ class Service:
                 base = {"report": rep_["id"], "report_label": rep_["report_ref"] or rep_["label"], "line": r["idx"] + 1,
                         "idx": r["idx"], "raw_id": r["raw_id"] or ""}
                 if d and d["state"] in ("approved", "corrected") and d["sample_code"] in codes:
+                    fs = findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
                     lab.append({**base, "state": "approved", "sample": d["sample_code"], "certificate": r["certificate"] or "",
                                 "method": r["method"] or "", "result": r["result"] or "", "remarks": r["remarks"] or "",
-                                "quantity": r["quantity"] or ""})
+                                "quantity": r["quantity"] or "",
+                                "findings": [{"key": f["key"], "status": f["status"]} for f in fs]})
                     results.append(f"{d['sample_code']}: {r['result']}")
                     if r["certificate"]:
                         certs.append(r["certificate"])
-                    finds += findings(r["result"], r["method"] or "", r["raw_id"] or "", self.thresholds)
+                    finds += fs
                 elif d and d["state"] == "rejected" and proposed in codes:
                     lab.append({**base, "state": "rejected", "sample": proposed})
                 elif d is None and proposed in codes:
@@ -863,23 +1106,30 @@ class Service:
                             key=lambda r: (r["sort_order"] or 0, r["id"]))
             with_file = [r for r in linked if r["stored_name"]]
             mine = [i for i in issues if i.get("source") == no]
-            if (src["assessment"] in ("PCHM", "not accessible")
-                    or (samples and all(x.status == "not sampled" for x in samples))):
+            smp = [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
+                    "status": x.status, "restriction": x.restriction} for x in samples]
+            kind = source_record.status_of(src["assessment"], smp, finds, src["identification_status"])
+            prop = source_record.proposed(dict(src), smp, finds, kind)
+            if kind == "pchm":
                 status = "not_accessible"
             elif any(i["severity"] == "error" for i in mine):
                 status = "attention"
+            elif kind == "negative":
+                status = "not_hazardous"
             else:
                 status = "complete"
             auto = " ".join(f"This concerns {f['name']}: {f['note']}." for f in finds if f["key"]) or ""
             out.append({
-                "no": no, "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
+                "no": no, "display_no": source_record.display_no(no), "kind": kind, "proposed": prop,
+                "group": group, "group_label": GROUP_LABEL.get(group, group), "status": status, "issues": mine,
                 "description": src["description"] or "", "condition": src["condition"] or "", "quantity": src["quantity"] or "",
                 "unit": src["unit"] or "", "assessment": src["assessment"] or "", "conclusion": src["conclusion"] or "",
                 "drawing": src["drawing"] or "",
+                **{k: src[k] or "" for k in RECORD_FIELDS},
                 "description_auto": ", ".join(dict.fromkeys(", ".join(x for x in (x.part, x.material) if x) for x in samples)),
                 "conclusion_auto": auto,
-                "samples": [{"code": x.id, "deck": x.deck, "location": x.location, "material": x.material, "part": x.part,
-                             "status": x.status, "restriction": x.restriction} for x in samples],
+                "samples": smp,
+                "findings": [{"key": f["key"], "name": f["name"], "status": f["status"], "text": f["text"]} for f in finds],
                 "certificates": list(dict.fromkeys(certs)), "results": results, "lab": lab,
                 "photos": [{"id": r["id"], "photo_no": r["photo_no"], "file": bool(r["stored_name"]),
                             "description": r["description"] or ""} for r in linked],
@@ -887,6 +1137,39 @@ class Service:
             })
         out.sort(key=lambda b: (order.get(b["group"], 99), b["no"]))
         return out
+
+    def source_model(self, oid: int) -> List[dict]:
+        """Every source with what the report needs, in the layout of Rolf's sample report (R5/R6): the values the
+        inspector typed or, where empty, James's proposal; approved lab lines only; photos with their files.
+        Built from the bronbladen, so the page and the report never disagree."""
+        rows = {r["id"]: r for r in self.store.photos(oid)}
+        reg = {x.id: x for x in self.store.register(oid)}
+        model = []
+        for b in self.bronbladen(oid):
+            fields = {k: source_record.value(b, b["proposed"], k) for k in
+                      ("application", "ihm_part", "ihm_reference", "hazardous_material", "identification_method",
+                       "identification_status")}
+            fields.update({k: b[k] for k in ("description", "condition", "quantity", "unit", "conclusion", "drawing",
+                                             "accessibility", "visual_reference", "reporting_limit", "photo_note")})
+            fields["description"] = fields["description"] or b["description_auto"]
+            fields["conclusion"] = fields["conclusion"] or b["conclusion_auto"]
+            fields["drawing"] = fields["drawing"] or next((reg[x["code"]].drawing for x in b["samples"]
+                                                           if x["code"] in reg and reg[x["code"]].drawing), "")
+            pics = []
+            for p in b["photos"]:
+                r = rows.get(p["id"])
+                path = photos.photo_path(self.data_dir, oid, r["stored_name"]) if r and r["stored_name"] else None
+                pics.append({"photo_no": p["photo_no"], "sample": r["sample_code"] if r else None,
+                             "description": p["description"], "file": bool(path and path.is_file()),
+                             "sha": r["stored_name"] if r else None, "width": (r["width"] if r else None) or 4,
+                             "height": (r["height"] if r else None) or 3, "path": str(path) if path else None})
+            model.append({"no": b["no"], "display_no": b["display_no"], "kind": b["kind"], "group": b["group"],
+                          "section": group_section(b["group"]), "fields": fields,
+                          "samples": [{**x, "type": sample_type(x["code"]),
+                                       "drawing": reg[x["code"]].drawing if x["code"] in reg else ""} for x in b["samples"]],
+                          "lab": [x for x in b["lab"] if x["state"] == "approved"], "certificates": b["certificates"],
+                          "findings": b["findings"], "photos": pics})
+        return model
 
     def update_source(self, object_id, source_no: str, f: dict, by: str) -> None:
         """Save fields of one bronblad (autosave). Condition must be one of conditions.json."""
@@ -896,10 +1179,15 @@ class Service:
             changes = {k: f[k] for k in SOURCE_FIELDS if k in f and k != "substance_group"}
             if changes.get("condition") and changes["condition"] not in CONDITIONS:
                 raise ValueError("condition must be one of: " + ", ".join(CONDITIONS))
+            if changes.get("accessibility") and changes["accessibility"] not in source_record.FIELDS["accessibility"]:
+                raise ValueError("accessibility must be one of: " + ", ".join(source_record.FIELDS["accessibility"]))
+            if changes.get("ihm_part") and changes["ihm_part"] not in source_record.FIELDS["ihm_parts"]:
+                raise ValueError("IHM part must be one of: " + ", ".join(source_record.FIELDS["ihm_parts"]))
             self.store.update_source(oid, (source_no or "").strip(), changes, by)
 
     def new_source(self, object_id, group: str, samples: List[str], photo_ids: List[int], by: str) -> str:
-        """Create B<next> in a group and link the chosen samples and photos that have no source yet."""
+        """Create the next source number in a group (01, 02 ... in a new project, or the project's own format)
+        and link the chosen samples and photos that have no source yet."""
         with self.lock:
             oid = self.oid(object_id)
             if group not in GROUP_LABEL:
@@ -916,7 +1204,7 @@ class Service:
                     raise ValueError("unknown photo in this project")
                 if row["sample_code"] or row["source_no"]:
                     raise ValueError(f"photo {row['photo_no']} is already linked")
-            no = photos.next_number(self.store.sources(oid), first="B01")
+            no = photos.next_number(set(self.store.sources(oid)) | self.store.removed_sources(oid), first="01")
             self.store.create_source(oid, no, group, by)
             for code in samples:
                 self.store.update_sample(oid, code, {"source": no}, by)
@@ -942,7 +1230,7 @@ class Service:
         with self.lock:
             oid = self.oid(object_id)
             reports = [dict(r) for r in self.store.db.execute(
-                "SELECT id,label,report_ref,lab,ingested_at FROM lab_report WHERE object_id=? ORDER BY id",
+                "SELECT id,label,report_ref,lab,ingested_at FROM lab_report WHERE object_id=? AND removed_at IS NULL ORDER BY id",
                 (oid,))]
             for r in reports:
                 r["practice"] = self.is_practice(r["id"])
@@ -952,12 +1240,22 @@ class Service:
             reg = self.store.register(oid)
             sources = self.store.sources(oid)
             shots = self.photos_with_file(oid, reg)
-            # lab lines without a decision, over every report of this project (badge on the Lab results tab)
-            open_lines = self.store.db.execute(
-                "SELECT COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
-                "AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id)", (oid,)).fetchone()[0]
+            # lab lines without a decision, per report and over every report of this project (the badge on the
+            # Lab results tab and the dashboard both use these; the total is the sum, so they cannot disagree)
+            per_report = dict(self.store.db.execute(
+                "SELECT r.report_id, COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
+                "AND l.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.lab_row_id = r.id) "
+                "GROUP BY r.report_id", (oid,)).fetchall())
+            lines = dict(self.store.db.execute(
+                "SELECT r.report_id, COUNT(*) FROM lab_row r JOIN lab_report l ON l.id = r.report_id WHERE l.object_id=? "
+                "AND l.removed_at IS NULL GROUP BY r.report_id", (oid,)).fetchall())
+            for r in reports:
+                r["open"] = per_report.get(r["id"], 0)
+                r["lines"] = lines.get(r["id"], 0)               # the Upload page: "8 lines read · 3 to review"
+            open_lines = sum(per_report.values())
             out = {"object": obj,
                    "objects": [{"id": o["id"], "name": o["name"], "project": o["project"]} for o in self.store.objects()],
+                   "deleted_projects": self.store.deletions(),
                    "register": [{"code": s.id, "source": s.source, "location": s.location, "part": s.part,
                                  "material": s.material, "notes": s.notes, "photo": ", ".join(shots[s.id]), "deck": s.deck,
                                  "photos": len(shots[s.id]),
@@ -975,7 +1273,8 @@ class Service:
                                "original_name": r["original_name"] or "", "description": r["description"] or "",
                                "sample": r["sample_code"], "source": r["source_no"],
                                "proposed_sample": r["proposed_sample"], "proposed_source": r["proposed_source"],
-                               "proposal_reason": r["proposal_reason"] or ""} for r in self.store.photos(oid)],
+                               "proposal_reason": r["proposal_reason"] or "", "at": r["uploaded_at"] or ""}
+                              for r in self.store.photos(oid)],
                    "sources": sorted(sources),
                    "documents": [{"id": d["id"], "kind": d["kind"], "status": d["status"], "name": d["original_name"] or "",
                                   "mime": d["mime"], "size": d["size"], "at": d["uploaded_at"], "by": d["uploaded_by"]}
@@ -986,12 +1285,15 @@ class Service:
                    "desk_findings": [dict(r) for r in self.store.table_rows("desk_finding", oid)],
                    # earlier surveys of the same vessel (same IMO number): their vessel details can be copied
                    "vessels": self.vessels(),
+                   "intake_proposals": intake_proposals(obj, obj["info"]),   # grey proposals, never saved by themselves
                    "link_check": self.link_check(oid),
                    "bronbladen": None,
                    "photo_max_mb": photos.max_photo_bytes() // (1024 * 1024),
                    "conditions": CONDITIONS, "assessments": list(ASSESSMENTS),
+                   "source_fields": {k: source_record.FIELDS[k] for k in
+                                     ("identification_methods", "identification_statuses", "accessibility", "ihm_parts")},
                    "reports": reports, "report": None, "open_lines": open_lines,
-                   "groups": self.groups_view(reg),
+                   "groups": self.groups_view(reg, self.store.removed_codes(oid)),
                    "asset": self.store.asset(oid),
                    "thresholds_note": "Thresholds: to confirm by RVL (app/thresholds.json)."}
             out["bronbladen"] = self.bronbladen(oid, out["link_check"])
@@ -1002,16 +1304,18 @@ class Service:
             return out
 
     @staticmethod
-    def groups_view(reg) -> List[dict]:
+    def groups_view(reg, removed=()) -> List[dict]:
         """The fieldwork tabs: every substance group with its report section, how many samples it
         holds, and the next free code. The screen keeps no copy of this mapping."""
         codes = [s.id for s in reg]
+        taken = codes + sorted(removed)          # a removed sample's code is never suggested again
+        style = export_odt.report_options().get("code_style", "MM-1")
         out = []
         for key, label, main, always in GROUPS:
             mine = [c for c in codes if group_for_code(c)["key"] == key]
             out.append({"key": key, "label": label, "section": group_section(key), "always": always,
                         "count": len(mine), "unknown": sum(group_for_code(c)["unknown"] for c in mine),
-                        "next_code": next_code(codes, key)})
+                        "next_code": next_code(taken, key, style)})
         return out
 
     def report_view(self, rid: int, reg) -> dict:
@@ -1021,6 +1325,7 @@ class Service:
         rep = self.store.db.execute("SELECT * FROM lab_report WHERE id=?", (rid,)).fetchone()
         decisions = self.store.current_decisions(rid)
         ship = self.store.object(rep["object_id"])["name"]
+        sampled = [s for s in reg if s.status != "not sampled"]
         rows = []
         for r, p in zip(self.store.rows(rid), run.response["proposals"]):
             n = r["idx"] + 1
@@ -1045,11 +1350,20 @@ class Service:
                      else "No certificate number"},
                 ]
             d = decisions.get(r["idx"])
+            kinds = line_review.flag_kinds(r["flags"])
+            dec = None if d is None else {"state": d["state"], "note": d["note"]}
+            found = findings(r["result"], r["method"] or "", raw, self.thresholds)
             rows.append({
                 "n": n, "idx": r["idx"], "raw_line": r["raw_line"], "raw_id": raw, "description": r["description"],
                 "result": r["result"], "method": r["method"] or "", "certificate": r["certificate"] or "",
                 "quantity": r["quantity"] or "", "remarks": r["remarks"] or "",
-                "findings": findings(r["result"], r["method"] or "", raw, self.thresholds),
+                "findings": found,
+                # what the inspector sees: one status and one sentence from facts only; the rest is for debug mode
+                "status": line_review.status(dec, sample, raw, r["description"] or "", p["confidence"], src,
+                                             r["certificate"] or "", found),
+                "why": line_review.why(raw, sample, kinds, r["description"] or "", sampled),
+                "debug": line_review.debug(p["reason"], src, r["method"] or "", p["confidence"], kinds, sample,
+                                           r["description"] or ""),
                 "proposal": {"sample": p["sample"], "confidence": p["confidence"], "label": label,
                              "reason": p["reason"], "source": src, "sent_to_ai": n in run.sent},
                 "chain": None if sample is None else {"sample": sample.id, "source": sample.source, "deck": sample.deck,
@@ -1062,7 +1376,11 @@ class Service:
         flags = self.flags(rid, rows, reg, shots)
         report = self.ihm_sections(rid, rows, reg_by, shots)
         total = len(rows)
+        open_rows = [r for r in rows if r["decision"] is None]
         counts = {"total": total,
+                  "to_review": sum(r["status"] == "to_review" for r in open_rows),
+                  "needs_check": sum(r["status"] == "needs_check" for r in open_rows),
+                  "no_match": sum(r["status"] == "no_match" for r in open_rows),
                   "certain": sum(r["proposal"]["label"] == "certain" for r in rows),
                   "check": sum(r["proposal"]["label"] == "check" for r in rows),
                   "none": sum(r["proposal"]["label"] == "none" for r in rows),
@@ -1113,14 +1431,15 @@ class Service:
         obj, info = self.store.object(oid), self.store.project_info(oid)
         signed = self.store.signoff(rid)
         versions = self.store.db.execute("SELECT COUNT(*) n FROM signoff WHERE report_id=?", (rid,)).fetchone()["n"]
+        vessel_type, flag = split_vessel_type(obj["kind"], info.get("flag", ""))
         project = [("Project Number", obj["project"]), ("Survey Location", obj["site"]), ("Vessel Name", obj["name"]),
-                   ("IMO Number", obj["ref"] or ""), ("Flag", info.get("flag", "")), ("Year Built", info.get("year_built", "")),
-                   ("Vessel Type", obj["kind"]), ("Client", info["client"]), ("Client Address", info["client_address"]),
+                   ("IMO Number", obj["ref"] or ""), ("Flag", flag), ("Year Built", info.get("year_built", "")),
+                   ("Vessel Type", vessel_type), ("Client", info["client"]), ("Client Address", info["client_address"]),
                    ("Owner", info["owner"]), ("Owner Address", info["owner_address"]), ("Contractor", "James"),
                    ("Survey Period", info["survey_period"] or obj["survey_date"] or ""),
                    ("Survey Conducted By", info["surveyor"]), ("Technical Responsible Person", info["technical_responsible"]),
                    ("Project Coordinator", info["project_coordinator"]),
-                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", str(versions or 0)),
+                   ("Report Status", "Final" if signed else "Draft"), ("Report Version", f"{versions or 1}.0"),
                    ("Report Valid Until", "")]
         sections = {no: {"no": no, "title": title, "samples": [], "records": [], "lab": []} for no, title, _ in SECTIONS_2_3}
         sources = self.store.sources(oid)
@@ -1346,6 +1665,13 @@ class Handler(BaseHTTPRequestHandler):
         out["login"] = AUTH.enabled
         self.send_json(out)
 
+    def send_error_json(self, e: Exception, prefix: str = ""):
+        """A refused request. A project that was deleted in the meantime gets 410 and the screen goes back to the
+        projects list with the message, instead of an error page."""
+        if isinstance(e, ProjectDeleted):
+            return self.send_json({"error": str(e), "deleted": True}, 410)
+        return self.send_json({"error": f"{prefix}{e}"}, 400)
+
     def log_message(self, fmt, *args):      # keep the console quiet
         pass
 
@@ -1382,9 +1708,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 rid = int(q.get("report", ""))
                 with SERVICE.lock:
-                    data, name = SERVICE.export(rid)
+                    data, name = SERVICE.export(rid, q.get("lang", "en"))
             except (ValueError, KeyError, FileNotFoundError) as e:
-                return self.send_json({"error": str(e)}, 400)
+                return self.send_error_json(e)
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.oasis.opendocument.text")
             self.send_header("Content-Disposition", f'attachment; filename="{name}"')
@@ -1399,7 +1725,7 @@ class Handler(BaseHTTPRequestHandler):
                 with SERVICE.lock:
                     self.send_view(rid, user, q.get("object") or None)
             except ValueError as e:
-                self.send_json({"error": str(e)}, 400)
+                self.send_error_json(e)
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -1454,7 +1780,7 @@ class Handler(BaseHTTPRequestHandler):
             by = user or unquote(self.headers.get("X-Inspector", ""))
             out = SERVICE.upload_photo(q.get("object", [None])[0], name, data, by)
         except (ValueError, KeyError, TypeError) as e:
-            return self.send_json({"error": f"{name}: {e}"}, 400)
+            return self.send_error_json(e, f"{name}: ")
         self.send_json(out)
 
     def post_file(self, chosen_kind: bool = False) -> None:
@@ -1481,7 +1807,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 out = SERVICE.upload_file(q.get("object", [None])[0], name, data, by)
         except (ValueError, KeyError, TypeError) as e:
-            return self.send_json({"error": f"{name}: {e}"}, 400)
+            return self.send_error_json(e, f"{name}: ")
         self.send_json(out)
 
     def get_document(self, doc_id: int) -> None:
@@ -1581,7 +1907,7 @@ class Handler(BaseHTTPRequestHandler):
             with SERVICE.lock:             # one request at a time inside the database (see Service.lock)
                 return self.dispatch_post(path, body, user)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError, binascii.Error) as e:
-            self.send_json({"error": str(e)}, 400)
+            self.send_error_json(e)
 
     def dispatch_post(self, path: str, body: dict, user: str) -> None:
         try:
@@ -1663,6 +1989,21 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/file-move":
                 extra = {"message": SERVICE.move_file(oid, body.get("kind", ""), int(body["id"]), body.get("by", ""))}
                 rid = body.get("report_id")
+            elif path == "/api/project-delete":
+                rid = None
+                if body.get("preview"):
+                    extra = {"preview": SERVICE.project_delete_preview(oid)}
+                else:
+                    extra = {"message": SERVICE.delete_project(oid, body.get("by", ""), body.get("confirm_project", ""))}
+                    oid, rid = SERVICE.object_id, None
+            elif path == "/api/remove":
+                if body.get("preview"):
+                    extra = {"preview": SERVICE.removal_preview(oid, body.get("kind", ""), body["id"])}
+                else:
+                    extra = {"message": SERVICE.remove_item(oid, body.get("kind", ""), body["id"],
+                                                            body.get("by", ""), body.get("reason", ""), body.get("move_to"),
+                                                            bool(body.get("remove_samples")))}
+                rid = body.get("report_id")
             elif path == "/api/check-confirm":
                 SERVICE.confirm_check(oid, body.get("key", ""), body.get("by", ""))
                 rid = body.get("report_id")
@@ -1670,7 +2011,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "not found"}, 404)
             self.send_view(rid, user, oid, extra)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError, binascii.Error) as e:
-            self.send_json({"error": str(e)}, 400)
+            self.send_error_json(e)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

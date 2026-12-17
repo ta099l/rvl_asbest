@@ -150,13 +150,15 @@ def pct(x: float) -> str:
 # SampleNumber | CertificateNumber | AnalysisMethod | AnalysisResult | Remarks | Quantity.
 COLUMN_NAMES = {
     "id": "id", "sample": "id", "sampleid": "id", "samplenumber": "id", "sampleno": "id",
-    "description": "description", "materialuse": "description",
+    "description": "description", "materialuse": "description", "material": "description",
     "method": "method", "analysis": "method", "analysismethod": "method", "analysisfor": "method",
     "result": "result", "analysisresult": "result", "analysisresults": "result",
     "certificate": "certificate", "certificatenumber": "certificate", "certificateno": "certificate",
     "quantity": "quantity", "remarks": "remarks",
 }
 DEFAULT_COLUMNS = ["id", "description", "result"]
+REPORT_CERTIFICATE = ("certificate", "certificate no", "certificate no.", "certificate number", "certificaat",
+                      "certificaatnummer")
 
 
 def parse_columns(spec: str) -> List[str]:
@@ -202,6 +204,12 @@ def parse_report(text: str):
             extra = {k: v for k, v in cells.items() if k not in ("id", "description", "result")}
             rows.append(LabRow(len(rows), ln, cells.get("id", ""), cells.get("description", ""),
                                cells.get("result", ""), extra))
+    # One certificate for the whole report ("Certificate: DEMO-2026-FW01" above the table, no certificate
+    # column): it belongs to every line, as on most lab reports. A certificate column always wins.
+    whole = next((head[k] for k in REPORT_CERTIFICATE if head.get(k)), None)
+    if whole and "certificate" not in cols:
+        for r in rows:
+            r.extra = {**(r.extra or {}), "certificate": whole}
     return head, rows
 
 
@@ -311,6 +319,12 @@ def link(project: str, register: List[Sample], text: str) -> LinkRun:
                                      for f in p.flags):
             continue
         r = p.row
+        if not register:                       # an empty register used to crash here (IndexError, 8 Dec 2026)
+            p.reason = ((p.reason if _has_id(r) else "No ID on this lab line. ") +
+                        "The sample register of this project is empty: register the samples on Fieldwork first, "
+                        "then let the agent read the report again. No link proposed.")
+            p.flags.append(f"row:{p.index}:empty_register")
+            continue
         best, second = p.scores[0], (p.scores[1] if len(p.scores) > 1 else ("", 0.0))
         pre = p.reason if _has_id(r) else "No ID on this lab line. "
         if best[1] >= 0.7 and best[1] - second[1] >= 0.25:

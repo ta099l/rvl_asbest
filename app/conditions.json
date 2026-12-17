@@ -1,4 +1,4 @@
 {
-  "note": "Condition of a source (bronblad). To confirm with Rolf: these four values are a first proposal.",
-  "values": ["Good", "Damaged", "Weathered", "Unknown"]
+  "note": "Condition of a source (bronblad). The first four are the terms in Rolf's sample report (1 Dec 2026); Good, Damaged and Weathered stay for projects made before. To confirm with Rolf.",
+  "values": ["Generally intact", "Locally worn", "Slightly deteriorated", "Damaged", "Good", "Weathered", "Unknown"]
 }

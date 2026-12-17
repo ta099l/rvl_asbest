@@ -172,7 +172,21 @@ def propose(filename: str, samples: Dict[str, str], sources: Iterable[str]) -> T
         return None, None, f"the file name names more than one source ({', '.join(hit_sources)}): choose one"
     if hit_sources:
         return None, hit_sources[0], f"source {hit_sources[0]} in the file name"
+    unknown = unregistered_code(keys)
+    if unknown:   # a real RVL code, just not registered yet: say so, so the inspector knows what to fix
+        return None, None, f"{unknown} is in the file name but not in the register: register the sample first"
     return None, None, "no sample or source code in the file name"
+
+
+def unregistered_code(keys: List[str]) -> Optional[str]:
+    """The first key with an RVL sample prefix (MM, CR6, ...), written the RVL way ('CR6-3'), or None.
+    Only RVL prefixes count, so camera names like IMG_4471 keep the plain 'no code' reason."""
+    from app.ihm import PREFIX_GROUP
+    for key in keys:
+        prefix, _, number = key.partition("|")
+        if prefix in PREFIX_GROUP and number.isdigit():
+            return f"{prefix}-{int(number)}"
+    return None
 
 
 def matches_photo_no(filename: str, photo_no: str) -> bool:

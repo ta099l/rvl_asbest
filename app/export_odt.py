@@ -1,7 +1,11 @@
 """Fill RVL's IHM template (.odt) with the approved results of one lab report.
 
-The template is RVL's property and is not kept in the repository. Its path comes
-from the environment variable JAMES_IHM_TEMPLATE, or context/IHM 26-.odt.
+The templates are RVL's property and are not kept in the repository (templates/ and context/ are ignored by Git).
+English (the default) or Dutch, one choice per download:
+- English: JAMES_IHM_TEMPLATE_EN, else JAMES_IHM_TEMPLATE, else templates/ihm-en.odt, else context/IHM 26-.odt;
+- Dutch:   JAMES_IHM_TEMPLATE_NL, else templates/ihm-nl.odt.
+Anything the export looks for and cannot find (a section, a table, a heading) stops the export with a message:
+no half report. The last check counts the Source Records against the sources that should be shown.
 
 How the template works: placeholders such as <projectnumber> sit whole inside the
 text (never split by formatting), and tables are never nested. So filling it is
@@ -30,6 +34,11 @@ def escape(text: str, entities: Optional[Dict[str, str]] = None) -> str:
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEMPLATE = ROOT / "context" / "IHM 26-.odt"
+TEMPLATES = ROOT / "templates"
+
+
+class ExportError(ValueError):
+    """The report cannot be made correctly: the message says what is missing. Nothing is exported."""
 DASH = "–"
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)   # new zip entries: the same data always gives the same bytes
 
@@ -38,13 +47,36 @@ ROW = re.compile(r"<table:table-row[ >].*?</table:table-row>", re.S)
 PLACEHOLDER = re.compile(r"&lt;([a-z_]+)&gt;")
 
 
-def template_path() -> Path:
-    return Path(os.environ.get("JAMES_IHM_TEMPLATE") or DEFAULT_TEMPLATE)
+def template_path(lang: str = "en") -> Path:
+    from app.report_lang import norm
+    if norm(lang) == "nl":
+        return Path(os.environ.get("JAMES_IHM_TEMPLATE_NL") or TEMPLATES / "ihm-nl.odt")
+    env = os.environ.get("JAMES_IHM_TEMPLATE_EN") or os.environ.get("JAMES_IHM_TEMPLATE")
+    if env:
+        return Path(env)
+    new = TEMPLATES / "ihm-en.odt"
+    return new if new.is_file() else DEFAULT_TEMPLATE
+
+
+UNIT_KEYS = {"quantity", "unit"}
+
+
+def display_units(text: str) -> str:
+    """Units as Rolf writes them: m² and m³ instead of m2 and m3, L instead of l (only right after a number
+    or on its own, so words are never touched)."""
+    text = re.sub(r"(?<![A-Za-z])m2(?![A-Za-z0-9])", "m²", str(text))
+    text = re.sub(r"(?<![A-Za-z])m3(?![A-Za-z0-9])", "m³", text)
+    return re.sub(r"(^|(?<=\d)\s?)l\b", lambda m: m.group(1) + "L", text)
+
+
+def _value(name: str, value) -> str:
+    return display_units(value) if name in UNIT_KEYS else str(value)
 
 
 def _fill(xml: str, values: Dict[str, str]) -> str:
     """Replace every placeholder named in values; others stay for a later pass."""
-    return PLACEHOLDER.sub(lambda m: escape(str(values[m.group(1)])) if m.group(1) in values else m.group(0), xml)
+    return PLACEHOLDER.sub(lambda m: escape(_value(m.group(1), values[m.group(1)])) if m.group(1) in values
+                           else m.group(0), xml)
 
 
 def _fill_in_order(xml: str, name: str, values: List[str]) -> str:
@@ -67,15 +99,18 @@ def _has(xml: str, *names: str) -> bool:
     return all(f"&lt;{n}&gt;" in xml for n in names)
 
 
-def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optional[Dict[str, str]] = None) -> str:
+def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optional[Dict[str, str]] = None,
+                  sections_done: bool = False, lang: str = "en") -> str:
     """Fill content.xml with the report view of the James app (Service.report_view).
-    pictures: filled with sha256 -> file path of every photo the report shows."""
+    pictures: filled with sha256 -> file path of every photo the report shows.
+    sections_done: the 2.3.x sections were already built from the sources (layout of Rolf's report)."""
     pictures = {} if pictures is None else pictures
     counter = [0]
     ihm = report["ihm"]
     info = dict(ihm["project"])
     v = lambda k: info.get(k) or DASH
-    summary = project_summary(report)
+    summary = project_summary(report, lang)
+    from app import report_lang as L
     single = {
         "projectnumber": v("Project Number"), "surveylocation": v("Survey Location"), "vesselname": v("Vessel Name"),
         "imonumber": v("IMO Number"), "flag": v("Flag"), "yearbuilt": v("Year Built"),
@@ -83,13 +118,16 @@ def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optiona
         "clientaddress": v("Client Address"), "ownername": v("Owner"), "owneraddress": v("Owner Address"),
         "surveyperiod": v("Survey Period"), "surveyor": v("Survey Conducted By"),
         "technicalresponsible": (report["signed"] or {}).get("by") or v("Technical Responsible Person"),
-        "projectcoordinator": v("Project Coordinator"), "reportstatus": v("Report Status"),
+        "projectcoordinator": v("Project Coordinator"), "reportstatus": L.value(v("Report Status"), lang),
         "reportversion": v("Report Version"), "validuntil": v("Report Valid Until"),
         "surveyfindings": summary["findings"],
         "authorisation": (f"{report['signed']['by']}, {report['signed'].get('at', '')}".strip(", ")
-                          if report["signed"] else "Draft: not yet authorised"),
-        "additionalremarks": " Generated by the James prototype from inspector-approved lines only. "
-                             + ("" if report["signed"] else "DRAFT: not signed. ") + "Fictitious data.",
+                          if report["signed"] else L.t("Draft: not yet authorised", lang)),
+        "additionalremarks": (" Opgesteld door het James-prototype, uitsluitend uit door de inspecteur goedgekeurde regels. "
+                              + ("" if report["signed"] else "CONCEPT: niet ondertekend. ") + "Fictieve gegevens."
+                              if L.norm(lang) == "nl" else
+                              " Generated by the James prototype from inspector-approved lines only. "
+                              + ("" if report["signed"] else "DRAFT: not signed. ") + "Fictitious data."),
     }
 
     # The 2.3.x sections: each ends with its photo grid ("Foto"). A section starts at the first
@@ -100,6 +138,8 @@ def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optiona
               or "Source Description" in m.group(0) or is_photo[i] for i, m in enumerate(tables)]
     first = next((i for i, x in enumerate(is_sec) if x), len(tables))
     last = max((i for i, x in enumerate(is_photo) if x), default=-1)
+    if sections_done:
+        first, last = len(tables), -1
     sections = ihm["sections"][:n_sections]  # 2.3.1 ... 2.3.7 (+ 2.3.8 "Other substances" when added)
     out, pos, k, chunk = [], 0, 0, []
     for i, m in enumerate(tables):
@@ -113,47 +153,54 @@ def build_content(xml: str, report: dict, n_sections: int = 7, pictures: Optiona
         else:
             out.append(xml[pos:m.start()])
             pos = m.end()
-            out.append(_fill_table(m.group(0), ihm, single))
+            out.append(_fill_table(m.group(0), ihm, single, lang))
     out += chunk
     out.append(xml[pos:])
     xml = "".join(out)
     xml = _fill(xml, single)
-    xml = add_summary(xml, summary["paragraph"])
+    if report_options().get("summary_paragraph", True):
+        xml = add_summary(xml, summary["paragraph"], lang)
     return PLACEHOLDER.sub(DASH, xml)        # nothing may stay as a placeholder
 
 
-def _fill_table(t: str, ihm: dict, single: Optional[Dict[str, str]] = None) -> str:
+def _fill_table(t: str, ihm: dict, single: Optional[Dict[str, str]] = None, lang: str = "en") -> str:
+    from app import report_lang as L
     q = lambda x: x or "inspector"
-    if "Interne autorisatie" in t:                    # cover page: labels with empty cells, no placeholders
+    if "Interne autorisatie" in t or "Internal Authorization" in t or "Project Number:" in t:   # cover page
         return _fill_cover(t, single or {})
     if _has(t, "paintname"):
-        items = [{"no": x["no"], "application": x["part"], "paintname": f"{x['material']} ({x['sample']})",
+        items = [x["cells"] if "cells" in x else
+                 {"no": x["no"], "application": x["part"], "paintname": f"{x['material']} ({x['sample']})",
                   "location": x["location"], "materials": x["materials"], "quantity": q(x["quantity"]),
                   "remarks": x["remarks"]} for x in ihm["part1"]["I-1"]]
-        return repeat_row(t, items, _none("application"))
+        return repeat_row(t, items, _none("application", lang))
     if _has(t, "equipment"):
-        items = [{"no": x["no"], "equipment": f"{x['part']} ({x['sample']})", "location": x["location"],
+        items = [x["cells"] if "cells" in x else
+                 {"no": x["no"], "equipment": f"{x['part']} ({x['sample']})", "location": x["location"],
                   "materials": x["materials"], "parts": x["material"], "quantity": q(x["quantity"]),
                   "remarks": x["remarks"]} for x in ihm["part1"]["I-2"]]
-        return repeat_row(t, items, _none("equipment"))
+        return repeat_row(t, items, _none("equipment", lang))
     if _has(t, "component"):
-        items = [{"no": x["no"], "component": f"{x['part']} ({x['sample']})", "location": x["location"],
+        items = [x["cells"] if "cells" in x else
+                 {"no": x["no"], "component": f"{x['part']} ({x['sample']})", "location": x["location"],
                   "materials": x["materials"], "parts": x["material"], "quantity": q(x["quantity"]),
                   "remarks": x["remarks"]} for x in ihm["part1"]["I-3"]]
-        return repeat_row(t, items, _none("component"))
+        return repeat_row(t, items, _none("component", lang))
     if _has(t, "restriction_number"):
-        items = [{"restriction_number": x["no"], "deck_level": x["deck"], "location": f"{x['location']} ({x['sample']}, {x['material']})",
+        items = [x["cells"] if "cells" in x else
+                 {"restriction_number": x["no"], "deck_level": x["deck"], "location": f"{x['location']} ({x['sample']}, {x['material']})",
                   "restriction_reason": x["restriction"], "recommended_follow_up": x["follow_up"]} for x in ihm["limitations"]]
         return repeat_row(t, items, {"restriction_number": DASH, "deck_level": DASH,
-                                     "location": "No survey restrictions registered", "restriction_reason": DASH,
+                                     "location": L.t("No survey restrictions registered", lang), "restriction_reason": DASH,
                                      "recommended_follow_up": DASH})
     if "IHM Table" in t or "Part of IHM" in t:      # Table 15 / Table 16: fixed lines, fill quantity and unit
         return _fill_fixed_lines(t, ihm["table_a"] + ihm["table_b"])
     return t
 
 
-def _none(first: str) -> dict:
-    return {"no": DASH, first: "None identified in approved results", "location": DASH, "materials": DASH,
+def _none(first: str, lang: str = "en") -> dict:
+    from app import report_lang as L
+    return {"no": DASH, first: L.t("None identified in approved results", lang), "location": DASH, "materials": DASH,
             "parts": DASH, "quantity": DASH, "remarks": DASH, "paintname": DASH}
 
 
@@ -288,7 +335,10 @@ def photo_frame(sha: str, width_px: int, height_px: int, cell_cm: float, name: s
 
 
 def photo_caption(p: dict) -> str:
-    """What follows the template's 'Foto | ': '<photo_no> · <sample code> – <description>' (not escaped)."""
+    """What follows the template's 'Foto | ': '<photo_no> · <sample code> – <description>' (not escaped).
+    In the layout of Rolf's report the caption is given whole ('Overview | MM01')."""
+    if p.get("caption"):
+        return p["caption"]
     rest = p.get("description") or "" if p.get("file") else "photo missing"
     return f"{p['photo_no']} · {p.get('sample') or DASH}" + (f" – {rest}" if rest else "")
 
@@ -434,14 +484,18 @@ def report_options() -> Dict[str, bool]:
         return {}
 
 
-def add_vessel_rows(xml: str) -> str:
+def add_vessel_rows(xml: str, lang: str = "en") -> str:
     """Project Information has no IMO Number, Flag or Year Built row: copy the Vessel Name row three times,
     right below it, each with its own label and placeholder (a project-specific table, not fixed text)."""
-    m = next((m for m in ROW.finditer(xml) if re.search(r"&lt;vessel_?name&gt;", m.group(0))
-              and ">Vessel Name<" in m.group(0)), None)
-    if m is None or "&lt;imonumber&gt;" in xml:
+    from app import report_lang as L
+    if "&lt;imonumber&gt;" in xml:
         return xml
-    rows = "".join(re.sub(r"&lt;vessel_?name&gt;", f"&lt;{ph}&gt;", m.group(0)).replace(">Vessel Name<", f">{label}<", 1)
+    name = ">Naam schip/object<" if L.norm(lang) == "nl" else ">Vessel Name<"
+    m = next((m for m in ROW.finditer(xml) if re.search(r"&lt;vessel_?name&gt;", m.group(0)) and name in m.group(0)), None)
+    if m is None:
+        raise ExportError(f"The template's project table has no '{name[1:-1]}' row with <vesselname>, so James cannot "
+                          "add IMO number, flag and year built: nothing was exported.")
+    rows = "".join(re.sub(r"&lt;vessel_?name&gt;", f"&lt;{ph}&gt;", m.group(0)).replace(name, f">{L.t(label, lang)}<", 1)
                    for label, ph in VESSEL_ROWS)
     return xml[:m.end()] + rows + xml[m.end():]
 
@@ -458,17 +512,25 @@ def _cell_text(cell: str, text: str) -> str:
 
 
 def _section_2_2(xml: str):
-    """(start, end) of 2.2 Results Client/Manager Consultation and Desk Research, up to the next heading."""
-    h = re.search(r"<text:h[^>]*>(?:(?!</text:h>).)*2\.2(?:(?!</text:h>).)*Consultation(?:(?!</text:h>).)*</text:h>", xml, re.S)
+    """(start, end) of 2.2 (Results Client/Manager Consultation and Desk Research; in Dutch 'Vooronderzoek en
+    overleg'), up to the 2.3 title, so the Desk Research part under its own 2.2 heading is included."""
+    h = None
+    for m in re.finditer(r"<text:(h|p)(?:\s[^>]*[^/])?>((?:(?!</text:\1>).)*)</text:\1>", xml, re.S):
+        if "<text:a " in m.group(2) or "<text:tab" in m.group(2):          # the table of contents
+            continue
+        text = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        if re.match(r"2\.2\s", text) and re.search(r"Consultation|overleg", text):
+            h = m
+            break
     if not h:
         return None
-    nxt = re.search(r"<text:h[ >]", xml[h.end():])
+    nxt = re.search(r"<text:[hp](?:\s[^>]*[^/])?>(?:<[^>]+>)*2\.3\s", xml[h.end():])
     return h.end(), h.end() + (nxt.start() if nxt else len(xml) - h.end())
 
 
 def _consultation_table(xml: str, span):
     for m in TABLE.finditer(xml, span[0], span[1]):
-        if "Name &amp; Rank" in m.group(0) or "Name & Rank" in m.group(0):
+        if "Name &amp; Rank" in m.group(0) or "Name & Rank" in m.group(0) or "Naam en functie" in m.group(0):
             return m
     return None
 
@@ -479,7 +541,7 @@ def fill_consultation(xml: str, rows: List[dict]) -> str:
     span = _section_2_2(xml)
     t = _consultation_table(xml, span) if span else None
     if t is None:
-        return xml
+        raise ExportError("The template has no consultation table in section 2.2: nothing was exported.")
     table = t.group(0)
     trs = list(ROW.finditer(table))
     tpl = next((r for r in trs if ANY_PLACEHOLDER.search(r.group(0))), trs[1] if len(trs) > 1 else None)
@@ -505,15 +567,24 @@ def fill_consultation(xml: str, rows: List[dict]) -> str:
     return xml[:t.start()] + table + xml[t.end():]
 
 
-def insert_desk_table(xml: str, rows: List[dict]) -> str:
-    """After '... presented in the following tables.' in 2.2: a table Document | Supplier/Component |
-    Hazardous material present | Remark, built from the consultation table's own styling."""
+DESK_ANCHOR = {"en": "presented in the following tables.",
+               "nl": "De resultaten van het vooronderzoek vormen de basis voor de verdere visuele inspectie en monstername."}
+
+
+def insert_desk_table(xml: str, rows: List[dict], lang: str = "en") -> str:
+    """After '... presented in the following tables.' in 2.2 (Dutch: after the sentence that ends Rolf's 2.2):
+    a table Document | Supplier/Component | Hazardous material present | Remark, styled like the consultation table."""
+    from app import report_lang as L
+    lang = L.norm(lang)
+    if 'table:name="DeskFindings"' in xml:
+        return xml
     span = _section_2_2(xml)
     t = _consultation_table(xml, span) if span else None
-    sentence = re.search(r"<text:p[ >](?:(?!</text:p>).)*presented in the following tables\.(?:(?!</text:p>).)*</text:p>",
+    sentence = re.search(r"<text:p[ >](?:(?!</text:p>).)*" + re.escape(DESK_ANCHOR[lang]) + r"(?:(?!</text:p>).)*</text:p>",
                          xml[span[0]:span[1]], re.S) if span else None
-    if t is None or sentence is None or 'table:name="DeskFindings"' in xml:
-        return xml
+    if t is None or sentence is None:
+        raise ExportError(f"Section 2.2 of the template has no consultation table or no sentence '{DESK_ANCHOR[lang]}', "
+                          "so James cannot place the desk research table: nothing was exported.")
     table = t.group(0)
     trs = list(ROW.finditer(table))
     if len(trs) < 2:
@@ -525,10 +596,11 @@ def insert_desk_table(xml: str, rows: List[dict]) -> str:
     col = re.search(r"<table:table-column [^>]*/>", table)
     cols = re.sub(r' table:number-columns-repeated="\d+"', "", col.group(0)) * 4 if col else ""
     row = lambda cell, values: "<table:table-row>" + "".join(_cell_text(cell, v) for v in values) + "</table:table-row>"
-    head = row(head_cell, ["Document", "Supplier/Component", "Hazardous material present", "Remark"])
+    tt = lambda x: L.t(x, lang)
+    head = row(head_cell, [tt("Document"), tt("Supplier/Component"), tt("Hazardous material present"), tt("Remark")])
     body = "".join(row(data_cell, [r.get("document") or DASH, r.get("supplier_component") or DASH,
-                                   HM_LABEL.get(r.get("hm_present") or "", DASH), r.get("remark") or DASH]) for r in rows) \
-        or row(data_cell, ["No desk research findings recorded", DASH, DASH, DASH])
+                                   tt(HM_LABEL.get(r.get("hm_present") or "", DASH)), r.get("remark") or DASH]) for r in rows) \
+        or row(data_cell, [tt("No desk research findings recorded"), DASH, DASH, DASH])
     new = open_tag + cols + head + body + "</table:table>"
     at = span[0] + sentence.end()
     return xml[:at] + new + xml[at:]
@@ -536,25 +608,51 @@ def insert_desk_table(xml: str, rows: List[dict]) -> str:
 
 def add_appendix_c(xml: str, documents: List[dict]) -> str:
     """Appendix C: a simple list of the desk research documents (name and kind), after its heading."""
-    h = re.search(r"<text:h[^>]*>(?:(?!</text:h>).)*Appendix C(?:(?!</text:h>).)*</text:h>", xml, re.S)
+    h = re.search(r"<text:h(?:\s[^>]*[^/])?>(?:(?!</text:h>).)*Appendix C(?:(?!</text:h>).)*</text:h>", xml, re.S)
     if not h:
         return xml
     nxt = re.search(r"<text:p( [^>]*)?>", xml[h.end():])
-    style = nxt.group(1) or "" if nxt else ""
+    style = (nxt.group(1) or "").rstrip("/").rstrip() if nxt else ""     # a self-closing <text:p .../> has no '/' to copy
     lines = [f"{d['name']} – {DOC_KIND_LABEL.get(d['kind'], d['kind'])}" for d in documents] or ["No desk research documents recorded."]
     paras = "".join(f"<text:p{style}>{escape(t)}</text:p>" for t in lines)
     return xml[:h.end()] + paras + xml[h.end():]
 
 
-def _codes(codes: List[str], limit: int = 10) -> str:
-    return ", ".join(codes[:limit]) + (f" and {len(codes) - limit} more" if len(codes) > limit else "")
+def _codes(codes: List[str], limit: int = 10, more: str = "and {n} more") -> str:
+    return ", ".join(codes[:limit]) + (" " + more.format(n=len(codes) - limit) if len(codes) > limit else "")
 
 
-def project_summary(report: dict) -> Dict[str, str]:
+SUMMARY_WORDS = {
+    "en": {"concerns": "This report concerns {obj}, project {no}", "at": ", surveyed at {where}",
+           "lines": "The laboratory reported {n} line(s); the inspector approved {a}", "rejected": ", rejected {n}",
+           "open": " and {n} still await a decision", "above": "{n} above the threshold ({codes})",
+           "below": "{n} below the threshold or detection limit", "unknown": "{n} to be classified by the inspector",
+           "group": "{name}: {n} sample(s) ({codes}); ", "hazardous": "Hazardous materials above the threshold: ",
+           "none": "none", "pchm": "{n} location(s) could not be sampled and are treated as potentially containing "
+                                    "hazardous materials (PCHM).",
+           "f_above": " {n} result(s) above the threshold", "f_approved": "; {n} approved lab result(s)",
+           "f_for": " for {groups}", "f_pchm": "; {n} location(s) not sampled (PCHM).", "more": "and {n} more"},
+    "nl": {"concerns": "Deze rapportage betreft {obj}, project {no}", "at": ", onderzocht te {where}",
+           "lines": "Het laboratorium rapporteerde {n} regel(s); de inspecteur keurde er {a} goed", "rejected": ", wees er {n} af",
+           "open": " en {n} wachten nog op een beslissing", "above": "{n} boven de grenswaarde ({codes})",
+           "below": "{n} onder de grenswaarde of detectiegrens", "unknown": "{n} nog te classificeren door de inspecteur",
+           "group": "{name}: {n} monster(s) ({codes}); ", "hazardous": "Gevaarlijke stoffen boven de grenswaarde: ",
+           "none": "geen", "pchm": "{n} locatie(s) konden niet worden bemonsterd en worden behandeld als mogelijk "
+                                   "gevaarlijk materiaal (PCHM).",
+           "f_above": " {n} resultaat/resultaten boven de grenswaarde", "f_approved": "; {n} goedgekeurde labresultaten",
+           "f_for": " voor {groups}", "f_pchm": "; {n} locatie(s) niet bemonsterd (PCHM).", "more": "en {n} meer"},
+}
+
+
+def project_summary(report: dict, lang: str = "en") -> Dict[str, str]:
     """A summary written from this project's own data: the object, the survey and the approved results.
 
     Only facts from the app: what was registered, what the inspector approved, what is above a threshold.
-    Returns the paragraph under 'Summary' and the 'Survey Findings' line."""
+    Returns the paragraph under 'Summary' and the 'Survey Findings' line, in the report's language."""
+    from app import report_lang as L
+    w = SUMMARY_WORDS[L.norm(lang)]
+    name_of = lambda n: L.t(n, lang)
+    codes = lambda c: _codes(c, more=w["more"])
     info = dict(report["ihm"]["project"])
     v = lambda k: info.get(k) or ""
     rows = report["rows"]
@@ -575,46 +673,100 @@ def project_summary(report: dict) -> Dict[str, str]:
                 g["unknown"] += 1
     where = ", ".join(x for x in (v("Survey Location"), v("Survey Period")) if x)
     obj = v("Vessel Name") + (f" ({v('Vessel Type')})" if v("Vessel Type") else "")
-    parts = [f"This report concerns {obj}, project {v('Project Number') or DASH}"
-             + (f", surveyed at {where}" if where else "") + "."]
-    parts.append(f"The laboratory reported {len(rows)} line(s); the inspector approved {len(approved)}"
-                 + (f", rejected {rejected}" if rejected else "")
-                 + (f" and {open_lines} still await a decision" if open_lines else "") + ".")
+    parts = [w["concerns"].format(obj=obj, no=v("Project Number") or DASH)
+             + (w["at"].format(where=where) if where else "") + "."]
+    parts.append(w["lines"].format(n=len(rows), a=len(approved))
+                 + (w["rejected"].format(n=rejected) if rejected else "")
+                 + (w["open"].format(n=open_lines) if open_lines else "") + ".")
     for name, g in groups.items():
         bits = []
         if g["above"]:
-            bits.append(f"{len(g['above'])} above the threshold ({_codes(g['above'])})")
+            bits.append(w["above"].format(n=len(g["above"]), codes=codes(g["above"])))
         if g["below"]:
-            bits.append(f"{g['below']} below the threshold or detection limit")
+            bits.append(w["below"].format(n=g["below"]))
         if g["unknown"]:
-            bits.append(f"{g['unknown']} to be classified by the inspector")
-        parts.append(f"{name}: {len(g['samples'])} sample(s) ({_codes(g['samples'])}); " + ", ".join(bits) + ".")
-    hazardous = sorted({n for n, g in groups.items() if g["above"]})
+            bits.append(w["unknown"].format(n=g["unknown"]))
+        parts.append(w["group"].format(name=name_of(name), n=len(g["samples"]), codes=codes(g["samples"]))
+                     + ", ".join(bits) + ".")
+    hazardous = sorted({name_of(n) for n, g in groups.items() if g["above"]})
     pchm = len(report["ihm"]["limitations"])
-    parts.append("Hazardous materials above the threshold: " + (", ".join(hazardous) if hazardous else "none") + ".")
+    parts.append(w["hazardous"] + (", ".join(hazardous) if hazardous else w["none"]) + ".")
     if pchm:
-        parts.append(f"{pchm} location(s) could not be sampled and are treated as potentially containing hazardous materials (PCHM).")
+        parts.append(w["pchm"].format(n=pchm))
     n_above = sum(len(g["above"]) for g in groups.values())
-    findings = (f" {n_above} result(s) above the threshold"
+    findings = (w["f_above"].format(n=n_above)
                 + (f" ({', '.join(hazardous)})" if hazardous else "")
-                + f"; {len(approved)} approved lab result(s)"
-                + (f" for {', '.join(groups)}" if groups else "")
-                + f"; {pchm} location(s) not sampled (PCHM).")
+                + w["f_approved"].format(n=len(approved))
+                + (w["f_for"].format(groups=", ".join(name_of(g) for g in groups)) if groups else "")
+                + w["f_pchm"].format(n=pchm))
     return {"paragraph": " ".join(parts), "findings": findings}
 
 
-SUMMARY_HEAD = re.compile(r'(<text:p [^>]*>Summary</text:p>)(<text:p text:style-name="([^"]+)")')
+SUMMARY_HEAD = re.compile(r'(<text:([hp]) [^>]*>(?:Summary|Samenvatting)</text:\2>)(<text:p text:style-name="([^"]+)")')
 
 
-def add_summary(xml: str, paragraph: str) -> str:
-    """Put the project's own summary right under the 'Summary' heading; RVL's standard text follows."""
-    return SUMMARY_HEAD.sub(lambda m: m.group(1) + f'<text:p text:style-name="{m.group(3)}">{escape(paragraph)}</text:p>'
-                            + m.group(2), xml, count=1)
+def add_summary(xml: str, paragraph: str, lang: str = "en") -> str:
+    """Put the project's own summary right under the 'Summary' ('Samenvatting') title; RVL's standard text follows."""
+    if not SUMMARY_HEAD.search(xml):
+        raise ExportError("The template has no 'Summary' / 'Samenvatting' title followed by text: nothing was exported.")
+    return SUMMARY_HEAD.sub(lambda m: m.group(1) + f'<text:p text:style-name="{m.group(4)}">{escape(paragraph)}</text:p>'
+                            + m.group(3), xml, count=1)
 
 
 # Cover page (page 1): each row is "<label>:" plus an empty cell. Which value goes in which cell.
 COVER = [("Project Number", "projectnumber"), ("Location", "surveylocation"), ("Survey Period", "surveyperiod"),
-         ("Client", "clientname"), ("Interne autorisatie", "authorisation")]
+         ("Client", "clientname"), ("Interne autorisatie", "authorisation"), ("Internal Authorization", "authorisation"),
+         # Dutch template (V.01): its first row is 'Project Number:' too, then the Dutch rows
+         ("Projectnummer", "projectnumber"), ("Onderzoekslocatie", "surveylocation"),
+         ("Naam schip/object", "vesselname"), ("Type schip/object", "vesseltype"), ("Opdrachtgever", "clientname")]
+
+
+SIGN_ROWS = {"en": ("Technical Responsible Person:", "Date:"), "nl": ("Namens James:", "Datum:")}
+
+
+def _fill_row_by_label(xml: str, label: str, value: str):
+    """The first table row whose first cell reads exactly <label>: its empty value cell gets the value.
+    Returns (xml, True) when the row was there."""
+    for m in ROW.finditer(xml):
+        cells = list(CELL.finditer(m.group(0)))
+        if len(cells) < 2 or re.sub(r"<[^>]+>", "", cells[0].group(0)).strip() != label:
+            continue
+        row = m.group(0)
+        c = cells[1]
+        cell = _cell_text(c.group(0), value) if not re.sub(r"<[^>]+>", "", c.group(0)).strip() else c.group(0)
+        row = row[:c.start()] + cell + row[c.end():]
+        return xml[:m.start()] + row + xml[m.end():], True
+    return xml, False
+
+
+def fill_cover_page(xml: str, vessel: str, technical_responsible: str, signed_at: str = "", lang: str = "en") -> str:
+    """Page 1 as in Rolf's report: the vessel name under the title instead of the word 'Object', the English
+    label 'Internal Authorization', no 'Titelblad' left over, and 'On behalf of James: <name>' with the date
+    when the report is signed. The new templates (V.01) have a signature table (Technical Responsible Person: /
+    Date:, Dutch: Namens James: / Datum:): the name and date go in its value cells. The Dutch report keeps
+    'Titelblad' and 'Interne autorisatie', which are Dutch."""
+    from app import report_lang as L
+    nl = L.norm(lang) == "nl"
+    xml = re.sub(r"(<text:p [^>]*>)Object(?:<text:s/>)?(</text:p>)", lambda m: m.group(1) + escape(vessel or DASH) + m.group(2),
+                 xml, count=1)
+    if not nl:
+        xml = xml.replace(">Interne autorisatie:<", ">Internal Authorization:<").replace(">Interne autorisatie<", ">Internal Authorization<")
+        xml = re.sub(r"(<text:p [^>]*>(?:<text:bookmark[^>]*/>|<text:soft-page-break/>)*)Titelblad(</text:p>)", r"\1\2", xml, count=1)
+    who, when = SIGN_ROWS["nl" if nl else "en"]
+    plain = lambda r: re.sub(r"<[^>]+>", "", r)
+    has_table = any(plain(m.group(0)).strip().startswith(who) for m in ROW.finditer(xml))
+    if has_table:
+        if technical_responsible:
+            xml, _ = _fill_row_by_label(xml, who, technical_responsible)
+        if signed_at:
+            xml, _ = _fill_row_by_label(xml, when, signed_at)
+        return xml
+    if technical_responsible:
+        xml = xml.replace("On behalf of James:</text:span>", "On behalf of James: " + escape(technical_responsible) + "</text:span>", 1)
+    if signed_at:
+        xml = re.sub(r"(<text:span [^>]*>Date:</text:span></text:p></table:table-cell><table:table-cell [^>]*>)<text:p ([^>]*)/>",
+                     lambda m: m.group(1) + f"<text:p {m.group(2)}>{escape(signed_at)}</text:p>", xml, count=1)
+    return xml
 
 
 def _fill_cover(t: str, single: Dict[str, str]) -> str:
@@ -634,13 +786,33 @@ def _fill_cover(t: str, single: Dict[str, str]) -> str:
     return ROW.sub(row, t)
 
 
-def fill_styles(xml: str, report: dict) -> str:
-    """Header and footer live in styles.xml: 'Project nr. <26> <Vessel><Type>'."""
+def fill_styles(xml: str, report: dict, lang: str = "en") -> str:
+    """Header and footer live in styles.xml. The template has 'Project nr. <26>', tab, '<Vessel>', tab, '<Type>'
+    (Dutch: 'Projectnr. <26>', '<Schip>'); Rolf's report reads 'Project nr. 26-IHM-001 | <vessel> | <type>', then the
+    page number. The spans from 'Project nr.' up to '<Type>' become one span with that text; the tabs before the page
+    number stay. A placeholder left in a header or footer stops the export."""
+    from app import report_lang as L
     info = dict(report["ihm"]["project"])
     v = lambda k: escape(info.get(k) or DASH)
-    return (xml.replace("&lt;26&gt;", v("Project Number"))
-               .replace("&lt;Vessel&gt;", v("Vessel Name") + " ")
-               .replace("&lt;Type&gt;", v("Vessel Type")))
+    word = "Projectnr." if L.norm(lang) == "nl" else "Project nr."
+    line = f"{word} {v('Project Number')} | {v('Vessel Name')} | {v('Vessel Type')}"
+
+    def one(m: re.Match) -> str:
+        p = m.group(0)
+        a = re.search(r'<text:span text:style-name="([^"]+)">Project ?nr\. &lt;26&gt;', p)
+        b = p.find("&lt;Type&gt;")
+        if not a or b < 0:
+            return p
+        end = p.find("</text:span>", b) + len("</text:span>")
+        return p[:a.start()] + f'<text:span text:style-name="{a.group(1)}">{line}</text:span>' + p[end:]
+    xml = re.sub(r"<text:p\b[^>]*>(?:(?!</text:p>).)*Project ?nr\. &lt;26&gt;.*?</text:p>", one, xml, flags=re.S)
+    xml = (xml.replace("&lt;26&gt;", v("Project Number")).replace("&lt;Vessel&gt;", v("Vessel Name") + " ")
+              .replace("&lt;Schip&gt;", v("Vessel Name") + " ").replace("&lt;Type&gt;", v("Vessel Type")))
+    left = sorted(set(re.findall(r"&lt;([A-Za-z0-9_]+)&gt;", xml)))
+    if left:
+        raise ExportError("The template's header or footer has a placeholder James does not know: "
+                          + ", ".join(f"<{x}>" for x in left) + ". Nothing was exported.")
+    return xml
 
 
 OTHER_HEADING = "2.3.8 Other substances (no section of their own in the IHM template)"
@@ -673,31 +845,54 @@ def add_other_section(xml: str) -> str:
     return xml[:end] + copy + xml[end:]
 
 
-def export(report: dict, template: Optional[Path] = None) -> bytes:
-    """The filled template as .odt bytes. Raises FileNotFoundError when the template is not there."""
-    path = Path(template) if template else template_path()
+def export(report: dict, template: Optional[Path] = None, lang: str = "en") -> bytes:
+    """The filled template as .odt bytes, in English (default) or Dutch ('nl').
+    Raises FileNotFoundError when the template is not there, ExportError when the template lacks a part James needs
+    or a Source Record would be missing or doubled."""
+    from app import report_lang as L
+    lang = L.norm(lang)
+    path = Path(template) if template else template_path(lang)
     if not path.is_file():
-        raise FileNotFoundError(f"the IHM template was not found at {path}. Put RVL's template there, "
-                                f"or set JAMES_IHM_TEMPLATE to its path. It is not kept in the repository.")
+        var = "JAMES_IHM_TEMPLATE_NL" if lang == "nl" else "JAMES_IHM_TEMPLATE_EN"
+        raise FileNotFoundError(f"the {'Dutch' if lang == 'nl' else 'English'} IHM template was not found at {path}. "
+                                f"Put RVL's template there, or set {var} to its path. It is not kept in the repository.")
     with zipfile.ZipFile(path) as src:
         content = src.read("content.xml").decode("utf-8")
+        opts, ihm = report_options(), report["ihm"]
+        sample_layout = opts.get("source_layout", "sample_report") == "sample_report" and "source_model" in report
         sections = report["ihm"]["sections"]
         n = 7
-        if len(sections) > 7 and (sections[7]["samples"] or sections[7]["lab"] or sections[7]["records"]):
+        if sample_layout:
+            from app import export_sources as es
+            content = es.add_rolf_sections(content, bool(es.other_sources(report["source_model"], opts)), lang)
+            content = es.rename_appendices(content, lang)
+        elif len(sections) > 7 and (sections[7]["samples"] or sections[7]["lab"] or sections[7]["records"]):
             content = add_other_section(content)
             n = 8
         content = ensure_namespaces(content)
-        opts, ihm = report_options(), report["ihm"]
         if opts.get("vessel_rows", True):
-            content = add_vessel_rows(content)
+            content = add_vessel_rows(content, lang)
         if opts.get("desk_findings_table", True):
-            content = insert_desk_table(content, ihm.get("desk_findings", []))    # before the 2.2 table is filled
+            content = insert_desk_table(content, ihm.get("desk_findings", []), lang)    # before the 2.2 table is filled
         content = fill_consultation(content, ihm.get("consultation", []))
-        if opts.get("appendix_c_list", True):
+        if opts.get("appendix_c_list", True) and not sample_layout:
             content = add_appendix_c(content, ihm.get("documents", []))
         pictures: Dict[str, str] = {}
-        content = build_content(content, report, n, pictures)
-        styles = fill_styles(src.read("styles.xml").decode("utf-8"), report) if "styles.xml" in src.namelist() else None
+        if sample_layout:                 # R5/R6: the report built from the sources, as in Rolf's sample report
+            model = report["source_model"]
+            content = es.fill_sections(content, model, opts, pictures, lang)
+            ihm = report["ihm"] = dict(ihm, part1=es.part1_items(model, opts, lang), limitations=es.restriction_items(model, lang))
+            content = es.replace_tables_15_16(content, model, lang)
+            content = es.add_total_sentence(content, model, lang)
+            content = es.add_registers(content, model, ihm.get("documents", []), DOC_KIND_LABEL, lang)
+        project = dict(ihm["project"])
+        content = fill_cover_page(content, project.get("Vessel Name") or "",
+                                  (report.get("signed") or {}).get("by") or project.get("Technical Responsible Person") or "",
+                                  ((report.get("signed") or {}).get("at") or "")[:10], lang)
+        content = build_content(content, report, n, pictures, sections_done=sample_layout, lang=lang)
+        if sample_layout:                 # the last check: every shown source exactly once, none extra
+            es.check_records(content, report["source_model"], opts, lang)
+        styles = fill_styles(src.read("styles.xml").decode("utf-8"), report, lang) if "styles.xml" in src.namelist() else None
         import io
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as dst:
