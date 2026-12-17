@@ -2,6 +2,7 @@
 # Set up James on a fresh Ubuntu server (Scaleway Instance, Amsterdam). Run as root, from the folder
 # that holds james.tar.gz, Caddyfile, james.service and this script:
 #     bash setup.sh
+# Add WEBSITE=1 to also serve the public site on james.report (only after DNS points here).
 # Safe to run again: it updates the code and keeps the data and /etc/james.env.
 set -euo pipefail
 
@@ -9,7 +10,7 @@ set -euo pipefail
 [ -f james.tar.gz ] || { echo "james.tar.gz not found in this folder"; exit 1; }
 
 apt-get update
-apt-get install -y python3 python3-venv python3-pip debian-keyring debian-archive-keyring apt-transport-https curl gpg
+apt-get install -y python3 python3-venv python3-pip debian-keyring debian-archive-keyring apt-transport-https curl gpg ffmpeg
 if ! command -v caddy >/dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
@@ -43,6 +44,17 @@ fi
 
 cp james.service /etc/systemd/system/james.service
 cp Caddyfile /etc/caddy/Caddyfile
+mkdir -p /etc/caddy/sites /var/www/james
+if [ -d /opt/james/website ]; then
+  rm -rf /var/www/james/*
+  cp -r /opt/james/website/. /var/www/james/
+fi
+if [ "${WEBSITE:-0}" = "1" ]; then
+  cp website.caddy /etc/caddy/sites/website.caddy
+  echo "Website enabled: james.report and www.james.report must point to this server in DNS."
+else
+  rm -f /etc/caddy/sites/website.caddy
+fi
 systemctl daemon-reload
 systemctl enable james
 systemctl restart caddy

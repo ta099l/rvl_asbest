@@ -166,17 +166,20 @@ class ScalewayClient:
         value = value.replace(self.api_key, "[REDACTED]")
         return _UUID.sub("[REDACTED]", value)
 
-    def complete(self, text: str) -> str:
-        """Send one prompt; failures are raised for ai_step to turn into no-link results."""
+    def complete(self, text: str, schema: Optional[dict] = None, schema_name: str = "james_link_proposals") -> str:
+        """Send one prompt; failures are raised for ai_step to turn into no-link results.
+
+        `schema` and `schema_name` are only for other uses of the same key and limits (the field note,
+        app/fieldnote.py). The lab linker calls complete(text) and gets the link-proposal schema as before."""
         body = json.dumps({
             "model": self.model,
             "messages": [{"role": "user", "content": text}],
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "james_link_proposals",
+                    "name": schema_name,
                     "strict": True,
-                    "schema": RESPONSE_SCHEMA,
+                    "schema": schema or RESPONSE_SCHEMA,
                 },
             },
             "max_tokens": self.max_tokens,

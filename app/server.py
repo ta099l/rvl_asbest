@@ -41,7 +41,7 @@ if str(ROOT) not in sys.path:
 
 from ai.james_ai.ai_step import ReplayClient            # noqa: E402
 from ai.james_ai.contract import ContractError          # noqa: E402
-from app import export_odt, photos, uploads             # noqa: E402
+from app import export_odt, fieldnote, photos, speech, uploads   # noqa: E402
 from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # noqa: E402
 from app.demo_data import SHIP                          # noqa: E402
 from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
@@ -1292,6 +1292,16 @@ class Service:
 SERVICE: Service
 
 
+def fieldnote_client():
+    """The AI client for dictation. Only the live Scaleway client can read a note; in replay mode it is off."""
+    from ai.james_ai.client_scaleway import ScalewayClient
+    client = SERVICE.client
+    if not isinstance(client, ScalewayClient):
+        raise fieldnote.FieldnoteError("Dictation needs the live AI step, which is switched off on this copy. "
+                                       "Fill in the form by hand.", 503)
+    return client
+
+
 AUTH = Auth({})      # replaced in main(): no users = no login (own laptop)
 
 
@@ -1492,7 +1502,43 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def post_fieldnote(self, audio: bool) -> None:
+        """POST /api/fieldnote?object=<id> with {"text": ...}, or /api/fieldnote-audio?object=<id> with the raw
+        recording as body. The answer is a PROPOSAL for the sample form. Nothing is saved: not the audio,
+        not the text. The slow parts (ffmpeg, Whisper, the model) run outside the database lock."""
+        length = self.body_length(8 * 1024 * 1024 if audio else 64 * 1024)
+        if length is None:
+            return
+        user = self.current_user()
+        if user is None:
+            self.close_connection = True
+            return self.send_json({"error": "login required"}, 401)
+        data = self.rfile.read(length)
+        if len(data) != length:
+            self.close_connection = True
+            return
+        q = parse_qs(urlsplit(self.path).query)
+        try:
+            with SERVICE.lock:
+                codes = [x.id for x in SERVICE.store.register(SERVICE.oid(q.get("object", [None])[0]))]
+            client = fieldnote_client()
+            if audio:
+                heard = speech.transcribe(speech.to_wav(data), client)
+            else:
+                heard = str(json.loads(data or b"{}").get("text", ""))
+            out = fieldnote.propose(heard, codes, CONDITIONS, client)
+        except (fieldnote.FieldnoteError, speech.SpeechError) as e:
+            return self.send_json({"error": str(e)}, e.status)
+        except (ValueError, TypeError, json.JSONDecodeError) as e:
+            return self.send_json({"error": str(e)}, 400)
+        out["heard"] = heard
+        self.send_json(out)
+
     def do_POST(self):
+        if urlsplit(self.path).path == "/api/fieldnote":
+            return self.post_fieldnote(False)
+        if urlsplit(self.path).path == "/api/fieldnote-audio":
+            return self.post_fieldnote(True)
         if urlsplit(self.path).path == "/api/photo":
             return self.post_photo()
         if urlsplit(self.path).path in ("/api/file", "/api/document"):
