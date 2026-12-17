@@ -527,6 +527,10 @@
     .act .reject { margin-left: 0; }
     .toasts { left: var(--s-4); right: var(--s-4); bottom: var(--s-4); }
   }
+  .dictate { border: 1px solid var(--line, #c8d2d8); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px; background: #f7faf9; }
+  .dictate textarea { width: 100%; min-height: 64px; }
+  button.recording { background: #b3261e; color: #fff; border-color: #b3261e; }
+  .dn-filled { box-shadow: 0 0 0 2px #7fb08f; }
 </style>
 </head>
 <body>
@@ -1753,6 +1757,69 @@ function wireFieldwork() {
   const srcIn = $("#rf-source"), cond = $("#rf-condition"), hint = $("#rf-condition-hint");
   const syncCondition = () => { const none = !srcIn.value.trim(); cond.disabled = none; hint.hidden = !none; };
   if (srcIn && cond) { srcIn.addEventListener("input", syncCondition); syncCondition(); }
+  // Dictation: record or type a note; the server answers with a PROPOSAL that fills the form. Nothing is saved.
+  const dnRec = $("#dn-rec"), dnFill = $("#dn-fill"), dnStatus = $("#dn-status");
+  const dnSay = (t) => { if (dnStatus) dnStatus.textContent = t; };
+  const applyNote = (d) => {
+    $("#dn-text").value = d.heard || "";
+    document.querySelectorAll(".dn-filled").forEach(x => x.classList.remove("dn-filled"));
+    const fields = d.fields || {};
+    Object.keys(fields).forEach(k => {
+      const el = $("#rf-" + k);
+      if (!el || !fields[k] || (k === "status" && fields[k] === "sampled")) return;
+      el.value = fields[k]; el.classList.add("dn-filled");
+    });
+    if (srcIn) srcIn.dispatchEvent(new Event("input"));       // opens the condition field when a source is filled in
+    (d.warnings || []).forEach(w => toast(w));
+    const none = !(d.filled && d.filled.length);
+    dnSay(none ? "Nothing could be filled in from this note." : `Filled in: ${d.filled.join(", ")}.`);
+    const auto = $("#dn-auto");
+    if (!none && auto && auto.checked) {
+      if (!$("#rf-code").value.trim()) return toast("No sample code to register under. Say the code, or type it and press Register sample.");
+      $("#rf-save").click();                                   // same save as the button; the sample stays editable
+    } else if (!none) dnSay(`Filled in: ${d.filled.join(", ")}. Check it, then press Register sample.`);
+  };
+  const sendNote = async (url, body, type) => {
+    pending++; document.documentElement.classList.add("is-busy");
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": type }, body });
+      if (res.status === 401) { location.href = "/login"; return; }
+      const d = await res.json().catch(() => ({ error: `The server did not answer (${res.status}).` }));
+      if (!res.ok) { toast(d.error || "Something went wrong"); dnSay(""); return; }
+      applyNote(d);
+    } catch (e) { toast("The note could not be sent. Check the connection."); dnSay(""); }
+    finally { if (--pending === 0) document.documentElement.classList.remove("is-busy"); }
+  };
+  if (dnFill) dnFill.onclick = () => {
+    const t = $("#dn-text").value.trim();
+    if (!t) return toast("Type or dictate a note first.");
+    dnSay("Reading the note ...");
+    sendNote(`/api/fieldnote?object=${route.oid}`, JSON.stringify({ text: t }), "application/json");
+  };
+  let rec = null, recTimer = null;
+  if (dnRec) dnRec.onclick = async () => {
+    if (rec) { rec.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast("This browser cannot record. Type the note, or dictate with your phone's keyboard.");
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { return toast("No access to the microphone. Allow it in the browser, or type the note."); }
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    const chunks = [];
+    const r = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+    rec = r;
+    r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    r.onstop = () => {
+      clearTimeout(recTimer); stream.getTracks().forEach(t => t.stop()); rec = null;
+      dnRec.textContent = "● Record"; dnRec.classList.remove("recording");
+      const type = r.mimeType || mime || "audio/webm", blob = new Blob(chunks, { type });
+      if (blob.size < 1000) return dnSay("The recording is empty. Try again.");
+      dnSay("Listening to the recording ...");
+      sendNote(`/api/fieldnote-audio?object=${route.oid}`, blob, type);
+    };
+    r.start(); dnRec.textContent = "■ Stop"; dnRec.classList.add("recording");
+    dnSay("Recording. Press Stop when you are done (maximum 60 seconds).");
+    recTimer = setTimeout(() => { if (rec) rec.stop(); }, 60000);
+  };
   const rs = $("#rf-save"); if (rs) rs.onclick = () => {
     if (needName()) return;
     const f = {}; ["code", "source", "deck", "location", "part", "material", "notes", "drawing", "quantity", "unit", "status", "restriction", "condition"].forEach(k => f[k] = $("#rf-" + k).value);
@@ -1957,6 +2024,14 @@ function registration() {
       <p class="small" style="margin-bottom:8px">${esc(cur.label)} · report section ${esc(cur.section)}</p>
       ${rows ? `<div class="table-frame tscroll"><table><thead><tr><th>Code</th><th>Source</th><th>Deck</th><th>Location</th><th>Part</th><th>Material</th><th>Photo</th><th>Drawing</th><th>Quantity</th><th>Status</th><th><span class="sr-only">Missing</span></th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="empty">No ${cur.key === "other" ? "other" : esc(cur.label)} samples registered yet.${cur.next_code ? ` The next one gets code ${esc(cur.next_code)}.` : ""}</div>`}
+      ${ed ? "" : `<div class="dictate" id="dictate">
+        <h3 style="margin-top:0">Dictate instead of typing</h3>
+        <p class="small">Press Record, say what you see (sample number, location, material, part, quantity, condition) and press Stop. James fills in the form below and, if the box is ticked, registers the sample straight away. You can always change it afterwards with Edit; every change is logged. The recording itself is not stored.</p>
+        <div class="actions"><button id="dn-rec" type="button">● Record</button><span class="small" id="dn-status" role="status"></span></div>
+        <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="dn-auto" checked> Register the sample straight away (without a code, the next free code is used)</label>
+        <label class="field wide" style="margin-top:10px">What was heard. You can also type here, or dictate with the keyboard of your phone, and press Fill in the form.<textarea id="dn-text" rows="3" maxlength="2000"></textarea></label>
+        <div class="actions"><button id="dn-fill" type="button">Fill in the form from this text</button></div>
+      </div>`}
       <hr class="divider">
       <h3 style="margin-top:0">${ed ? "Edit " + esc(ed.code) : cur.key === "other" ? "Register a sample" : "Register a sample in " + esc(cur.label)}</h3>
       <div class="regform" id="regform">
