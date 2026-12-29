@@ -1118,4 +1118,4 @@ The VSCP test fails when the fix is removed (checked). `app/` 424 → 433 OK, `t
 **Status.**
 - This is the version for the one hold run of this round. After that run, no more tuning on hold for this version.
 - **The live app:** it still uses prompt v2_rules (server setting `JAMES_PROMPT`). Switching to v3 is a separate decision for Tasnim and Ivan. The g6 rule reaches the app at the next deploy (Ivan: to review).
-- **Run files:** `ai/runs/20261229T1910*` (v3) and `ai/runs/20261229T1916*`/`T1917*` (v3 + g6). Server copy: only `ai/` and a run script, deleted after each run.
+- **Run files:** `ai/runs/20261229T1910*` and `T1911*` (v3) and `ai/runs/20261229T1916*`/`T1917*` (v3 + g6). Server copy: only `ai/` and a run script, deleted after each run.
