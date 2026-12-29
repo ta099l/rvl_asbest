@@ -1038,3 +1038,26 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 - the exported report in EN and NL with the real templates: the note once under 2.3, the old empty sentence gone, the Table 16 text.
 
 Checked that the PCHM tests fail when the PCHM rule is removed (3 failures), then restored. Two more for the "not identified" line: shown once in EN and NL, after the "not investigated" line, and left out when nothing is "not identified". `app/` 413 → 424 OK, `tests/` 222 OK. The linker is not changed.
+
+## 2026-12-29: Gap list against Rolf's EN and NL templates (chunk E; docs only)
+
+**What.** New `docs/template-gap.md`, with:
+- every template section, EN and NL, comparing what the template expects with what James fills in for the fictional demo ship;
+- what is missing, and the kind of gap: fixed text, data James has, not collected yet, or inspector only;
+- where EN and NL differ;
+- what James could safely draft for chunk F;
+- a ranked list and a one-page summary for Rolf.
+
+Structure only; no template paragraphs copied. No code changed. The helper scripts stayed in the scratchpad (outside the repo); the demo exports made from the templates were deleted.
+
+**Scores** (to track progress):
+- Placeholders left untouched: EN 0/62, NL 0/55.
+- Placeholders answered only with "–" or "to be filled in": EN 13/62, NL 13/55. These are report valid until, the 3 consultation fields and the 9 VSCP fields.
+
+**Found on the way, nothing changed yet:**
+- The Summary's Notes line says "Fictitious data." on every report.
+- The per-section "Remarks" paragraph is dropped from 2.3.x.
+- The VSCP Component cell says "None identified in approved results".
+- The NL template has an English table of contents and English table headers.
+
+Rolf's 26-TEST-01 is pending: its column is added when Ivan's export arrives (run locally, outside the repo).
