@@ -133,3 +133,6 @@ Every term used in this project, in one plain sentence with an everyday comparis
 | **Branch** | A separate line of work (`tasnim/ai`) that does not touch `main`. | A copy of the essay you edit without touching the handed-in version. |
 | **Virtual environment (.venv)** | A private Python install for this project only. | A separate toolbox for one job. |
 | **Command line / terminal** | The text window where you type commands. | Texting the computer instead of clicking. |
+| **Temperature** | A model setting for how much randomness the answer has; 0 is as repeatable as possible, but a hosted model can still vary. | Asking the same colleague the same question twice: at 0 they try to answer word for word the same. |
+| **Overfitting** | Fitting a solution so closely to the test that the score improves without the system getting better. | Learning the answers to one exam instead of the subject. |
+| **Mutation testing (manual check)** | Breaking the code on purpose to see if the tests notice; we do it by hand, not with a tool. | Removing one smoke detector to check the alarm panel really reports it. |

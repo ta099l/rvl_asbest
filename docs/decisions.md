@@ -1119,3 +1119,9 @@ The VSCP test fails when the fix is removed (checked). `app/` 424 → 433 OK, `t
 - This is the version for the one hold run of this round. After that run, no more tuning on hold for this version.
 - **The live app:** it still uses prompt v2_rules (server setting `JAMES_PROMPT`). Switching to v3 is a separate decision for Tasnim and Ivan. The g6 rule reaches the app at the next deploy (Ivan: to review).
 - **Run files:** `ai/runs/20261229T1910*` and `T1911*` (v3) and `ai/runs/20261229T1916*`/`T1917*` (v3 + g6). Server copy: only `ai/` and a run script, deleted after each run.
+
+## 2026-12-29: Live app stays on prompt v2 for now (Tasnim; Ivan: to review)
+
+- **The decision:** switching the live app from v2_rules to v3_rules_order + the g6 rule is a decision for Ivan and Tasnim together. It means two things: the server setting `JAMES_PROMPT`, and deploying `ai/james_ai/hybrid.py` from d55c24d or later.
+- **Hold run (afee61f, run once):** 6 correct / 0 wrong / 2 no link OK / 1 missed for rules, AI and hybrid. That is the same as v2, so it showed **no harm**.
+- **What it does not show:** none of the 9 hold lines has a code the g6 rule would catch (all S-codes or no code). So the hold run says nothing about whether the rule is useful.

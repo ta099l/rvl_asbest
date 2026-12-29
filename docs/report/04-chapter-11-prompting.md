@@ -1,6 +1,6 @@
 # 11. Prompting
 
-James · AI-assisted linking of lab results for RVL Asbest · Draft · 17 November 2026
+James · AI-assisted linking of lab results for RVL Asbest · Draft · 29 December 2026
 
 **Draft written with help from Claude (AI) on the basis of my own measurements in the repository. To rework in my own words before hand-in.** Every number comes from the saved runs in `ai/runs/`; the full prompts, change notes and line-by-line results are in Appendix A (`docs/iteration-log.md`).
 
@@ -19,8 +19,8 @@ Four design decisions frame the prompt:
 
 ## 11.2 Method
 
-- **Test data:** 45 fictional lab lines in four sets (dev to dev4) covering simple codes, typed codes, RVL's standard notation with older notations, and the two-table lab layout. A hold-out set of 9 lines is not used for tuning.
-- **Model:** the runs in this chapter used `openai/gpt-oss-20b` on Groq, chosen after comparing it with `openai/gpt-oss-120b` (section 11.3). Since 30 November the team uses Scaleway Generative APIs (EU) instead, so the data stays in the EU; prompt v3 still has to be run there. Fictional data only; RVL has not yet approved a provider for real data.
+- **Test data:** 67 fictional lab lines in six sets (dev to dev6). They cover simple codes, typed codes, RVL's standard notation with older notations, the two-table lab layout, a bridge with PAH codes, and lab reports with several lines for one sample. A hold-out set of 9 lines is never used for tuning: it is run once per final version.
+- **Model:** v1 and v2 were first measured with `openai/gpt-oss-20b` on Groq (November), chosen after comparing it with `openai/gpt-oss-120b` (section 11.3). Since December the team uses Mistral Small 3.2 (`mistral-small-3.2-24b-instruct-2506`) on Scaleway Generative APIs, so the data stays in the EU. The call uses temperature 0 (the setting that makes the answer as repeatable as possible) and a fixed JSON format. Fictional data only; RVL has not yet approved a provider for real data.
 - **Comparison:** three variants per run: rules only, AI only, and the hybrid that James actually uses.
 - **Rule for prompt changes:** every change answers a mistake measured in the previous version, and the rules are written in general terms, without naming test cases, so the prompt is not tuned to the test.
 
@@ -54,11 +54,21 @@ On its own the model linked almost everything, including 7 wrong links. The reas
 
 The AI's own wrong links dropped from 7 to 2, and the one wrong link left in the hybrid comes from the rules, not the AI: the model now correctly refused a heavy-metals result on a chromium-6 code. But the model became too cautious. Its reasons explained why: "Lab code Pac-01 is not present in the register". It applied rule 3 before rule 2, so older notations and spellings (CH6-02, M2, Pac-01, CR603) were refused. In the hybrid the rules linked these lines correctly, the AI said "no", and the disagreement turned five correct links into "no link". It also refused plain codes like S-03 because rule 4 only listed RVL test prefixes.
 
-**Prompt v3: the order of the rules.** v3 changes two sentences. Rule 3 now says: first read the code as in rule 2, and only if it is then still not in the register, answer null. Rule 4 now applies only to codes whose prefix names a test, and lists every RVL test prefix, including the older notation ZM = HM from RVL's code list. v3 has not been measured yet; the expected effect is that the refused older notations become correct links while the wrong links stay at the v2 level.
+**Prompt v3: the order of the rules.** v3 changes two sentences. Rule 3 now says: first read the code as in rule 2, and only if it is then still not in the register, answer null. Rule 4 now applies only to codes whose prefix names a test, and lists every RVL test prefix, including the older notation ZM = HM from RVL's code list. v3 was measured in December on Mistral (see below).
+
+**Move to Mistral on Scaleway (16 December).** For data protection the team moved to an EU provider. I ran prompt v2 again on the same 45 lines, now with Mistral Small 3.2:
+
+| 45 lines, dev to dev4, v2 | Correct | Wrong | No link (OK) | Missed |
+| --- | --- | --- | --- | --- |
+| Rules only | 32 | 1 | 8 | 4 |
+| AI only | 34 | 2 | 7 | 2 |
+| Hybrid | 32 | 2 | 7 | 4 |
+
+(The rules score 32 instead of 31 because the rules gained the older notation ZM = HM in between.) Mistral was less cautious than gpt-oss with v2. It found one link the rules missed (`S-0 4`, a typo for S-04), but it also made one wrong link that reached the hybrid: `PCB-01` linked to SS-1. PCB is not one of RVL's codes (RVL uses PBS, SS and OS for PCB), so the model guessed.
 
 **A gap in the measurement: lines that belong together (29 December).** Rolf tested James on a sample HM-1 with four lab lines: lead, cadmium, total chromium and chromium-6. James gave all four "no link", because the rules stop when several lines point to one sample. While fixing this I found that our scorer had a blind spot. It sent every test line to James as if it were a report with only one line. A rule that compares lines with each other therefore never ran during measurement, and none of our numbers could show this problem. I changed the scorer so that test lines from the same lab report are linked together, and wrote a new set, dev6: 12 fictional lines in 4 reports. Three of those reports should give "no link": the same test twice, a description that contradicts the other lines, and a line whose test cannot be read. The older sets have no lines that belong together, so their scores did not change.
 
-Measured with Mistral Small 3.2 on Scaleway, prompt v2, after the rule fix:
+Measured with Mistral Small 3.2 on Scaleway, prompt v2, after the fix:
 
 | dev6, 12 lines | Correct | Wrong | No link (OK) | Missed |
 | --- | --- | --- | --- | --- |
@@ -66,7 +76,22 @@ Measured with Mistral Small 3.2 on Scaleway, prompt v2, after the rule fix:
 | AI only | 5 | 5 | 2 | 0 |
 | Hybrid | 6 | 0 | 6 | 0 |
 
-On its own, the AI linked lines that conflict with each other: 5 wrong links. In the hybrid none of them got through, because the rules see the conflict across the lines first and those lines never reach the AI. The fix added no wrong link on dev to dev5 in any variant. The hold-out set, run once with this version, gave 6 correct, 0 wrong, 2 correct "no link" and 1 missed for rules, AI and hybrid alike.
+On its own, the AI linked lines that conflict with each other: 5 wrong links. In the hybrid none of them got through, because the rules see the conflict across the lines first and those lines never reach the AI. The fix added no wrong link on dev to dev5 in any variant. The hold-out set, run once with this version (prompt v2), gave 6 correct, 0 wrong, 2 correct "no link" and 1 missed for rules, AI and hybrid alike.
+
+**v3 on Mistral, and one rule moved into code (29 December).** I ran prompt v3 on all 67 lines (dev to dev6). Then I added one rule to the code instead of the prompt: a line whose code starts with letters that are neither an RVL test prefix nor used in the register is never sent to the AI. Whatever the rules found stays. This answers the `PCB-01` mistake, which v3 made again. I ran v3 a second time with that rule:
+
+| 67 lines, dev to dev6 | Rules only | AI only | Hybrid |
+| --- | --- | --- | --- |
+| v2 (29 Dec) | 46 correct / 1 wrong | 47 / 8 | 46 / 2 |
+| v3 | 46 / 1 | 46 / 8 | 47 / 2 |
+| v3 + code rule | 46 / 1 | 46 / 7 | 47 / 1 |
+
+- **v3 did what it was written for:** the AI and the rules now agree on the older notation `ZM-03` (HM-3). With v2 they disagreed, so the hybrid gave no link.
+- **The code rule removed the `PCB-01` wrong link.** The one wrong link left in the hybrid is made by the rules alone, and the AI is never asked about that line.
+- **What this does and does not show:** the hybrid now makes as many wrong links as the rules (1) and gets one more line right (`S-0 4`). But that is one line of made-up data, after a rule I wrote because I had seen that exact line go wrong. So it is not evidence that the AI adds value over the rules. On v2 the honest summary was the reverse: the hybrid made 2 wrong links against 1 for the rules alone.
+- **The same prompt gave different answers.** On dev2, AI only made 2 wrong links in the first v3 run and 1 in the second, with the same prompt and the same lines, at temperature 0. One run is one sample, not a fixed score.
+
+**Hold-out set, v3 + code rule (run once).** The 9 hold-out lines gave 6 correct, 0 wrong, 2 correct "no link" and 1 missed, for rules, AI and hybrid alike: the same as v2. The missed line is one the rules keep back because its evidence conflicts, so the AI never sees it. The hold-out set shows no harm from v3 and the code rule, and no gain either. This is the final version for this round; from here, the hold-out set is not used again for this version.
 
 ## 11.4 What I learned about prompting
 
@@ -77,6 +102,9 @@ On its own, the AI linked lines that conflict with each other: 5 wrong links. In
 - **A test can only show what it can see.** Our scorer sent every line on its own, so a problem that needs several lines together stayed invisible for weeks. When a client finds something the scores missed, check the measurement as well as the model.
 - **One run is not evidence.** The same prompt answered the same line differently on two days. Prompt versions must be compared over repeated runs.
 - **Do not tune on the test.** Rules are written in general terms and never quote a test line, and the hold-out set is used once, on the final version only. One example in rule 2 (`CR601`) also occurs in a dev3 test line, which slightly favours that line; in v3 I replaced a second example (`S-03`) for exactly that reason.
+- **A fix for a line you have seen proves little (overfitting).** Overfitting means fitting your solution to the test so closely that the score improves without the system getting better, like learning the answers of one exam instead of the subject. The code rule for `PCB-01` is written in general terms, but I wrote it after seeing that line fail, so fixing that line was certain. Only lines it has never seen, such as the hold-out set or real reports, can show whether it helps.
+- **Check that a test can fail.** For several fixes I removed the fix on purpose and ran the tests again, to see that they then fail. For the code rule I wrote the test first and saw it fail before the rule existed. This is a manual check based on the idea of mutation testing (deliberately breaking code to see if the tests notice), not a mutation-testing tool. A test that passes either way protects nothing.
+- **James does not learn by itself.** The inspector's decisions are saved, but they do not change the prompt or the rules automatically. A change only happens as a new version that a person writes, measures and records. That is on purpose: a system that learned from every approval would also learn from approvals that were wrong, and nobody could say which version made which proposal.
 
 ## 11.5 Reflection (to write in my own words)
 
@@ -87,10 +115,13 @@ On its own, the AI linked lines that conflict with each other: 5 wrong links. In
 - What did I find hard about writing rules for a model, compared with writing rules in code?
 - What would I do differently if I started the prompt work again?
 - What is still unclear to me about how far the AI can be trusted in this task?
+- Should a rule that I can write in code ever stay in the prompt?
 
 ## 11.6 Limits and next steps
 
-- All test lines are fictional and written by the team; 45 lines is a small set (one line moves a score by about 2 points).
-- No real lab report has been sent to the model, and none will be until RVL approves a provider and the data that may be used.
-- Next: measure v3 three times on all test sets (including dev5), adopt it only if the hybrid makes no more wrong links than the rules and links more lines correctly, then run the hold-out set once on the final version.
-- The remaining wrong link of the rules (a result that does not fit the test of the code) should become a rule in code, so safety does not depend on the prompt alone.
+- **Small, made-up data.** All test lines are fictional and written by the team. 67 lines is a small set: one line moves a score by about 1.5 points.
+- **No real reports.** No real lab report has been sent to the model, and none will be until RVL approves a provider and the data that may be used.
+- **The AI has not shown value over the rules yet.** On dev to dev6 with v2, the hybrid made 2 wrong links against 1 for the rules alone. With v3 and the code rule it makes 1, the same as the rules, with one more correct line. That one line comes after a rule fitted to that data, and the hold-out set shows no difference between rules and hybrid. None of the 9 hold-out lines would trigger the code rule (all their codes start with S, which the register uses, or they have no code), so the equal hold score shows "no harm", not that the code rule is useful. If the AI keeps adding nothing on real reports, that is a valid result.
+- **One run is one sample.** The call already uses temperature 0, yet the same prompt gave different answers (dev2: 2 wrong, then 1). v3 was measured twice, once without and once with the code rule, not three times as planned. A next round should repeat each version several times and report the spread.
+- **The live app still uses prompt v2.** v3 and the code rule are the measured final version. Switching the live app to v3 is a separate decision for Ivan and me.
+- **Next:** the remaining wrong link of the rules (dev4, a result whose test does not fit the code) should become a rule in code, so safety does not depend on the prompt alone. After that, a new set of fresh lines, written before any run, is needed to test the code rule fairly.

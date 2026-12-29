@@ -362,5 +362,6 @@
   "cost_eur": 0.000674,
   "cost_per_100_lines": 0.0056,
   "run_at": "2026-12-29T19:17:41+00:00",
-  "commit": null
+  "commit": "d55c24d",
+  "code_note": "v3 run (b): ai/ from the working tree that was then committed unchanged as d55c24d; hash added after the run"
 }
