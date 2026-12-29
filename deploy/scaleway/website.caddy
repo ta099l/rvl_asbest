@@ -1,0 +1,9 @@
+james.report, www.james.report {
+	encode gzip
+	root * /var/www/james
+	file_server
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

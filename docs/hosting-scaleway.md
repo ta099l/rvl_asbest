@@ -19,6 +19,12 @@
 4. On the server: `nano /etc/james.env`, add `JAMES_USERS="Name:password;Other Name:password2"` (and later `SCW_SECRET_KEY=...` with `JAMES_AI_PROVIDER=scaleway`), then `systemctl restart james`.
 5. Open `https://app.james.report`. Check `systemctl status james` and `journalctl -u james -n 50` if it does not load.
 
+## Public website on james.report
+The website lives in `website/` (plain HTML, CSS and JS) and has a "Log in" link to `https://app.james.report`.
+1. In TransIP DNS change the `@` A record to the server IP. Remove the `@` AAAA record (it points to TransIP). `www` already points to `@`. Check first that nobody uses mail on `@james.report` (the MX record points to `@`).
+2. Deploy: `WEBSITE=1 bash deploy/scaleway/upload.sh SERVER_IP`. Without `WEBSITE=1` the site is not served.
+3. Before it goes public: fill in the real contact details in `website/config.js` and decide what the intake form does (it is in demo mode and sends nothing).
+
 ## Spending guard for the AI
 The Scaleway client has a hard limit in code (`ai/james_ai/client_scaleway.py`). Past a limit nothing is sent to Scaleway and the line gets no link:
 - `JAMES_AI_DAILY_CALLS` (default 300 a day), `JAMES_AI_DAILY_TOKENS` (default 400000 a day), `JAMES_AI_CALLS_PER_MINUTE` (default 40).

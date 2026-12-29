@@ -1,6 +1,9 @@
 # Caddy gets and renews the HTTPS certificate by itself (Let's Encrypt).
-# DNS for this name must already point to this server, or Caddy cannot get a certificate.
+# DNS for a name must already point to this server, or Caddy cannot get a certificate for it.
 app.james.report {
 	encode gzip
 	reverse_proxy 127.0.0.1:8000
 }
+
+# The public website (james.report) is only added when setup.sh runs with WEBSITE=1.
+import /etc/caddy/sites/*.caddy

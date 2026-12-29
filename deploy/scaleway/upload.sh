@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # One command from the repo folder: pack the code, copy it to the server and run the setup there.
 #     bash deploy/scaleway/upload.sh SERVER_IP
+# With the public website on james.report (DNS must point to the server first):
+#     WEBSITE=1 bash deploy/scaleway/upload.sh SERVER_IP
 # Run it again for every update. Data and /etc/james.env on the server are kept.
 set -euo pipefail
 IP="${1:?Usage: bash deploy/scaleway/upload.sh SERVER_IP}"
@@ -20,5 +22,5 @@ fi
 TEMPLATES=()
 for t in templates/ihm-en.odt templates/ihm-nl.odt; do [ -f "$t" ] && TEMPLATES+=("$t"); done
 [ ${#TEMPLATES[@]} -gt 0 ] || echo "Note: no templates/ihm-en.odt or ihm-nl.odt here; the server keeps the ones it has."
-scp /tmp/james.tar.gz "${TEMPLATES[@]}" deploy/scaleway/Caddyfile deploy/scaleway/james.service deploy/scaleway/setup.sh "root@$IP:/root/"
-ssh "root@$IP" "cd /root && bash setup.sh"
+scp /tmp/james.tar.gz ${TEMPLATES[@]+"${TEMPLATES[@]}"} deploy/scaleway/Caddyfile deploy/scaleway/james.service deploy/scaleway/setup.sh deploy/scaleway/website.caddy "root@$IP:/root/"
+ssh "root@$IP" "cd /root && WEBSITE=${WEBSITE:-0} bash setup.sh"
