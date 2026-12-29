@@ -1092,3 +1092,30 @@ Rolf's 26-TEST-01 is pending: its column is added when Ivan's export arrives (ru
 The VSCP test fails when the fix is removed (checked). `app/` 424 → 433 OK, `tests/` 222 OK. The linker is not changed.
 
 **Score** (template-gap.md): placeholders without data stay **13/62 (EN) and 13/55 (NL)**. The script now counts EN 12 dash-only, because the VSCP Zone cell holds the explanation sentence. The E-fix made the export correct; it added no data.
+
+## 2026-12-29: v3_rules_order + the g6 rule is the final version for this round (Tasnim; ai/ only)
+
+**The g6 rule.**
+- **Why:** dev4 case g6, `PCB-01`. PCB is not one of RVL's prefixes; RVL uses PBS, SS and OS. With v2 (16 and 29 Dec) and with v3 (29 Dec), the AI linked it to SS-1, a guess, and the hybrid took it over.
+- **What:** `ai/james_ai/hybrid.py`. A line whose code starts with letters that are neither an RVL test prefix (older notations like ZM, CH6, PAC, M count as RVL) nor used in the register is **never sent to the AI**. Whatever the rules found stays, and the reason says why.
+- **Leading letters only:** `S-0 4` (dev case d10) splits as prefix "S0". Only the leading letters are compared, so `S` in an S-code register still goes to the AI.
+- **The rule also catches f9:** `NL-2291`, the lab's own number. The rules' link PBS-1 (low, on the description) stays. Its score does not change.
+- **Tests:** 4 new in `tests/test_hybrid.py`. The first failed before the rule existed (test first).
+
+**Measured on dev–dev6** (67 lines, Mistral Small 3.2 on Scaleway, temperature 0). Counts are correct / wrong:
+
+| Run | Rules | AI alone | Hybrid |
+|---|---|---|---|
+| v2_rules, 29 Dec | 46 / 1 | 47 / 8 | 46 / 2 |
+| v3_rules_order | 46 / 1 | 46 / 8 | 47 / 2 |
+| v3_rules_order + g6 rule | 46 / 1 | 46 / 7 | 47 / 1 |
+
+- **v2 → v3:** gained g5 (`ZM-03`). The AI and the rules now agree on HM-3.
+- **The g6 rule:** removed the g6 wrong link. The one wrong link left is g9, made by the rules alone.
+- **Honest limit:** the rule was written after seeing g6, so fixing g6 is built in.
+- **The model varies:** AI alone on dev2 gave 2 wrong, then 1, with the same prompt and lines, at temperature 0. No seed is set. One run is one sample.
+
+**Status.**
+- This is the version for the one hold run of this round. After that run, no more tuning on hold for this version.
+- **The live app:** it still uses prompt v2_rules (server setting `JAMES_PROMPT`). Switching to v3 is a separate decision for Tasnim and Ivan. The g6 rule reaches the app at the next deploy (Ivan: to review).
+- **Run files:** `ai/runs/20261229T1910*` (v3) and `ai/runs/20261229T1916*`/`T1917*` (v3 + g6). Server copy: only `ai/` and a run script, deleted after each run.

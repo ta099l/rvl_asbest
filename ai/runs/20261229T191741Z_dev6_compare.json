@@ -1,0 +1,366 @@
+{
+  "set": "dev6",
+  "variant": "compare",
+  "prompt": "v3_rules_order",
+  "lines": 12,
+  "ai_answered": 12,
+  "sent_to_ai": 0,
+  "counts": {
+    "rules": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained_ok": 6,
+      "abstained_missed": 0
+    },
+    "ai": {
+      "correct": 6,
+      "wrong": 4,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    },
+    "hybrid": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained_ok": 6,
+      "abstained_missed": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "k1",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Lood (Pb) 3200 mg/kg",
+      "truth": "HM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is lead; also line 2 (cadmium), line 3 (total chromium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is lead; also line 2 (cadmium), line 3 (total chromium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k2",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Cadmium (Cd) 12 mg/kg",
+      "truth": "HM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is cadmium; also line 1 (lead), line 3 (total chromium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is cadmium; also line 1 (lead), line 3 (total chromium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k3",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Chroom totaal (Cr) 450 mg/kg",
+      "truth": "HM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is total chromium; also line 1 (lead), line 2 (cadmium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is total chromium; also line 1 (lead), line 2 (cadmium), line 4 (chromium-6). Each line is decided on its own.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k4",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Chroom-6 Cr(VI) 80 mg/kg",
+      "truth": "HM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is chromium-6; also line 1 (lead), line 2 (cadmium), line 3 (total chromium). Each line is decided on its own.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "HM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "HM-1",
+        "reason": "ID matches register exactly. Description agrees (100%). Several tests of HM-1: this line is chromium-6; also line 1 (lead), line 2 (cadmium), line 3 (total chromium). Each line is decided on its own.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k11",
+      "tag": "clean, one test",
+      "line": "MM-1 | Steering gear room flange gasket grey | Asbest (NEN 5896): Chrysotile 2-5%",
+      "truth": "MM-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "MM-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "MM-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "MM-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k12",
+      "tag": "clean, one test",
+      "line": "PBS-1 | Wheelhouse cable tray, cable sheathing black | PCB 120 mg/kg",
+      "truth": "PBS-1",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "PBS-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PBS-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PBS-1",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "k5",
+      "tag": "same test twice",
+      "line": "HM-2 | Hatch coaming hold 2, paint grey | Lood (Pb) 900 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-2. Lines 1 and 2 both report lead, the same test twice. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "HM-2",
+        "reason": "Code and description match exactly, result fits HM (heavy metals)",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-2. Lines 1 and 2 both report lead, the same test twice. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "k6",
+      "tag": "same test twice",
+      "line": "HM-2 | Hatch coaming hold 2, paint grey | Lood (Pb) 45 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-2. Lines 1 and 2 both report lead, the same test twice. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "HM-2",
+        "reason": "Code and description match exactly, result fits HM (heavy metals)",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-2. Lines 1 and 2 both report lead, the same test twice. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "k7",
+      "tag": "same code, contradicting material",
+      "line": "HM-3 | Mess room floor tile | Lood (Pb) 300 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-3. Lines 1 and 2 describe the material differently, so they may be two different materials. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "Code HM-3 matches register, but description 'Mess room floor tile' does not match 'Aft deck, deck paint green'",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-3. Lines 1 and 2 describe the material differently, so they may be two different materials. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "k8",
+      "tag": "same code, contradicting material",
+      "line": "HM-3 | Aft deck, deck paint green | Cadmium (Cd) 20 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-3. Lines 1 and 2 describe the material differently, so they may be two different materials. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "HM-3",
+        "reason": "Code and description match register exactly",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to HM-3. Lines 1 and 2 describe the material differently, so they may be two different materials. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "k9",
+      "tag": "same code, unreadable test",
+      "line": "CR6-1 | Engine casing primer yellow | Chroom-6 Cr(VI) 300 mg/kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to CR6-1. James cannot read which test line 2 reports. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "CR6-1",
+        "reason": "Code matches exactly and description agrees",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to CR6-1. James cannot read which test line 2 reports. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "k10",
+      "tag": "same code, unreadable test",
+      "line": "CR6-1 | Engine casing primer yellow | Zie bijlage 3",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "Several lab rows point to CR6-1. James cannot read which test line 2 reports. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "No result to match, description alone is insufficient",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "Several lab rows point to CR6-1. James cannot read which test line 2 reports. No link is proposed until the inspector decides which one is right.",
+        "outcome": "abstained_ok"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-29T19:17:38+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v3_rules_order",
+      "prompt_fingerprint": "d7ae54759f585937",
+      "prompt_characters": 3142,
+      "input_tokens": 894,
+      "output_tokens": 252,
+      "estimated_cost_eur": 0.0002223,
+      "elapsed_seconds": 2.027
+    },
+    {
+      "at": "2026-12-29T19:17:39+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v3_rules_order",
+      "prompt_fingerprint": "968fc0a80c058a40",
+      "prompt_characters": 2797,
+      "input_tokens": 770,
+      "output_tokens": 106,
+      "estimated_cost_eur": 0.0001526,
+      "elapsed_seconds": 1.045
+    },
+    {
+      "at": "2026-12-29T19:17:40+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v3_rules_order",
+      "prompt_fingerprint": "375503613fa33297",
+      "prompt_characters": 2782,
+      "input_tokens": 761,
+      "output_tokens": 109,
+      "estimated_cost_eur": 0.0001523,
+      "elapsed_seconds": 0.937
+    },
+    {
+      "at": "2026-12-29T19:17:41+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v3_rules_order",
+      "prompt_fingerprint": "ec88914de66bd0d5",
+      "prompt_characters": 2790,
+      "input_tokens": 759,
+      "output_tokens": 93,
+      "estimated_cost_eur": 0.0001464,
+      "elapsed_seconds": 0.954
+    }
+  ],
+  "calls": 4,
+  "tokens_in": 3184,
+  "tokens_out": 560,
+  "cost_eur": 0.000674,
+  "cost_per_100_lines": 0.0056,
+  "run_at": "2026-12-29T19:17:41+00:00",
+  "commit": null
+}

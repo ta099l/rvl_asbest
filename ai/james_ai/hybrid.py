@@ -5,7 +5,10 @@ The rule-based linker runs on every line. Two kinds of line never go to the AI:
 - a no-link the rules made because the evidence conflicts (ID says one sample,
   description another; two lines claim one sample; prefix mismatch; two samples
   fit the description equally). The AI cannot make contradicting evidence agree;
-  it can only pick a side.
+  it can only pick a side;
+- a line whose code starts with letters that are neither an RVL test prefix nor
+  used in the register (PCB-01, or a lab's own number like NL-2291). Whatever the
+  rules found stays; the AI would only guess (29 Dec 2026, dev4 case g6).
 Every other line (medium or low links, and lines the rules could not link) is
 sent to the AI in one request. Then:
 - rules and AI agree        -> the link stays;
@@ -15,17 +18,23 @@ sent to the AI in one request. Then:
 Guard: a sample may be proposed for one line only. If a line would get a sample
 that another line already has, neither line is linked.
 """
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from .ai_step import DEFAULT_PROMPT, PROMPTS_DIR, AiRun, Client, propose
 from .contract import check_request, response_problems
-from .linker import LinkRun, Proposal, link
+from .linker import ALIASES, LinkRun, Proposal, link
 from .score import to_samples
 
 # rule flags that mean "the evidence conflicts": stays no link, never sent to the AI
 # "ambiguous" = two samples fit equally: on dev case d11 the AI picked one and was wrong.
 CONFLICT_FLAGS = ("conflict", "duplicate", "prefix_conflict", "collision", "unregistered", "ambiguous")
+# RVL standard prefixes (Rolf, 6 Nov 2026). A code with any other prefix that the
+# register does not use either (dev4 case g6: PCB-01) stays no link: on 16 Dec the
+# AI linked PCB-01 to SS-1, a guess. Older notations (ALIASES) still count as RVL.
+RVL_PREFIXES = {"MM", "KM", "PBS", "SS", "OS", "ODS", "PFOS", "HBCDD", "HM", "CR6", "PAH",
+                "TBT", "PFAS", "NORM", "TPH", "VOC", "VI", "DR", "EI"} | set(ALIASES)
 
 
 @dataclass
@@ -68,6 +77,19 @@ def _stays_with_rules(p: Proposal) -> bool:
     return any(f.split(":")[-1] in CONFLICT_FLAGS for f in p.flags)
 
 
+def _letters(code: Optional[str]) -> str:
+    """Leading letters of a code: 'PCB-01' -> 'PCB', 'S-0 4' -> 'S', 'CR6-1' -> 'CR'."""
+    m = re.match(r"\s*([A-Za-z]+)", code or "")
+    return m.group(1).upper() if m else ""
+
+
+def _foreign_prefix(raw_id: Optional[str], register: List[dict]) -> str:
+    """The prefix of raw_id if it is neither an RVL prefix nor used in the register, else ''."""
+    mine = _letters(raw_id)
+    known = {_letters(c) for c in RVL_PREFIXES} | {_letters(r["code"]) for r in register}
+    return "" if not mine or mine in known else mine
+
+
 def hybrid(request: dict, client: Client, version: str = DEFAULT_PROMPT,
            prompts_dir=PROMPTS_DIR) -> HybridRun:
     if not request.get("register"):           # nothing to link to (8 Dec 2026): the rules say "no link" per line,
@@ -80,7 +102,14 @@ def hybrid(request: dict, client: Client, version: str = DEFAULT_PROMPT,
     rule_props = rules_run(request).proposals
     out = {r["n"]: _as_proposal(p, r["n"]) for p, r in zip(rule_props, rows)}
     source = {r["n"]: "rules" for r in rows}
-    send = [r for p, r in zip(rule_props, rows) if not _stays_with_rules(p)]
+    send = []
+    for p, r in zip(rule_props, rows):
+        foreign = _foreign_prefix(r.get("raw_id"), request["register"])
+        if foreign:
+            out[r["n"]]["reason"] += (f" {foreign} is not an RVL test prefix and the register does not use it:"
+                                      " not sent to the AI.")
+        elif not _stays_with_rules(p):
+            send.append(r)
     if not send:
         return HybridRun({"proposals": list(out.values())}, source)
 

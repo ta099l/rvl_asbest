@@ -83,6 +83,42 @@ class WhatGoesToTheAI(unittest.TestCase):
         self.assertEqual(samples(run), [None])
 
 
+class UnknownPrefix(unittest.TestCase):
+    """dev4 case g6: 'PCB-01' is not an RVL prefix. On 16 Dec the AI linked it to SS-1 (wrong)."""
+
+    STRUCTURE = load_cases()["registers"]["structure_standard_codes"]
+
+    def ask(self, register, raw_id, description):
+        client = AnswerClient("SS-1")
+        req = {"report_id": "LAB-TEST-3", "register": register, "rows": [row(1, raw_id, description)]}
+        return hybrid(req, client), client
+
+    def test_prefix_outside_rvl_list_and_register_is_never_sent(self):
+        run, client = self.ask(self.STRUCTURE, "PCB-01", "Op kabel bij lichtmast 12")
+        self.assertEqual(run.sent, [])
+        self.assertIsNone(client.prompt)                    # the AI was never asked
+        self.assertEqual(samples(run), [None])
+        self.assertIn("PCB is not an RVL test prefix", run.response["proposals"][0]["reason"])
+
+    def test_rules_link_on_the_description_is_kept_but_not_sent(self):
+        # dev3 case f9: the lab's own number NL-2291; the rules match PBS-1 on the description.
+        register = load_cases()["registers"]["ship_standard_codes"]
+        run, client = self.ask(register, "NL-2291", "Cable sheath, main switchboard engine room")
+        self.assertEqual(run.sent, [])
+        self.assertIsNone(client.prompt)
+        self.assertEqual(samples(run), ["PBS-1"])
+        self.assertEqual(run.response["proposals"][0]["confidence"], "low")
+
+    def test_prefix_used_in_the_register_is_still_sent(self):
+        # dev case d10: 'S-0 4' in a register of S-codes. The AI found S-04 there.
+        run, _ = self.ask(REGISTER, "S-0 4", "Plafondplaat, gang dek 2")
+        self.assertEqual(run.sent, [1])
+
+    def test_older_notation_of_an_rvl_prefix_is_still_sent(self):
+        run, _ = self.ask(self.STRUCTURE, "ZM-03", "Pijler 2 oplegging")
+        self.assertEqual(run.sent, [1])
+
+
 class Merging(unittest.TestCase):
     def test_agree_and_fill_in(self):
         run = hybrid(REQUEST, AnswerClient("S-02", "S-08"))
