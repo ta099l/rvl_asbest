@@ -51,6 +51,8 @@ Every term used in this project, in one plain sentence with an everyday comparis
 | **Test (parameter)** | What the lab measured on a sample: asbestos, lead (Pb), cadmium (Cd), total chromium, chromium-6, PCB, … James reads it from the lab line's result or method column, never from the description. | The items on a blood-test form: one tube, several checks. |
 | **Several tests of one sample** | One sample (HM-1) with several lab lines, each a different test (Pb, Cd, Cr, Cr(VI)). Each line gets its own proposal and its own decision. The same test twice, or descriptions that disagree, still means no link. | One blood sample, four results on the form: fine. Two different cholesterol values for the same tube: ask. |
 | **Report group** | In the test cases, lines that belong to one lab report (field `report`). The scorer links them together, so rules that look across lines (like the duplicate check) are measured too. | Marking a whole exam paper, not one question cut out of it. |
+| **Total chromium (screening value)** | All chromium in a sample together. Only chromium-6 is a hazardous substance in the IHM, so total chromium is shown but never listed: the chromium-6 result decides. Without one, the inspector decides. | A smoke alarm: it tells you to look, the thermometer tells you how hot it is. |
+| **Counted once** | A sample's quantity is added only once to a Table A/B line, even when several tests put it there. | One guest with three dishes is still one seat at the table. |
 | **API** | The official way for one program to call another over the internet (for the real model later). | A restaurant's order counter. |
 
 ## How we check

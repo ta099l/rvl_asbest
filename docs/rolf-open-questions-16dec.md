@@ -132,3 +132,10 @@ Every proposed link still has to be checked by the inspector.
 3. Which changes do you want to make to the website yourself (screen texts, report wording, sample codes, thresholds, layout)?
 4. Is `ZM` (zware metalen) the old notation for heavy metals, so `ZM-4` is the same as `HM-4`? James reads it that way now.
 5. Is it all right that James does not learn by itself, and that improvements only go live after we have measured them?
+
+## Questions for Rolf from his mail of 17 December (added 29 Dec, chunk B)
+
+6. **Table B (Table 16):** a paint with lead, cadmium and chromium-6 above the limit now appears on B-1, B-2 and B-3, each time with its full quantity (40 m²). Within one line it counts once. Is that how RVL reports it, or should a source appear on one Table B line only?
+7. **Part I (I-1/I-2/I-3):** that same paint is now one row: "Lead; Cadmium; Hexavalent chromium", 40 m², as agreed for one row per source (R5, 1 Dec). Is one row per source right, or do you want one row per substance?
+8. **Total chromium:** James shows the total-chromium value in the lab table of 2.3.6 but never lists it: the chromium-6 result of the same sample decides. Without a chromium-6 result, the inspector decides. Is that how RVL uses total chromium?
+9. **Table B numbering:** your template's Table A/B line says "B1 Hexavalent Chromium, B2 Cadmium". IMO Table B numbers cadmium B-1 and chromium-6 B-2, and James's Table 16 follows IMO. Which numbering should the report use?

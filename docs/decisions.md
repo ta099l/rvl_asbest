@@ -952,3 +952,29 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 - Run files `ai/runs/20261229T1736*` (new code, dev to dev6) and the hold file above. The old-code runs are not kept in the repo (numbers above).
 
 **Rolf's test project.** Not used yet: Ivan is exporting it. Kept outside the repo when it comes, and deleted after chunks A to D.
+
+## 2026-12-29: Quantities once, one Part I row per source, total chromium (chunk B of Rolf's mail of 17 Dec; Tasnim, Ivan: to review)
+
+**Why.** Rolf: source records must fill by themselves and a quantity must not be counted twice. Rebuilt locally with a fictional HM-1 (railing paint, 40 m², source 06; lead, cadmium, total chromium and chromium-6, all approved). Rolf's own project is not used yet (Ivan sends the export).
+
+**What we found.**
+- **The source record now fills itself.** The cause was chunk A: no proposals meant no approvals, and the record only reads approved lines.
+- **Part I showed HM-1 three times** (one row per substance, 40 m² each). Not a regression: the **exported** report follows R5 (`export_sources.part1_items`, one row per source, since 5d02d4f). The **screen** report on Lab results (`Service.ihm_sections`, from 8dfb822, before R5) never followed R5.
+- **Table A/B on screen:** the line "B1 Hexavalent Chromium, B2 Cadmium" said **80 m²**: HM-1 was added once for cadmium and once for chromium-6.
+- **Table 16 in the export:** source 06 was only on B-3 (lead). Cadmium and chromium-6 were missing, because `table_b_line` took the first line only.
+- **Total chromium** ("Chroom totaal (Cr)") was "unknown substance": source 06 also appeared in "2.3.x Other", with 40 m² again, and as an item for the inspector.
+- Also found: "Chromium(VI)" and "Chromium VI" were not recognised as chromium-6.
+
+**What changed.**
+- `app/server.py` `ihm_sections`: one Part I row per source (R5), all its substances joined with "; ", its quantity once (the source's quantity, else the sample's). A sample counts once per Table A/B line however many tests put it there; different samples still add up; a source on two lines keeps its full quantity on both (normal IHM practice, question 6 for Rolf).
+- `app/export_sources.py`: new `table_b_lines`; Table 16 has one row per source per B line (B-1, B-2, B-3). `table_b_line` still gives the first.
+- `app/ihm.py`: substance `cr` (total chromium) in 2.3.6. New `settle_total_chromium`: next to a readable chromium-6 result of the same sample, total chromium becomes status `info` (shown, never listed, never counted). Without one it stays `unknown`: the inspector decides, so a high total chromium can never make a source "not hazardous". The chromium-6 pattern now also reads "Chromium(VI)" and "Chromium VI".
+- `app/server.py`: the findings are settled over all lines of one sample (`settled_findings`, Lab results) and of one source (`bronbladen`). `app/source_record.py` `status_of` ignores `info`.
+- `app/thresholds.json`: `cr`, no table, no threshold, TO CONFIRM BY RVL. `app/report_lang.py`: Dutch name and notes.
+- Questions 6–8 for Rolf in `docs/rolf-open-questions-16dec.md`.
+
+**Tests.** New `app/test_quantities.py` (11, through the real Service): one Part I row with every substance and 40 m² (screen and export); B1/B2 40 m² not 80; two lines keep 40 each; two samples on one line add up (40 + 10 = 50); Table 16 B-1/B-2/B-3; total chromium only in 2.3.6 and never listed; all other results below gives "not hazardous"; high total chromium without chromium-6 stays "open". `app/` 389 → 400 OK, `tests/` 222 OK. Export checked locally in English and Dutch with the templates: source 06 once, no error. The linker is not changed, so the dev and hold scores do not change.
+
+**Screen and export must agree (added 29 Dec, Tasnim's request).** The Lab results screen (`Service.ihm_sections`) and the exported report (`export_sources`) are two code paths. New test class `ScreenAndExportAgree` in `app/test_quantities.py`: one fictional project with three sources (06 paint with Pb, Cd, Cr(VI); 07 paint with Pb; 08 exhaust-pipe insulation with chrysotile) must give the same Part I rows (list, source, substances, quantity) and the same Table B quantity per line on both paths. The export has no Table A quantity table (Table 15 only counts sources), so Table A is checked on the screen only. `app/` 400 → 402 OK.
+**Candidate for later (not now):** merge the two paths into one, so the screen report is built from `source_model` like the export. That removes the risk at the root, but touches Ivan's screen code and many tests, so it waits until after the handover discussion with Ivan.
+**Noticed:** the template's Table A/B line reads "B1 Hexavalent Chromium, B2 Cadmium", while IMO Table B (and `TABLE_B` in the export) numbers cadmium B-1 and chromium-6 B-2. Nothing changed; question 9 for Rolf.

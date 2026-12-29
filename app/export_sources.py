@@ -74,14 +74,19 @@ def ref_code(src: dict, lang: str = "en") -> str:
     return re.split(r"\s+[–-]\s+|\s", vis)[0] if vis else f"{L.t('Source', lang)} {src['display_no']}"
 
 
+def table_b_lines(src: dict) -> List[str]:
+    """Every Table B line a source belongs to. Paint with lead, cadmium and chromium-6 is on B-1, B-2 and B-3,
+    each with the source's full quantity (normal IHM practice; question for Rolf). Chunk B, 29 Dec: before,
+    only the first line was used, so cadmium and chromium-6 were missing from Table 16."""
+    found = [f"B-{n}" for n in re.findall(r"\bB-?(\d)\b", src["fields"].get("ihm_reference") or "")]
+    found = found or [TABLE_B[f["key"]] for f in src["findings"]
+                      if f.get("key") in TABLE_B and f.get("status") in ("above", "at")]
+    return list(dict.fromkeys(found))
+
+
 def table_b_line(src: dict) -> Optional[str]:
-    m = re.search(r"\bB-?(\d)\b", src["fields"].get("ihm_reference") or "")
-    if m:
-        return f"B-{m.group(1)}"
-    for f in src["findings"]:
-        if f.get("key") in TABLE_B and f.get("status") in ("above", "at"):
-            return TABLE_B[f["key"]]
-    return None
+    lines = table_b_lines(src)
+    return lines[0] if lines else None
 
 
 def shown(model: List[dict], options: Dict[str, bool]) -> List[dict]:
@@ -561,15 +566,15 @@ def table16_rows(model: List[dict], lang: str = "en") -> List[List[str]]:
     """One row per confirmed source of a Table B substance, sorted by its B line, then by source number."""
     rows = []
     for s in by_number([s for s in model if s["kind"] == "confirmed"]):
-        line = table_b_line(s)
-        if not line:
-            continue
         f = s["fields"]
-        keys = [x["key"] for x in s["findings"] if x.get("key") in TABLE_B]
-        what = (L.value(SHORT.get(keys[0], ""), lang) if keys else L.value(f.get("hazardous_material") or "", lang)).split(" (")[0]
-        app_ = f.get("application") or f.get("description") or DASH
-        rows.append((line, [s["display_no"], f"{what} – {app_}" if what else app_,
-                            f.get("quantity") or L.t("To be determined", lang), display_units(f.get("unit") or "") or DASH, line]))
+        lines = table_b_lines(s)
+        for line in lines:
+            keys = [x["key"] for x in s["findings"] if TABLE_B.get(x.get("key")) == line]
+            keys = keys or ([x["key"] for x in s["findings"] if x.get("key") in TABLE_B] if len(lines) == 1 else [])
+            what = (L.value(SHORT.get(keys[0], ""), lang) if keys else L.value(f.get("hazardous_material") or "", lang)).split(" (")[0]
+            app_ = f.get("application") or f.get("description") or DASH
+            rows.append((line, [s["display_no"], f"{what} – {app_}" if what else app_,
+                                f.get("quantity") or L.t("To be determined", lang), display_units(f.get("unit") or "") or DASH, line]))
     return [r for _, r in sorted(rows, key=lambda x: x[0])]
 
 

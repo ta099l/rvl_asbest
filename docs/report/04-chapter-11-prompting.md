@@ -56,12 +56,25 @@ The AI's own wrong links dropped from 7 to 2, and the one wrong link left in the
 
 **Prompt v3: the order of the rules.** v3 changes two sentences. Rule 3 now says: first read the code as in rule 2, and only if it is then still not in the register, answer null. Rule 4 now applies only to codes whose prefix names a test, and lists every RVL test prefix, including the older notation ZM = HM from RVL's code list. v3 has not been measured yet; the expected effect is that the refused older notations become correct links while the wrong links stay at the v2 level.
 
+**A gap in the measurement: lines that belong together (29 December).** Rolf tested James on a sample HM-1 with four lab lines: lead, cadmium, total chromium and chromium-6. James gave all four "no link", because the rules stop when several lines point to one sample. While fixing this I found that our scorer had a blind spot. It sent every test line to James as if it were a report with only one line. A rule that compares lines with each other therefore never ran during measurement, and none of our numbers could show this problem. I changed the scorer so that test lines from the same lab report are linked together, and wrote a new set, dev6: 12 fictional lines in 4 reports. Three of those reports should give "no link": the same test twice, a description that contradicts the other lines, and a line whose test cannot be read. The older sets have no lines that belong together, so their scores did not change.
+
+Measured with Mistral Small 3.2 on Scaleway, prompt v2, after the rule fix:
+
+| dev6, 12 lines | Correct | Wrong | No link (OK) | Missed |
+| --- | --- | --- | --- | --- |
+| Rules only | 6 | 0 | 6 | 0 |
+| AI only | 5 | 5 | 2 | 0 |
+| Hybrid | 6 | 0 | 6 | 0 |
+
+On its own, the AI linked lines that conflict with each other: 5 wrong links. In the hybrid none of them got through, because the rules see the conflict across the lines first and those lines never reach the AI. The fix added no wrong link on dev to dev5 in any variant. The hold-out set, run once with this version, gave 6 correct, 0 wrong, 2 correct "no link" and 1 missed for rules, AI and hybrid alike.
+
 ## 11.4 What I learned about prompting
 
 - **Measure behaviour, then change instructions.** Every useful change in v2 came from reading the model's own reasons on wrong lines. Without the line-by-line results I would not have seen that the model followed the place instead of the code.
 - **A bigger model is not a better prompt.** Six times the model size gave the same wrong links. The cheap fix was clearer instructions, not more compute.
 - **Rules interact.** Each v2 rule was sensible on its own; together they conflicted because the model applied them in the order it read them. Prompts need the same care as code: the order and the scope of each rule matter.
 - **Safety and coverage pull in opposite directions.** v2 removed most wrong links but missed more correct ones. For RVL a missed link costs inspector time and a wrong link can end up in a signed report, so I accept fewer links if they are safer, but not a prompt that refuses correct, well-documented notations.
+- **A test can only show what it can see.** Our scorer sent every line on its own, so a problem that needs several lines together stayed invisible for weeks. When a client finds something the scores missed, check the measurement as well as the model.
 - **One run is not evidence.** The same prompt answered the same line differently on two days. Prompt versions must be compared over repeated runs.
 - **Do not tune on the test.** Rules are written in general terms and never quote a test line, and the hold-out set is used once, on the final version only. One example in rule 2 (`CR601`) also occurs in a dev3 test line, which slightly favours that line; in v3 I replaced a second example (`S-03`) for exactly that reason.
 

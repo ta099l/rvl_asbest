@@ -45,7 +45,8 @@ def status_of(assessment: Optional[str], samples: List[dict], finds: List[dict],
         return "confirmed"            # the inspector confirmed it from equipment, markings or documents
     if not_sampled:
         return "pchm"                 # careful default: no lab result and no inspector's choice
-    statuses = [f["status"] for f in finds if f.get("key")]
+    # 'info' (total chromium next to a chromium-6 result) is reported but never judged on its own (chunk B)
+    statuses = [f["status"] for f in finds if f.get("key") and f["status"] != "info"]
     if any(s in ("above", "at") for s in statuses):
         return "confirmed"
     if statuses and all(s == "below" for s in statuses):

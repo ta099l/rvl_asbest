@@ -67,6 +67,15 @@
       "detected_counts": false
     },
     {
+      "key": "cr",
+      "name": "Total chromium (Cr)",
+      "table": null,
+      "threshold": null,
+      "unit": "mg/kg",
+      "detected_counts": false,
+      "note": "Chunk B (29 Dec 2026): a screening value, not an IHM substance. With a chromium-6 result for the same sample, that result decides; without one, the inspector decides. TO CONFIRM BY RVL."
+    },
+    {
       "key": "pb",
       "name": "Lead",
       "table": "B",

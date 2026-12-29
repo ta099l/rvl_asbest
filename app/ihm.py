@@ -20,7 +20,10 @@ NAMES = {
     "cybutryne": r"cybutryn|irgarol",                     # anti-fouling biocide, Table A-4 (MEPC.379(80))
     "pfos": r"\bPFOS\b",
     "cd": r"\bCd\b|cadmium",
-    "cr6": r"Cr\s*\(?VI\)?|CrVI|Cr6|chroo?m\w*[- ]?6|hexavalent",          # Dutch: Chroom-6
+    "cr6": r"Cr\s*\(?VI\)?|CrVI|Cr6|chroo?m\w*[- ]?6|chroo?m\w*\s*\(?\s*VI\b|hexavalent",   # Dutch: Chroom-6
+    # Total chromium (Dutch: chroom totaal). After cr6, so a line naming both counts as chromium-6. Chunk B, 29 Dec.
+    "cr": r"(?<!hexavalent )(?<!zeswaardig )\bchroo?m(?:ium)?\b(?![\s-]*(?:6|vi)\b)(?!\s*\(\s*vi)"
+          r"|\bcr\b(?!\s*\(?\s*vi\b|[\s-]?6\b)",
     "pb": r"\bPb\b|\blead\b|\blood\b",                       # Dutch: lood
     "hg": r"\bHg\b|mercury|\bkwik\b",                      # Dutch: kwik
     "hbcdd": r"HBCDD?",
@@ -56,7 +59,7 @@ SECTIONS_2_3 = [
     ("2.3.3", "Ozone Depleting Substances (ODS)", ["ods"]),
     ("2.3.4", "PFOS", ["pfos"]),
     ("2.3.5", "HBCDD", ["hbcdd"]),
-    ("2.3.6", "Heavy metals (Lead - Pb + Chromium - Cr + Cadmium - Cd)", ["pb", "cr6", "cd", "hg"]),
+    ("2.3.6", "Heavy metals (Lead - Pb + Chromium - Cr + Cadmium - Cd)", ["pb", "cr6", "cr", "cd", "hg"]),
     ("2.3.7", "Radioactive Materials", ["radio"]),
     ("2.3.x", "Other substances (not a section in the template)",
      ["tbt", "cybutryne", "pah", "pbb", "pbde", "sccp", "pcn", "pfas", "refrigerant", None]),
@@ -237,6 +240,24 @@ def findings(result: str, method: str = "", code: str = "", table: Optional[Dict
             continue
         for k in keys[:1]:
             out.append(_judge(k, seg, table[k]))
+    return out
+
+
+TOTAL_CR_WITH_CR6 = "total chromium is a screening value: the chromium-6 result of this sample decides"
+TOTAL_CR_ALONE = "total chromium without a chromium-6 result for this sample: the inspector decides"
+
+
+def settle_total_chromium(finds: List[dict]) -> List[dict]:
+    """Total chromium is not an IHM substance; chromium-6 is (Table B). Call this on all findings of ONE sample
+    (or one source), across its lab lines. With a readable chromium-6 result, a total-chromium value becomes
+    'info': shown in the lab table, never listed and never counted. Without one it stays 'unknown', so the
+    inspector decides: a high total chromium alone must never make a source look 'not hazardous'."""
+    has_cr6 = any(f.get("key") == "cr6" and f.get("status") in ("above", "at", "below") for f in finds)
+    out = []
+    for f in finds:
+        if f.get("key") == "cr" and f.get("status") == "unknown":
+            f = dict(f, status="info", note=TOTAL_CR_WITH_CR6) if has_cr6 else dict(f, note=TOTAL_CR_ALONE)
+        out.append(f)
     return out
 
 

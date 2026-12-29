@@ -47,7 +47,7 @@ from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # n
 from app.demo_data import SHIP                          # noqa: E402
 from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
                      group_section, load_thresholds, next_code, part_i, sample_type, section_2_3,
-                     sum_quantities, table_line)
+                     settle_total_chromium, sum_quantities, table_line)
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
 from app import line_review                             # noqa: E402
@@ -1102,6 +1102,7 @@ class Service:
                     lab.append({**base, "state": "rejected", "sample": proposed})
                 elif d is None and proposed in codes:
                     lab.append({**base, "state": "waiting", "sample": proposed})
+            finds = settle_total_chromium(finds)
             linked = sorted((r for r in rows if r["source_no"] == no or r["sample_code"] in codes),
                             key=lambda r: (r["sort_order"] or 0, r["id"]))
             with_file = [r for r in linked if r["stored_name"]]
@@ -1318,6 +1319,24 @@ class Service:
                         "next_code": next_code(taken, key, style)})
         return out
 
+    def settled_findings(self, pairs, decisions) -> Dict[int, List[dict]]:
+        """The findings of every line, with total chromium settled over all lines of the same sample (chunk B,
+        29 Dec): a line counts for its approved or corrected sample, else for the proposed one; a rejected
+        line counts for none, so its findings stay as read."""
+        found, groups = {}, {}
+        for r, p in pairs:
+            raw = (r["raw_id"] or "").strip()
+            found[r["idx"]] = findings(r["result"], r["method"] or "", "" if raw == "-" else raw, self.thresholds)
+            d = decisions.get(r["idx"])
+            code = (d["sample_code"] if d["state"] in ("approved", "corrected") else None) if d else p["sample"]
+            if code:
+                groups.setdefault(code, []).append(r["idx"])
+        for idxs in groups.values():
+            merged = settle_total_chromium([f for i in idxs for f in found[i]])
+            for i in idxs:
+                found[i], merged = merged[:len(found[i])], merged[len(found[i]):]
+        return found
+
     def report_view(self, rid: int, reg) -> dict:
         run = self.run_for(rid)
         shots = self.photos_with_file(self.report_object(rid), reg)
@@ -1327,7 +1346,9 @@ class Service:
         ship = self.store.object(rep["object_id"])["name"]
         sampled = [s for s in reg if s.status != "not sampled"]
         rows = []
-        for r, p in zip(self.store.rows(rid), run.response["proposals"]):
+        pairs = list(zip(self.store.rows(rid), run.response["proposals"]))
+        settled = self.settled_findings(pairs, decisions)
+        for r, p in pairs:
             n = r["idx"] + 1
             src = run.source.get(n, "rules")
             sample = reg_by.get(p["sample"]) if p["sample"] else None
@@ -1352,7 +1373,7 @@ class Service:
             d = decisions.get(r["idx"])
             kinds = line_review.flag_kinds(r["flags"])
             dec = None if d is None else {"state": d["state"], "note": d["note"]}
-            found = findings(r["result"], r["method"] or "", raw, self.thresholds)
+            found = settled[r["idx"]]
             rows.append({
                 "n": n, "idx": r["idx"], "raw_line": r["raw_line"], "raw_id": raw, "description": r["description"],
                 "result": r["result"], "method": r["method"] or "", "certificate": r["certificate"] or "",
@@ -1445,6 +1466,7 @@ class Service:
         sources = self.store.sources(oid)
         part1 = {k: [] for k in PART_I}
         lines: Dict[str, dict] = {}
+        part1_rows: Dict[tuple, dict] = {}
         manual = []
         for r in rows:
             d = r["decision"]
@@ -1476,23 +1498,35 @@ class Service:
                 sec["lab"].append({"sample": s.id, "certificate": r["certificate"], "method": r["method"],
                                    "result": f["text"], "remarks": r["remarks"], "quantity": r["quantity"] or qty})
                 if listed:
+                    # R5 (1 Dec): one Part I row per source, with all its substances and its quantity once (chunk B)
                     lst = part_i(s.material, s.part, s.location)
-                    part1[lst].append({"sample": s.id, "part": s.part, "material": s.material, "location": where,
-                                       "materials": f["name"], "quantity": qty, "remarks": f["note"],
-                                       "table": f["table"], "at_threshold": f["status"] == "at"})
+                    row = part1_rows.get((lst, s.source or s.id))
+                    if row is None:
+                        row = part1_rows[(lst, s.source or s.id)] = {
+                            "sample": s.id, "part": s.part, "material": s.material, "location": where, "materials": [],
+                            "quantity": src_qty or qty, "remarks": [], "table": [], "at_threshold": False}
+                        part1[lst].append(row)
+                    elif s.id not in row["sample"].split(", "):
+                        row["sample"] += f", {s.id}"
+                    for k, v in (("materials", f["name"]), ("remarks", f["note"]), ("table", f["table"])):
+                        if v and v not in row[k]:
+                            row[k].append(v)
+                    row["at_threshold"] = row["at_threshold"] or f["status"] == "at"
                     label = table_line(f["key"], s.material, s.part)
                     if label is None:
                         manual.append({"sample": s.id, "result": f["text"],
                                        "note": f"{f['name']} has no line in Table A or B of the template: the inspector decides where it goes"})
                     else:
                         ln = lines.setdefault(label, {"samples": [], "quantities": []})
-                        ln["samples"].append(s.id)
-                        ln["quantities"].append((s.quantity, s.unit))
+                        if s.id not in ln["samples"]:      # a sample counts once per line, however many tests (chunk B)
+                            ln["samples"].append(s.id)
+                            ln["quantities"].append((s.quantity, s.unit))
                 elif f["status"] == "unknown":
                     manual.append({"sample": s.id, "result": f["text"], "note": f["note"]})
         for k in part1:
             for i, x in enumerate(part1[k]):
-                x["no"] = i + 1
+                x.update(no=i + 1, materials="; ".join(x["materials"]), remarks="; ".join(x["remarks"]),
+                         table="/".join(x["table"]))
         limitations = [{"no": i + 1, "sample": s.id, "deck": s.deck, "location": s.location, "material": s.material,
                         "restriction": s.restriction or "Not sampled",
                         "follow_up": "Treat as potentially containing hazardous materials (PCHM) until sampled"}

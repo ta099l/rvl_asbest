@@ -48,6 +48,7 @@ ROLF: Dict[str, str] = {
     "Per- and polyfluoroalkyl substances (PFAS)": "Per- en polyfluoralkylstoffen (PFAS)",
     "Radioactive substances": "Radioactieve stoffen",
     "Hexavalent chromium (Cr VI)": "Chroom-6 (Cr VI)",
+    "Total chromium (Cr)": "Totaal chroom (Cr)",
     "Hexavalent chromium (Cr(VI))": "Chroom-6 (Cr(VI))",
     "Hexavalent Chromium (Cr VI)": "Chroom-6 (Cr VI)",
     "Cadmium": "Cadmium", "Lead": "Lood", "Mercury": "Kwik",
@@ -163,7 +164,11 @@ NOTE_RULES_NL = [  # the notes app/ihm.py writes after a finding ("above 0.1 %")
     (r"^below the detection limit \((.+)\)$", r"onder de detectiegrens (\1)"),
     (r"^no threshold: any detection is listed$", "geen grenswaarde: elke aantoning wordt vermeld"),
     (r"^not in IHM Table A or B: the inspector decides how it is reported$",
-     "niet in IHM-tabel A of B: de inspecteur beslist hoe het wordt gerapporteerd")]
+     "niet in IHM-tabel A of B: de inspecteur beslist hoe het wordt gerapporteerd"),
+    (r"^total chromium is a screening value: the chromium-6 result of this sample decides$",
+     "totaal chroom is een indicatieve waarde: het chroom-6-resultaat van dit monster beslist"),
+    (r"^total chromium without a chromium-6 result for this sample: the inspector decides$",
+     "totaal chroom zonder chroom-6-resultaat voor dit monster: de inspecteur beslist")]
 
 
 def decimal_nl(text: str) -> str:
