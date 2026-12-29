@@ -47,7 +47,10 @@ Every term used in this project, in one plain sentence with an everyday comparis
 | **Prompt lab** | A chat window where you paste a prompt by hand and copy the answer. | A test kitchen before the restaurant opens. |
 | **Fingerprint (key)** | A short code computed from the exact prompt text; one changed letter gives another key. | A fingerprint: it identifies exactly one person. |
 | **Hybrid** | Rules first; only lines the rules cannot settle go to the AI. Disagreement means no link. | A junior colleague who only asks the expert about the hard cases. |
-| **Guard** | A final check: one sample can be linked to only one line. | A cinema seat can't be sold twice. |
+| **Guard** | A final check: one sample can be linked to only one line. Exception (chunk A, 29 Dec): the rules may link several lines to one sample when each line reports a different test. A link the AI alone made still follows the strict guard. | A cinema seat can't be sold twice. |
+| **Test (parameter)** | What the lab measured on a sample: asbestos, lead (Pb), cadmium (Cd), total chromium, chromium-6, PCB, … James reads it from the lab line's result or method column, never from the description. | The items on a blood-test form: one tube, several checks. |
+| **Several tests of one sample** | One sample (HM-1) with several lab lines, each a different test (Pb, Cd, Cr, Cr(VI)). Each line gets its own proposal and its own decision. The same test twice, or descriptions that disagree, still means no link. | One blood sample, four results on the form: fine. Two different cholesterol values for the same tube: ask. |
+| **Report group** | In the test cases, lines that belong to one lab report (field `report`). The scorer links them together, so rules that look across lines (like the duplicate check) are measured too. | Marking a whole exam paper, not one question cut out of it. |
 | **API** | The official way for one program to call another over the internet (for the real model later). | A restaurant's order counter. |
 
 ## How we check

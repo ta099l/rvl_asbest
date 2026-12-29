@@ -235,6 +235,57 @@ def _unregistered_code(raw_id: str, best: str, prefixes: set) -> Optional[str]:
     return None
 
 
+# Which test (analysis parameter) a lab line reports, read from its result and method, never its description.
+# Dutch and English lab words. A line can hold several tests ("Lood (Pb) 3200; Zink (Zn) 900"). An unknown test
+# reads as nothing, and then several lines for one sample stay "no link".
+TESTS = [
+    ("asbestos", "asbestos", r"asbest|chrysotil|amosi|crocidoli|tremoli|actinoli|anthophylli"),
+    ("cr6", "chromium-6", r"chro(?:om|mium)[\s-]*(?:6|vi)\b|cr\s*\(\s*vi\s*\)|\bcr[\s-]?6\b|hexavalent|zeswaardig"),
+    ("cr", "total chromium", r"(?<!hexavalent )(?<!zeswaardig )chro(?:om|mium)\b(?![\s-]*(?:6|vi)\b)"
+                             r"|\bcr\b(?!\s*\(\s*vi|[\s-]?6\b)"),
+    ("pb", "lead", r"\blood\b|\blead\b|\bpb\b"),
+    ("cd", "cadmium", r"cadmium|\bcd\b"),
+    ("hg", "mercury", r"\bkwik|mercury|\bhg\b"),
+    ("zn", "zinc", r"\bzink|\bzinc|\bzn\b"),
+    ("pcb", "PCB", r"\bpcb"),
+    ("pah", "PAH", r"\bpak\b|\bpah|poly-?\s*aromat|polycycl"),
+    ("tbt", "organotin", r"\btbt\b|tributyl|organotin"),
+    ("hbcdd", "HBCDD", r"hbcd"),
+    ("pfas", "PFAS/PFOS", r"\bpf(?:as|os)\b"),
+]
+
+
+def tests_of(r: LabRow) -> List[str]:
+    """The tests this lab line reports, in TESTS order, e.g. ['pb', 'zn']. [] when none can be read."""
+    text = f"{r.result} {(r.extra or {}).get('method', '')}".lower()
+    return [key for key, _, rx in TESTS if re.search(rx, text)]
+
+
+def tests_text(keys: List[str]) -> str:
+    names = dict((k, n) for k, n, _ in TESTS)
+    return ", ".join(names[k] for k in keys) or "an unknown test"
+
+
+def several_tests_problem(grp: List["Proposal"]) -> Optional[str]:
+    """None when every line of the group is a different, readable test of one material; else why not."""
+    seen: Dict[str, int] = {}
+    for p in grp:
+        keys = tests_of(p.row)
+        if not keys:
+            return f"James cannot read which test line {p.index + 1} reports."
+        for k in keys:
+            if k in seen:
+                return f"Lines {seen[k] + 1} and {p.index + 1} both report {tests_text([k])}, the same test twice."
+            seen[k] = p.index
+    for i, a in enumerate(grp):
+        for b in grp[i + 1:]:
+            da, db = a.row.desc.strip(), b.row.desc.strip()
+            if da and db and max(score(da, db), score(db, da)) < 0.5:
+                return (f"Lines {a.index + 1} and {b.index + 1} describe the material differently, "
+                        "so they may be two different materials.")
+    return None
+
+
 def link(project: str, register: List[Sample], text: str) -> LinkRun:
     head, rows = parse_report(text)
     props: List[Proposal] = []
@@ -297,18 +348,28 @@ def link(project: str, register: List[Sample], text: str) -> LinkRun:
                         (f"Description agrees ({pct(mine)})." if mine >= 0.5
                          else f"Description only partly agrees ({pct(mine)})."))
 
-    # pass 1.5: several lines proposing the same sample
+    # pass 1.5: several lines proposing the same sample. Allowed only when each line is a DIFFERENT test of
+    # that sample (Pb, Cd, Cr, Cr(VI) on one paint: Rolf, 17 Dec 2026), read from the result or method, and the
+    # lab describes the material the same way on every line. Anything else stays "no link" (safety rule 2).
     groups: Dict[str, List[Proposal]] = {}
     for p in props:
         if p.status == "propose":
             groups.setdefault(p.sample_id, []).append(p)
     for sid, grp in groups.items():
-        if len(grp) > 1:
+        if len(grp) < 2:
+            continue
+        why = several_tests_problem(grp)
+        if why is None:
             for p in grp:
-                p.reason = (f"Several lab rows point to {sid}. No link is proposed until the "
-                            "inspector decides which one is right.")
-                p.status, p.sample_id, p.confidence = "none", None, None
-                p.flags.append(f"row:{p.index}:duplicate")
+                mine = tests_text(tests_of(p.row))
+                others = ", ".join(f"line {q.index + 1} ({tests_text(tests_of(q.row))})" for q in grp if q is not p)
+                p.reason += f" Several tests of {sid}: this line is {mine}; also {others}. Each line is decided on its own."
+                p.flags.append(f"row:{p.index}:several_tests")
+            continue
+        for p in grp:
+            p.reason = f"Several lab rows point to {sid}. {why} No link is proposed until the inspector decides which one is right."
+            p.status, p.sample_id, p.confidence = "none", None, None
+            p.flags.append(f"row:{p.index}:duplicate")
 
     claimed = {p.sample_id: p.index for p in props if p.status == "propose"}
     prefixes = {std_prefix(cp[0]) for cp in (code_parts(s.id) for s in register) if cp}

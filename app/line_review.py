@@ -56,6 +56,13 @@ def _by_code(raw: str, register: List[Sample]) -> Optional[Sample]:
 
 def why(raw: str, sample: Optional[Sample], kinds: List[str], desc: str, register: List[Sample]) -> str:
     """One sentence for the inspector, from facts only. `sample` is the proposed sample (or None)."""
+    text = _why(raw, sample, kinds, desc, register)
+    if "several_tests" in kinds and sample is not None:     # Rolf, 17 Dec 2026: Pb, Cd, Cr, Cr(VI) of one paint
+        text += f" This is one of several tests of {sample.id} on this report; each line needs its own decision."
+    return text
+
+
+def _why(raw: str, sample: Optional[Sample], kinds: List[str], desc: str, register: List[Sample]) -> str:
     pointed = _by_code(raw, register)
     if "empty_register" in kinds or not register:
         return "The sample register is empty: register the samples on Fieldwork first."

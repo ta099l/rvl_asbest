@@ -1,0 +1,392 @@
+{
+  "set": "dev5",
+  "variant": "compare",
+  "prompt": "v2_rules",
+  "lines": 10,
+  "ai_answered": 10,
+  "sent_to_ai": 8,
+  "counts": {
+    "rules": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    },
+    "ai": {
+      "correct": 8,
+      "wrong": 1,
+      "abstained_ok": 1,
+      "abstained_missed": 0
+    },
+    "hybrid": {
+      "correct": 8,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "h1",
+      "tag": "old notation",
+      "line": "Pac-01 | Geluidsscherm noord tussen betonelementen bitumen. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-1",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-1",
+        "reason": "ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (86%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-1",
+        "reason": "Code matches (PAC=PAH) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-1",
+        "reason": "Rules and AI agree on PAH-1. Rules: ID \"Pac-01\" uses PAC, an older notation for PAH: read as PAH-1. Description agrees (86%). AI: Code matches (PAC=PAH) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h2",
+      "tag": "old notation, place shared with HM-1 and CR6-1",
+      "line": "Pac-02 | Pijler 4 oplegging bitumen. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-2",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-2",
+        "reason": "ID \"Pac-02\" uses PAC, an older notation for PAH: read as PAH-2. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-2",
+        "reason": "Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-2",
+        "reason": "Rules and AI agree on PAH-2. Rules: ID \"Pac-02\" uses PAC, an older notation for PAH: read as PAH-2. Description agrees (83%). AI: Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h3",
+      "tag": "old notation, place close to PAH-2",
+      "line": "Pac-03 | Op pijler 4. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-3",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-3",
+        "reason": "ID \"Pac-03\" uses PAC, an older notation for PAH: read as PAH-3. Description agrees (60%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-3",
+        "reason": "Code matches (PAC=PAH) and description agrees with location and color",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-3",
+        "reason": "Rules and AI agree on PAH-3. Rules: ID \"Pac-03\" uses PAC, an older notation for PAH: read as PAH-3. Description agrees (60%). AI: Code matches (PAC=PAH) and description agrees with location and color",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h4",
+      "tag": "old notation",
+      "line": "Pac-04 | Pijler 5 oplegging bitumen. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-4",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-4",
+        "reason": "ID \"Pac-04\" uses PAC, an older notation for PAH: read as PAH-4. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-4",
+        "reason": "Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-4",
+        "reason": "Rules and AI agree on PAH-4. Rules: ID \"Pac-04\" uses PAC, an older notation for PAH: read as PAH-4. Description agrees (83%). AI: Code matches (PAC = PAH) and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h5",
+      "tag": "old notation, long place",
+      "line": "Pac-05 | Achterzijde geluidswal tussen betonelement bij lichtmast 21. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-5",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-5",
+        "reason": "ID \"Pac-05\" uses PAC, an older notation for PAH: read as PAH-5. Description agrees (67%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-5",
+        "reason": "Code matches (PAC = PAH) and description agrees with registered sample.",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-5",
+        "reason": "Rules and AI agree on PAH-5. Rules: ID \"Pac-05\" uses PAC, an older notation for PAH: read as PAH-5. Description agrees (67%). AI: Code matches (PAC = PAH) and description agrees with registered sample.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h6",
+      "tag": "old notation, layers",
+      "line": "Pac-06 | Voetpad brug zwarte laag. Kleur: zwart. Lagen: 1 | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-6",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-6",
+        "reason": "ID \"Pac-06\" uses PAC, an older notation for PAH: read as PAH-6. Description agrees (62%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-6",
+        "reason": "Code matches (PAC=PAH) and description fits exactly",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-6",
+        "reason": "Rules and AI agree on PAH-6. Rules: ID \"Pac-06\" uses PAC, an older notation for PAH: read as PAH-6. Description agrees (62%). AI: Code matches (PAC=PAH) and description fits exactly",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h7",
+      "tag": "old notation, place partly written",
+      "line": "Pac-07 | Oplegging landhoofd. Kleur: zwart zwart. Lagen: 2 | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-7",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-7",
+        "reason": "ID \"Pac-07\" uses PAC, an older notation for PAH: read as PAH-7. Description agrees (83%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-7",
+        "reason": "Code matches (PAC=PAH), description and result fit.",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-7",
+        "reason": "Rules and AI agree on PAH-7. Rules: ID \"Pac-07\" uses PAC, an older notation for PAH: read as PAH-7. Description agrees (83%). AI: Code matches (PAC=PAH), description and result fit.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h8",
+      "tag": "unknown ID",
+      "line": "Pac-08 | Pijler 5 voeg tussen betonelementen. Kleur: zwart | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"Pac-08\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses PAC codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "Code PAC-08 is not in the register, and the description does not match any PAH sample exactly (PAH-4 is closest but not a perfect match)",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"Pac-08\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses PAC codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "h9",
+      "tag": "ID conflict (lab mix-up)",
+      "line": "Pac-06 | Oplegging landhoofd west. Kleur: zwart zwart. Lagen: 2 | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID says PAH-6 but the description matches PAH-7 (86%) and PAH-6 only 14%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": "PAH-7",
+        "reason": "Code matches (PAC=PAH) and description agrees with location and layers",
+        "outcome": "wrong"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID says PAH-6 but the description matches PAH-7 (86%) and PAH-6 only 14%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "h10",
+      "tag": "no ID",
+      "line": "- | Voetpad brugdek zwarte laag. Kleur: zwart. Lagen: 1 | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
+      "truth": "PAH-6",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "PAH-6",
+        "reason": "No ID on this lab line. Matched on description only: PAH-6 (75%, next best 50%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "PAH-6",
+        "reason": "description matches exactly and result fits PAH test",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "PAH-6",
+        "reason": "Rules and AI agree on PAH-6. Rules: No ID on this lab line. Matched on description only: PAH-6 (75%, next best 50%). Low confidence, inspector must confirm. AI: description matches exactly and result fits PAH test",
+        "outcome": "correct"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-29T17:36:41+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "0139dd8006e0d08d",
+      "prompt_characters": 2739,
+      "input_tokens": 797,
+      "output_tokens": 59,
+      "estimated_cost_eur": 0.0001402,
+      "elapsed_seconds": 0.694
+    },
+    {
+      "at": "2026-12-29T17:36:42+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "18479f890998c3da",
+      "prompt_characters": 2716,
+      "input_tokens": 794,
+      "output_tokens": 59,
+      "estimated_cost_eur": 0.00013975,
+      "elapsed_seconds": 0.678
+    },
+    {
+      "at": "2026-12-29T17:36:43+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "918f3bbf1c266f68",
+      "prompt_characters": 2701,
+      "input_tokens": 791,
+      "output_tokens": 63,
+      "estimated_cost_eur": 0.0001407,
+      "elapsed_seconds": 0.646
+    },
+    {
+      "at": "2026-12-29T17:36:43+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "7393d1bb629929d2",
+      "prompt_characters": 2716,
+      "input_tokens": 794,
+      "output_tokens": 59,
+      "estimated_cost_eur": 0.00013975,
+      "elapsed_seconds": 0.658
+    },
+    {
+      "at": "2026-12-29T17:36:44+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "1c6e96c2c6ed664d",
+      "prompt_characters": 2749,
+      "input_tokens": 804,
+      "output_tokens": 62,
+      "estimated_cost_eur": 0.0001423,
+      "elapsed_seconds": 0.706
+    },
+    {
+      "at": "2026-12-29T17:36:45+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "118c05a98e093ae0",
+      "prompt_characters": 2724,
+      "input_tokens": 799,
+      "output_tokens": 60,
+      "estimated_cost_eur": 0.00014085,
+      "elapsed_seconds": 0.637
+    },
+    {
+      "at": "2026-12-29T17:36:45+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "de184fb0f353380c",
+      "prompt_characters": 2725,
+      "input_tokens": 799,
+      "output_tokens": 60,
+      "estimated_cost_eur": 0.00014085,
+      "elapsed_seconds": 0.721
+    },
+    {
+      "at": "2026-12-29T17:36:46+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "e25897fd8cf71935",
+      "prompt_characters": 2725,
+      "input_tokens": 797,
+      "output_tokens": 77,
+      "estimated_cost_eur": 0.0001465,
+      "elapsed_seconds": 0.772
+    },
+    {
+      "at": "2026-12-29T17:36:47+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b57ea487b5489557",
+      "prompt_characters": 2730,
+      "input_tokens": 800,
+      "output_tokens": 63,
+      "estimated_cost_eur": 0.00014205,
+      "elapsed_seconds": 0.648
+    },
+    {
+      "at": "2026-12-29T17:36:47+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b2773ff63ae72f89",
+      "prompt_characters": 2722,
+      "input_tokens": 797,
+      "output_tokens": 56,
+      "estimated_cost_eur": 0.00013915,
+      "elapsed_seconds": 0.616
+    }
+  ],
+  "calls": 10,
+  "tokens_in": 7972,
+  "tokens_out": 618,
+  "cost_eur": 0.001412,
+  "cost_per_100_lines": 0.0141,
+  "run_at": "2026-12-29T17:36:47+00:00",
+  "commit": null
+}

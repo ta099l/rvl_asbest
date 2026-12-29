@@ -1,0 +1,357 @@
+{
+  "set": "hold",
+  "variant": "compare",
+  "prompt": "v2_rules",
+  "lines": 9,
+  "ai_answered": 9,
+  "sent_to_ai": 5,
+  "counts": {
+    "rules": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    },
+    "ai": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    },
+    "hybrid": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained_ok": 2,
+      "abstained_missed": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "h1",
+      "tag": "synonym",
+      "line": "S-02 | Exhaust lagging, main engine | Asbestos not detected",
+      "truth": "S-02",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "S-02",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-02",
+        "reason": "code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-02",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h2",
+      "tag": "separator",
+      "line": "S06 | Flange gasket, steering gear | Asbestos not detected",
+      "truth": "S-06",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "S-06",
+        "reason": "ID \"S06\" normalised to S-06 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-06",
+        "reason": "code matches exactly and description agrees",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-06",
+        "reason": "Rules and AI agree on S-06. Rules: ID \"S06\" normalised to S-06 (case, spaces, zero padding). Description agrees (100%). AI: code matches exactly and description agrees",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h3",
+      "tag": "no zero",
+      "line": "S-5 | Green vinyl floor, cabin 214 | Chrysotile 2%",
+      "truth": "S-05",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "S-05",
+        "reason": "ID \"S-5\" normalised to S-05 (case, spaces, zero padding). Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-05",
+        "reason": "Code S-5 matches register code S-05, description matches green vinyl floor in cabin 214",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-05",
+        "reason": "Rules and AI agree on S-05. Rules: ID \"S-5\" normalised to S-05 (case, spaces, zero padding). Description agrees (100%). AI: Code S-5 matches register code S-05, description matches green vinyl floor in cabin 214",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h4",
+      "tag": "ID conflict",
+      "line": "S-03 | Insulation wrap, engine room bulkhead | Chrysotile 15%",
+      "truth": "S-01",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID says S-03 but the description matches S-01 (100%) and S-03 only 20%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_missed"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "code S-03 does not match description (insulation wrap is S-01, not S-03)",
+        "outcome": "abstained_missed"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID says S-03 but the description matches S-01 (100%) and S-03 only 20%. Conflicting evidence, so no link is proposed.",
+        "outcome": "abstained_missed"
+      }
+    },
+    {
+      "id": "h5",
+      "tag": "no ID",
+      "line": "- | Ceiling board, accommodation deck 2 corridor | Asbestos not detected",
+      "truth": "S-04",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "S-04",
+        "reason": "No ID on this lab line. Matched on description only: S-04 (100%, next best 50%). Low confidence, inspector must confirm.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-04",
+        "reason": "description matches but no code provided",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-04",
+        "reason": "Rules and AI agree on S-04. Rules: No ID on this lab line. Matched on description only: S-04 (100%, next best 50%). Low confidence, inspector must confirm. AI: description matches but no code provided",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h6",
+      "tag": "unknown ID",
+      "line": "S-11 | Paint sample, hold 3 | Asbestos not detected",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": null,
+        "reason": "ID \"S-11\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses S codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "No matching sample code in register, and 'hold 3' does not match any registered location.",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "ID \"S-11\" is not in the sample register. No sample in the register fits the description well enough. No link proposed. The register uses S codes, so this looks like a sample that was not registered.",
+        "outcome": "abstained_ok"
+      }
+    },
+    {
+      "id": "h7",
+      "tag": "clean",
+      "line": "S-07 | Paint coating, red-brown, cargo hold 1 | Asbestos not detected",
+      "truth": "S-07",
+      "ai_answered": true,
+      "sent_to_ai": false,
+      "rules": {
+        "sample": "S-07",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-07",
+        "reason": "code and description match exactly",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-07",
+        "reason": "ID matches register exactly. Description agrees (100%).",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h8",
+      "tag": "Dutch",
+      "line": "S-01 | Isolatiemateriaal, machinekamer schot bakboord | Chrysotile 15%",
+      "truth": "S-01",
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": "S-01",
+        "reason": "ID matches register exactly. Description only partly agrees (0%), please check.",
+        "outcome": "correct"
+      },
+      "ai": {
+        "sample": "S-01",
+        "reason": "Code matches exactly and description agrees with 'grey fibrous insulation wrap' in engine room.",
+        "outcome": "correct"
+      },
+      "hybrid": {
+        "sample": "S-01",
+        "reason": "Rules and AI agree on S-01. Rules: ID matches register exactly. Description only partly agrees (0%), please check. AI: Code matches exactly and description agrees with 'grey fibrous insulation wrap' in engine room.",
+        "outcome": "correct"
+      }
+    },
+    {
+      "id": "h9",
+      "tag": "too vague",
+      "line": "- | Hatch cover seal | Asbestos not detected",
+      "truth": null,
+      "ai_answered": true,
+      "sent_to_ai": true,
+      "rules": {
+        "sample": null,
+        "reason": "No ID on this lab line. No sample in the register fits the description well enough. No link proposed.",
+        "outcome": "abstained_ok"
+      },
+      "ai": {
+        "sample": null,
+        "reason": "no code provided, description does not match any sample uniquely",
+        "outcome": "abstained_ok"
+      },
+      "hybrid": {
+        "sample": null,
+        "reason": "No link from the rules or the AI. Rules: No ID on this lab line. No sample in the register fits the description well enough. No link proposed. AI: no code provided, description does not match any sample uniquely",
+        "outcome": "abstained_ok"
+      }
+    }
+  ],
+  "replay": null,
+  "provider": "scaleway",
+  "model": "mistral-small-3.2-24b-instruct-2506",
+  "usage": [
+    {
+      "at": "2026-12-29T17:37:19+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "d88281a12336a3b8",
+      "prompt_characters": 2594,
+      "input_tokens": 694,
+      "output_tokens": 35,
+      "estimated_cost_eur": 0.00011635,
+      "elapsed_seconds": 0.613
+    },
+    {
+      "at": "2026-12-29T17:37:20+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4ad40a228bc250de",
+      "prompt_characters": 2593,
+      "input_tokens": 693,
+      "output_tokens": 35,
+      "estimated_cost_eur": 0.0001162,
+      "elapsed_seconds": 0.767
+    },
+    {
+      "at": "2026-12-29T17:37:22+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "be8c7ceae303bf29",
+      "prompt_characters": 2585,
+      "input_tokens": 696,
+      "output_tokens": 70,
+      "estimated_cost_eur": 0.0001289,
+      "elapsed_seconds": 1.609
+    },
+    {
+      "at": "2026-12-29T17:37:22+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "b5ee229cfd65df36",
+      "prompt_characters": 2596,
+      "input_tokens": 697,
+      "output_tokens": 49,
+      "estimated_cost_eur": 0.0001217,
+      "elapsed_seconds": 0.62
+    },
+    {
+      "at": "2026-12-29T17:37:23+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "694607f1aa2bb4e5",
+      "prompt_characters": 2607,
+      "input_tokens": 693,
+      "output_tokens": 35,
+      "estimated_cost_eur": 0.0001162,
+      "elapsed_seconds": 0.601
+    },
+    {
+      "at": "2026-12-29T17:37:23+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "9ad5ae5ffd920e55",
+      "prompt_characters": 2586,
+      "input_tokens": 693,
+      "output_tokens": 46,
+      "estimated_cost_eur": 0.00012005,
+      "elapsed_seconds": 0.563
+    },
+    {
+      "at": "2026-12-29T17:37:24+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "4702a122b6e0e4a9",
+      "prompt_characters": 2604,
+      "input_tokens": 697,
+      "output_tokens": 34,
+      "estimated_cost_eur": 0.00011645,
+      "elapsed_seconds": 0.604
+    },
+    {
+      "at": "2026-12-29T17:37:25+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "cba656b4744c17ad",
+      "prompt_characters": 2605,
+      "input_tokens": 704,
+      "output_tokens": 63,
+      "estimated_cost_eur": 0.00012765,
+      "elapsed_seconds": 0.849
+    },
+    {
+      "at": "2026-12-29T17:37:25+00:00",
+      "provider": "scaleway",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "prompt_version": "v2_rules",
+      "prompt_fingerprint": "60246fb4b94414e0",
+      "prompt_characters": 2579,
+      "input_tokens": 688,
+      "output_tokens": 37,
+      "estimated_cost_eur": 0.00011615,
+      "elapsed_seconds": 0.518
+    }
+  ],
+  "calls": 9,
+  "tokens_in": 6255,
+  "tokens_out": 404,
+  "cost_eur": 0.00108,
+  "cost_per_100_lines": 0.012,
+  "run_at": "2026-12-29T17:37:25+00:00",
+  "commit": null
+}

@@ -911,3 +911,44 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Tests.** 2 new in `app/test_lab_page.py` (class `NoMatchIsRed`). `app/` 360 → 362 OK, `tests/` 216 OK. Checked with the Zeemeeuw kit in light and dark (MM-9).
 
 **Planned after the presentation (Tasnim, 16 Dec): a Dutch → English word list for descriptions.** Every Zeemeeuw line says "Needs check" because the lab describes in Dutch ("Uitlaatleiding machinekamer, isolatie") and the register is in English ("Engine room, exhaust pipe · Insulation"): the code matches, the words do not. A small word list in the linker (isolatie → insulation, machinekamer → engine room, …) would let most of these become "certain". It changes how the linker scores, so it is measured on every dev set first: no new wrong links allowed. Item 4 in `docs/report/06-how-james-works.md`, section 5.
+
+## 2026-12-29: Several tests of one sample (chunk A of Rolf's mail of 17 Dec; Tasnim, Ivan: to review for app/)
+
+**Why.** Rolf's test project: the lab reported lead, cadmium, total chromium and chromium-6 for HM-1 on four lines. The linker's duplicate check ("several lab rows point to HM-1") gave all four **no link**. That check was right for the same test twice, but too strict for different tests of one sample, which is normal for heavy metals.
+
+**Rule (Tasnim's conditions, 17 Dec).** This relaxes a safety rule, so it is narrow:
+- A **test** (parameter) is read from the line's result and method, **never** from the description: asbestos, chromium-6, total chromium, lead, cadmium, mercury, zinc, PCB, PAH, organotin, HBCDD, PFAS/PFOS (`TESTS` in `ai/james_ai/linker.py`).
+- Several lines with one code keep their proposals only when **every** line has a readable test, no test appears twice, and the descriptions agree with each other. Otherwise: no link, with the reason ("the same test twice", "James cannot read which test line N reports", "describe the material differently").
+- Every line is still decided on its own. There is no "approve all lines of HM-1". The reason and the Lab results sentence say "one of several tests of HM-1; each line needs its own decision".
+- The hybrid's strict guard (an AI-only link that shares a sample with another line → unlink all) is **unchanged**.
+
+**Scorer change (important for every earlier number).** `score.py` and `compare.py` used to link each test case as a one-line report, so checks that look across lines (the duplicate check) were never measured. Cases can now carry `"report"`: cases with the same value are linked together as one lab report. Cases without it are scored alone, as before, so dev to dev5 and hold give the same numbers as before.
+
+**New test cases (dev only).** Register `ship_several_tests` and set `dev6` (12 lines, 4 reports): HM-1 with Pb, Cd, Cr total, Cr(VI) plus an asbestos and a PCB line on the same report (link); HM-2 lead twice (no link); HM-3 with a description that contradicts the others (no link); CR6-1 with one line whose test cannot be read (no link).
+
+**Measured on the server with Mistral (v2_rules), old code vs new code, same scorer.** Correct / wrong / abstained_ok / abstained_missed:
+
+| Set | Rules old → new | AI alone old → new | Hybrid old → new |
+|---|---|---|---|
+| dev | 8/0/2/2 → same | 9/0/2/1 → same | 9/0/2/1 → same |
+| dev2 | 8/0/2/1 → same | 9/1/1/0 → same | 8/0/2/1 → same |
+| dev3 | 8/0/2/0 → same | 8/0/2/0 → same | 8/0/2/0 → same |
+| dev4 | 8/1/2/1 → same | 8/1/2/1 → same | 7/2/1/2 → same |
+| dev5 | 8/0/2/0 → same | 8/1/1/0 → same | 8/0/2/0 → same |
+| dev6 | 2/0/6/4 → **6/0/6/0** | 0/4/2/6 → 5/5/2/0 | 2/0/6/4 → **6/0/6/0** |
+
+- **Zero new wrong links** for rules and hybrid on every set. The four HM-1 lines are now proposed.
+- **The AI alone** makes 5 wrong links on dev6: it links HM-2 lead twice, HM-3 and CR6-1 although the lines conflict. The hybrid does not let these through, because the rules flag the conflict first. This is one more sign that the AI must never decide alone.
+- Cost: 59 + 59 calls, about €0.016 in total.
+
+**Hold-out, run once with the final chunk A code (29 Dec, Mistral, v2_rules):** rules 6/0/2/1, AI 6/0/2/1, hybrid 6/0/2/1. **0 wrong.** The same as the only earlier hold run (26 Oct, rules). The miss is h4 (no link, reference S-01): safe. Run file `ai/runs/20261229T173725Z_hold_compare.json`.
+
+**Files.**
+- `ai/james_ai/linker.py`: `TESTS`, `tests_of`, `tests_text`, `several_tests_problem`; Pass 1.5 uses them; new flag `several_tests`.
+- `ai/james_ai/score.py` (`report_groups`, `score_group`) and `ai/james_ai/compare.py` (`report_request`).
+- `ai/testcases/cases.json`: register `ship_several_tests`, set `dev6`.
+- `app/line_review.py`: **Ivan: to review.** The Lab results sentence adds "This is one of several tests of HM-1 on this report; each line needs its own decision." when the flag is there. Nothing else changes; the database already allows several decisions with the same sample.
+- Tests: `tests/test_linker.py` +4, `tests/test_score.py` +2, `app/test_line_review.py` +1 class (through the real Service: four lines propose HM-1, approving one leaves the others undecided).
+- Run files `ai/runs/20261229T1736*` (new code, dev to dev6) and the hold file above. The old-code runs are not kept in the repo (numbers above).
+
+**Rolf's test project.** Not used yet: Ivan is exporting it. Kept outside the repo when it comes, and deleted after chunks A to D.

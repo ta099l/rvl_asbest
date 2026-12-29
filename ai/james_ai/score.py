@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from .evaluate import evaluate
+from .evaluate import evaluate, outcome
 from .linker import LinkRun, Sample, link
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,11 +55,34 @@ def score_case(case: dict, register: List[Sample]) -> dict:
     }
 
 
+def report_groups(cases: List[dict]) -> List[List[dict]]:
+    """Cases in report order. Cases with the same "report" value were on one lab report and are linked
+    together (rules about several lines for one sample need that); a case without it is its own report."""
+    groups: Dict[str, List[dict]] = {}
+    for c in cases:
+        groups.setdefault(c.get("report") or "case:" + c["id"], []).append(c)
+    return list(groups.values())
+
+
+def score_group(group: List[dict], register: List[Sample]) -> List[dict]:
+    if len(group) == 1:
+        return [score_case(group[0], register)]
+    run = link("", register, "---\n" + "\n".join(c["line"] for c in group))
+    out = []
+    for c, p in zip(group, run.proposals):
+        proposed = p.sample_id if p.status == "propose" else None
+        out.append({"id": c["id"], "tag": c["tag"], "line": c["line"], "truth": c["truth"],
+                    "proposed": proposed, "confidence": p.confidence, "reason": p.reason,
+                    "outcome": outcome(proposed, c["truth"])})
+    return out
+
+
 def score_set(data: dict, set_name: str) -> dict:
     """Score every case of one set. Raises KeyError for an unknown set."""
     reg_name = data["sets"][set_name]["register"]
     register = to_samples(data["registers"][reg_name])
-    cases = [score_case(c, register) for c in data["cases"] if c["set"] == set_name]
+    mine = [c for c in data["cases"] if c["set"] == set_name]
+    cases = [x for g in report_groups(mine) for x in score_group(g, register)]
     counts = {k: sum(c["outcome"] == k for c in cases) for k in OUTCOMES}
     return {"set": set_name, "register": reg_name, "variant": "rules",
             "lines": len(cases), "counts": counts, "cases": cases}

@@ -23,7 +23,7 @@ from .ai_step import (DEFAULT_PROMPT, PROMPTS_DIR, ReplayClient, build_prompt, p
 from .evaluate import outcome
 from .hybrid import hybrid, rules_response
 from .linker import parse_report
-from .score import CASES_FILE, HOLD, OUTCOMES, RUNS_DIR, load_cases, save_run
+from .score import CASES_FILE, HOLD, OUTCOMES, RUNS_DIR, load_cases, report_groups, save_run
 
 VARIANTS = ("rules", "ai", "hybrid")
 
@@ -102,6 +102,17 @@ def case_request(case: dict, register: List[dict]) -> dict:
                       "description": row.desc, "result": row.result}]}
 
 
+def report_request(group: List[dict], register: List[dict]) -> dict:
+    """Cases that were on one lab report (same "report" value) as one request with a row per case."""
+    if len(group) == 1:
+        return case_request(group[0], register)
+    rows = []
+    for i, c in enumerate(group, start=1):
+        r = case_request(c, register)["rows"][0]
+        rows.append(dict(r, n=i))
+    return {"report_id": group[0]["report"], "register": register, "rows": rows}
+
+
 def set_requests(data: dict, set_name: str) -> List[tuple]:
     register = data["registers"][data["sets"][set_name]["register"]]
     return [(c, case_request(c, register)) for c in data["cases"] if c["set"] == set_name]
@@ -110,15 +121,18 @@ def set_requests(data: dict, set_name: str) -> List[tuple]:
 def compare_set(data: dict, set_name: str, client: ReplayClient, version: str = DEFAULT_PROMPT,
                 prompts_dir: Path = PROMPTS_DIR) -> dict:
     cases = []
-    for c, req in set_requests(data, set_name):
+    register = data["registers"][data["sets"][set_name]["register"]]
+    for group in report_groups([c for c in data["cases"] if c["set"] == set_name]):
+        req = report_request(group, register)          # lines of one lab report go together (dev6, 29 Dec 2026)
         h = hybrid(req, client, version, prompts_dir)
         a = propose(req, client, version, prompts_dir)
-        got = {"rules": rules_response(req)["proposals"][0], "ai": a.response["proposals"][0],
-               "hybrid": h.response["proposals"][0]}
-        cases.append({"id": c["id"], "tag": c["tag"], "line": c["line"], "truth": c["truth"],
-                      "ai_answered": not (a.answer is None), "sent_to_ai": bool(h.sent),
-                      **{v: {"sample": got[v]["sample"], "reason": got[v]["reason"],
-                             "outcome": outcome(got[v]["sample"], c["truth"])} for v in VARIANTS}})
+        rules = rules_response(req)["proposals"]
+        for i, c in enumerate(group):
+            got = {"rules": rules[i], "ai": a.response["proposals"][i], "hybrid": h.response["proposals"][i]}
+            cases.append({"id": c["id"], "tag": c["tag"], "line": c["line"], "truth": c["truth"],
+                          "ai_answered": not (a.answer is None), "sent_to_ai": (i + 1) in h.sent,
+                          **{v: {"sample": got[v]["sample"], "reason": got[v]["reason"],
+                                 "outcome": outcome(got[v]["sample"], c["truth"])} for v in VARIANTS}})
     counts = {v: {k: sum(x[v]["outcome"] == k for x in cases) for k in OUTCOMES} for v in VARIANTS}
     return {"set": set_name, "variant": "compare", "prompt": version, "lines": len(cases),
             "ai_answered": sum(x["ai_answered"] for x in cases),

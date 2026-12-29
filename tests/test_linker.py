@@ -2,7 +2,7 @@ import unittest
 
 from ai.james_ai.demo_data import SHIP, VIADUCT
 from ai.james_ai.evaluate import evaluate
-from ai.james_ai.linker import Sample, code_parts, id_key, link, samples_without_proposal
+from ai.james_ai.linker import LabRow, Sample, code_parts, id_key, link, samples_without_proposal, tests_of
 
 
 def run_case(case, key):
@@ -103,6 +103,40 @@ class EdgeCases(unittest.TestCase):
         r = link("26-3VK", SHIP["samples"], text)
         self.assertEqual([p.status for p in r.proposals], ["none", "none"])
         self.assertTrue(all(any(f.endswith(":duplicate") for f in p.flags) for p in r.proposals))
+
+    def test_several_tests_of_one_sample_all_link(self):
+        """Rolf, 17 Dec 2026: lead, cadmium, total chromium and chromium-6 of one paint are one sample."""
+        lines = ["Lood (Pb) 3200 mg/kg", "Cadmium (Cd) 12 mg/kg", "Chroom totaal (Cr) 450 mg/kg", "Chroom-6 Cr(VI) 80 mg/kg"]
+        text = self.base + "\n".join(f"S-01 | Insulation wrap, engine room bulkhead | {x}" for x in lines)
+        r = link("26-3VK", SHIP["samples"], text)
+        self.assertEqual([(p.status, p.sample_id) for p in r.proposals], [("propose", "S-01")] * 4)
+        self.assertTrue(all(any(f.endswith(":several_tests") for f in p.flags) for p in r.proposals))
+        self.assertIn("this line is cadmium", r.proposals[1].reason)
+        self.assertIn("Each line is decided on its own", r.proposals[1].reason)
+
+    def test_the_same_test_twice_stays_no_link(self):
+        text = self.base + ("S-01 | Insulation wrap, engine room bulkhead | Lood (Pb) 3200 mg/kg\n"
+                            "S-01 | Insulation wrap, engine room bulkhead | Lead 40 mg/kg")
+        r = link("26-3VK", SHIP["samples"], text)
+        self.assertEqual([p.status for p in r.proposals], ["none", "none"])
+        self.assertIn("the same test twice", r.proposals[0].reason)
+
+    def test_a_contradicting_description_stays_no_link(self):
+        text = self.base + ("S-01 | Insulation wrap, engine room bulkhead | Lood (Pb) 3200 mg/kg\n"
+                            "S-01 | Insulation wrap engine room, other spot | Cadmium (Cd) 12 mg/kg\n"
+                            "S-01 | Mess room floor tile | Zink (Zn) 20 mg/kg")
+        r = link("26-3VK", SHIP["samples"], text)
+        self.assertTrue(all(p.status == "none" for p in r.proposals))
+        self.assertTrue(any("describe the material differently" in p.reason for p in r.proposals))
+
+    def test_tests_are_read_from_the_result_not_the_description(self):
+        row = lambda desc, res, method="": LabRow(0, "", "S-01", desc, res, {"method": method} if method else {})
+        self.assertEqual(tests_of(row("lead paint", "A")), [])
+        self.assertEqual(tests_of(row("", "Elementen: Lood (Pb) 3200 mg/kg; Zink (Zn) 900 mg/kg")), ["pb", "zn"])
+        self.assertEqual(tests_of(row("", "Chroom-6: Cr(VI) 1400 mg/kg")), ["cr6"])
+        self.assertEqual(tests_of(row("", "Hexavalent chromium 20 mg/kg")), ["cr6"])
+        self.assertEqual(tests_of(row("", "Chroom totaal (Cr) 450 mg/kg")), ["cr"])
+        self.assertEqual(tests_of(row("", "1400 mg/kg", "NEN 6050 chroom-6")), ["cr6"])
 
     def test_id_without_description_is_low_confidence(self):
         r = link("26-3VK", SHIP["samples"], self.base + "S-01 |  | Asbestos not detected")

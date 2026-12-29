@@ -285,6 +285,44 @@
         "material": "Verflaag",
         "colour": "zwart, oranje, 2 lagen"
       }
+    ],
+    "ship_several_tests": [
+      {
+        "code": "HM-1",
+        "location": "Main deck, railing port side",
+        "material": "Paint layer, 3 coats",
+        "colour": "white over red"
+      },
+      {
+        "code": "HM-2",
+        "location": "Hatch coaming hold 2",
+        "material": "Paint",
+        "colour": "grey"
+      },
+      {
+        "code": "HM-3",
+        "location": "Aft deck, deck paint",
+        "material": "Paint",
+        "colour": "green"
+      },
+      {
+        "code": "CR6-1",
+        "location": "Engine casing, primer",
+        "material": "Primer",
+        "colour": "yellow"
+      },
+      {
+        "code": "MM-1",
+        "location": "Steering gear room, flange",
+        "material": "Gasket",
+        "colour": "grey"
+      },
+      {
+        "code": "PBS-1",
+        "location": "Wheelhouse, cable tray",
+        "material": "Cable sheathing",
+        "colour": "black"
+      }
     ]
   },
   "sets": {
@@ -305,6 +343,9 @@
     },
     "dev5": {
       "register": "bridge_pah_codes"
+    },
+    "dev6": {
+      "register": "ship_several_tests"
     }
   },
   "cases": [
@@ -755,6 +796,102 @@
       "tag": "no ID",
       "line": "- | Voetpad brugdek zwarte laag. Kleur: zwart. Lagen: 1 | Bepaling Poly-aromatische koolwaterstoffen: all 16 parameters <0,1 mg/Kg",
       "truth": "PAH-6"
+    },
+    {
+      "id": "k1",
+      "set": "dev6",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Lood (Pb) 3200 mg/kg",
+      "truth": "HM-1",
+      "report": "r-k1"
+    },
+    {
+      "id": "k2",
+      "set": "dev6",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Cadmium (Cd) 12 mg/kg",
+      "truth": "HM-1",
+      "report": "r-k1"
+    },
+    {
+      "id": "k3",
+      "set": "dev6",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Chroom totaal (Cr) 450 mg/kg",
+      "truth": "HM-1",
+      "report": "r-k1"
+    },
+    {
+      "id": "k4",
+      "set": "dev6",
+      "tag": "several tests (Rolf 17 Dec)",
+      "line": "HM-1 | Main deck railing port side, paint 3 coats | Chroom-6 Cr(VI) 80 mg/kg",
+      "truth": "HM-1",
+      "report": "r-k1"
+    },
+    {
+      "id": "k5",
+      "set": "dev6",
+      "tag": "same test twice",
+      "line": "HM-2 | Hatch coaming hold 2, paint grey | Lood (Pb) 900 mg/kg",
+      "truth": null,
+      "report": "r-k5"
+    },
+    {
+      "id": "k6",
+      "set": "dev6",
+      "tag": "same test twice",
+      "line": "HM-2 | Hatch coaming hold 2, paint grey | Lood (Pb) 45 mg/kg",
+      "truth": null,
+      "report": "r-k5"
+    },
+    {
+      "id": "k7",
+      "set": "dev6",
+      "tag": "same code, contradicting material",
+      "line": "HM-3 | Mess room floor tile | Lood (Pb) 300 mg/kg",
+      "truth": null,
+      "report": "r-k7"
+    },
+    {
+      "id": "k8",
+      "set": "dev6",
+      "tag": "same code, contradicting material",
+      "line": "HM-3 | Aft deck, deck paint green | Cadmium (Cd) 20 mg/kg",
+      "truth": null,
+      "report": "r-k7"
+    },
+    {
+      "id": "k9",
+      "set": "dev6",
+      "tag": "same code, unreadable test",
+      "line": "CR6-1 | Engine casing primer yellow | Chroom-6 Cr(VI) 300 mg/kg",
+      "truth": null,
+      "report": "r-k9"
+    },
+    {
+      "id": "k10",
+      "set": "dev6",
+      "tag": "same code, unreadable test",
+      "line": "CR6-1 | Engine casing primer yellow | Zie bijlage 3",
+      "truth": null,
+      "report": "r-k9"
+    },
+    {
+      "id": "k11",
+      "set": "dev6",
+      "tag": "clean, one test",
+      "line": "MM-1 | Steering gear room flange gasket grey | Asbest (NEN 5896): Chrysotile 2-5%",
+      "truth": "MM-1",
+      "report": "r-k1"
+    },
+    {
+      "id": "k12",
+      "set": "dev6",
+      "tag": "clean, one test",
+      "line": "PBS-1 | Wheelhouse cable tray, cable sheathing black | PCB 120 mg/kg",
+      "truth": "PBS-1",
+      "report": "r-k1"
     }
   ]
 }

@@ -44,10 +44,25 @@ class ScoreSet(unittest.TestCase):
 
     def test_real_cases_file_loads_with_every_set(self):
         data = load_cases()
-        for name in ("dev", "dev2", "dev3", "dev4", "dev5"):
+        for name in ("dev", "dev2", "dev3", "dev4", "dev5", "dev6"):
             r = score_set(data, name)
             self.assertEqual(sum(r["counts"].values()), r["lines"])
-        self.assertEqual(set(data["sets"]), {"dev", "dev2", "dev3", "dev4", "dev5", "hold"})
+        self.assertEqual(set(data["sets"]), {"dev", "dev2", "dev3", "dev4", "dev5", "dev6", "hold"})
+
+    def test_lines_of_one_lab_report_are_linked_together(self):
+        """dev6 (29 Dec 2026): cases with the same "report" are one lab report, so rules about several
+        lines for one sample are measured. Four tests of HM-1 link; the same test twice, a contradicting
+        material and an unreadable test stay no link."""
+        got = {c["id"]: c["outcome"] for c in score_set(load_cases(), "dev6")["cases"]}
+        self.assertEqual({k for k, v in got.items() if v == "correct"}, {"k1", "k2", "k3", "k4", "k11", "k12"})
+        self.assertEqual({k for k, v in got.items() if v == "abstained_ok"}, {"k5", "k6", "k7", "k8", "k9", "k10"})
+
+    def test_a_case_without_a_report_is_still_scored_on_its_own(self):
+        data = {"registers": {"r": [{"code": "HM-1", "location": "Railing", "material": "Paint", "colour": "white"}]},
+                "sets": {"x": {"register": "r"}},
+                "cases": [{"id": "a", "set": "x", "tag": "", "line": "HM-1 | Railing paint white | Lood (Pb) 1 mg/kg", "truth": "HM-1"},
+                          {"id": "b", "set": "x", "tag": "", "line": "HM-1 | Railing paint white | Lood (Pb) 2 mg/kg", "truth": "HM-1"}]}
+        self.assertEqual([c["outcome"] for c in score_set(data, "x")["cases"]], ["correct", "correct"])
 
 
 class DevSetsStaySafe(unittest.TestCase):
@@ -55,7 +70,7 @@ class DevSetsStaySafe(unittest.TestCase):
 
     def test_no_wrong_links_on_the_dev_sets(self):
         data = load_cases()
-        for name in ("dev", "dev2", "dev3"):
+        for name in ("dev", "dev2", "dev3", "dev5", "dev6"):
             self.assertEqual(score_set(data, name)["counts"]["wrong"], 0, name)
 
     def test_unregistered_code_gets_no_link_even_if_the_description_matches(self):

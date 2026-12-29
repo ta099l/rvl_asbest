@@ -119,3 +119,38 @@ class Statuses(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SeveralTestsOfOneSample(unittest.TestCase):
+    """Rolf, 17 Dec 2026: lead, cadmium, total chromium and chromium-6 of one paint (HM-1) must all link to HM-1.
+    Through the real service: each line is proposed and approved on its own; nothing is approved by itself."""
+
+    def setUp(self):
+        from app.server import Service
+        self.s = Service(":memory:")
+        self.oid = self.s.new_project({"project": "J-26-998", "name": "MV Example (fictitious)",
+                                       "loc_port": "Rotterdam", "loc_country": "Netherlands"})
+        self.s.add_sample({"code": "HM-1", "source": "06", "location": "Main deck, railing port side", "part": "Railing",
+                           "material": "Paint layer", "notes": "white over red", "status": "sampled"}, "Inspector Test",
+                          object_id=self.oid)
+        text = "---\n" + "\n".join(f"HM-1 | Main deck railing port side, paint | {r}" for r in (
+            "Lood (Pb) 3200 mg/kg", "Cadmium (Cd) 12 mg/kg", "Chroom totaal (Cr) 450 mg/kg", "Chroom-6 Cr(VI) 80 mg/kg"))
+        self.rid = self.s.ingest("L-TEST-4", text, object_id=self.oid)
+
+    def rows(self):
+        return self.s.view(rid=self.rid, object_id=self.oid)["report"]["rows"]
+
+    def test_all_four_lines_propose_hm1_and_say_why(self):
+        rows = self.rows()
+        self.assertEqual([r["proposal"]["sample"] for r in rows], ["HM-1"] * 4)
+        self.assertTrue(all("one of several tests of HM-1" in r["why"] for r in rows))
+        self.assertTrue(all(r["decision"] is None for r in rows))          # nothing approved by itself
+
+    def test_each_line_is_approved_on_its_own(self):
+        self.s.decide(self.rid, 0, "approve", "Inspector Test", None, "")
+        rows = self.rows()
+        self.assertIsNotNone(rows[0]["decision"])
+        self.assertTrue(all(r["decision"] is None for r in rows[1:]))       # the other three still wait
+        for i in (1, 2, 3):
+            self.s.decide(self.rid, i, "approve", "Inspector Test", None, "")
+        self.assertEqual([r["decision"]["sample"] for r in self.rows()], ["HM-1"] * 4)
