@@ -1005,3 +1005,36 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Tests.** New `app/test_part_i.py` (11): each of Rolf's examples; application before room; the engine-room and bridge-deck penetration seal are both "to confirm", with I-2 and I-3 as the proposals; "to confirm" for both or neither everywhere; whole words; the actual list per source on screen and in the export; the inspector's choice wins on both paths; signing blocked until every unsure source (one without a clear word, one decided by the room) is confirmed; the warning is an open item; a draft export still works. `app/test_quantities.py` now checks the list per source, not only the count (the chunk B comment said I-2 for source 08 while it was on I-3; it is I-2 now). `app/` 402 → 413 OK, `tests/` 222 OK. The linker is not changed.
 
 **Question 10 for Rolf** (`docs/rolf-open-questions-16dec.md`): may the room decide I-2 or I-3 when the application is unclear?
+
+## 2026-12-29: "Not investigated" is not "not found" (chunk D of Rolf's mail of 17 Dec; Tasnim, Ivan: to review)
+
+**Why.** Rolf: substances that were not investigated must not say "not found". The export wrote "No sources of this group were identified during the survey." under every empty 2.3.x section, also for groups nobody looked at, and "No Table B materials identified" in an empty Table 16.
+
+**Rolf's own terms** (template section 5.1). EN: "Materials not identified, not investigated or classified as potentially containing hazardous materials shall be distinguished in the detailed inventory." NL: "Niet-aangetroffen, niet-onderzochte en potentieel gevaarlijke materialen worden afzonderlijk onderscheiden."
+
+**Rule (Tasnim, 17 and 29 Dec).**
+- **States per substance:** identified (no line: its sources show it), **not identified** / niet aangetroffen, **not investigated** / niet onderzocht.
+- **Investigated** means an approved lab result for THAT substance (any value), or a source assessed for it without a lab (VI, DR, EI or the inspector's own assessment). For the substance assessed this way, James uses the hazardous material named on the source, or the section's single substance. A registered sample or a lab line still waiting does not count.
+- **Not identified** only when every result for that substance is below the limit or not detected.
+- **PCHM:** a substance with any PCHM source never gets "not identified". It gets no status line at all: its PCHM record speaks. There is no fourth status line; this is question 11 for Rolf.
+- A result the inspector still has to classify gets no line either.
+
+**What the export now writes (TO CONFIRM BY ROLF).**
+- Under each 2.3.x section, after its sources: one line per substance of that section that is not identified or not investigated. EN: "Lead (Pb): not identified." / "Mercury (Hg): not investigated." NL: "Lood (Pb): niet aangetroffen." / "Kwik (Hg): niet onderzocht."
+- When at least one substance is not investigated, one line right under the 2.3 title. EN: "Not investigated: no sample or assessment was made for this substance; it may still be present." NL: "Niet onderzocht: voor deze stof is geen monster genomen of beoordeling gedaan; de stof kan toch aanwezig zijn." It is left out when no line uses the term. A second line follows it when at least one "not identified" line is used (Tasnim, 29 Dec; TO CONFIRM BY ROLF). EN: "Not identified: not found in the materials that were sampled or assessed; materials that were not examined may still contain it." NL: "Niet aangetroffen: niet aangetoond in de bemonsterde of beoordeelde materialen; materialen die niet zijn onderzocht kunnen de stof toch bevatten."
+- **Empty Table 16:**
+  - EN: "Table B substances: not investigated." when no Table B substance was investigated, otherwise "No confirmed Table B materials among the substances investigated (see 2.3)."
+  - NL: "Stoffen uit Tabel B: niet onderzocht." and "Geen bevestigde materialen uit Tabel B bij de onderzochte stoffen (zie 2.3)."
+  - "Confirmed" keeps a PCHM Table B source from being called "not found".
+
+**Files.** `app/export_sources.py` (`substance_states`, `state_lines`, `add_investigation_note`, Table 16 empty text), `app/report_lang.py` (Dutch). Not changed: the older template layout (behind `source_layout: "template"`) and the Lab results screen, which says "No approved samples in this section." and claims nothing.
+
+**Tests.** New `app/test_investigated.py` (9):
+- the three states;
+- a waiting lab line is "not investigated";
+- asbestos with only a PCHM source, and PCHM next to a not-detected result, give no "not identified";
+- a result still to classify gives no line;
+- the lines in EN and NL;
+- the exported report in EN and NL with the real templates: the note once under 2.3, the old empty sentence gone, the Table 16 text.
+
+Checked that the PCHM tests fail when the PCHM rule is removed (3 failures), then restored. Two more for the "not identified" line: shown once in EN and NL, after the "not investigated" line, and left out when nothing is "not identified". `app/` 413 → 424 OK, `tests/` 222 OK. The linker is not changed.

@@ -127,6 +127,15 @@ OWN: Dict[str, str] = {
     "Total": "Totaal",
     "IHM Reference": "IHM-referentie",
     "No Table B materials identified": "Geen materialen uit Tabel B aangetroffen",
+    # chunk D (29 Dec): Rolf's terms from his NL template, 5.1 ("niet-aangetroffen, niet-onderzochte"); TO CONFIRM BY ROLF
+    "not identified": "niet aangetroffen", "not investigated": "niet onderzocht",
+    "Not investigated: no sample or assessment was made for this substance; it may still be present.":
+        "Niet onderzocht: voor deze stof is geen monster genomen of beoordeling gedaan; de stof kan toch aanwezig zijn.",
+    "Not identified: not found in the materials that were sampled or assessed; materials that were not examined may still contain it.":
+        "Niet aangetroffen: niet aangetoond in de bemonsterde of beoordeelde materialen; materialen die niet zijn onderzocht kunnen de stof toch bevatten.",
+    "Table B substances: not investigated.": "Stoffen uit Tabel B: niet onderzocht.",
+    "No confirmed Table B materials among the substances investigated (see 2.3).":
+        "Geen bevestigde materialen uit Tabel B bij de onderzochte stoffen (zie 2.3).",
     "Plan / rev.": "Tekening / rev.", "Area": "Gebied", "Source nos.": "Bronnummers",
     "Document / evidence type": "Document / soort bewijs", "Link": "Koppeling",
     "No drawing references recorded": "Geen tekeningreferenties geregistreerd",

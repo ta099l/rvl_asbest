@@ -131,6 +131,81 @@ INTRO = {"2.3.8": "This section lists the anti-fouling systems assessed during t
                    "identified during the survey.",
          OTHER_NO: "This section lists sources of substances that have no section of their own in this report."}
 EMPTY_SECTION = "No sources of this group were identified during the survey."
+# Chunk D (29 Dec): three states per substance, in Rolf's own terms (template 5.1: "not identified, not
+# investigated or classified as PCHM shall be distinguished"). The sentences are TO CONFIRM BY ROLF.
+NOT_IDENTIFIED, NOT_INVESTIGATED = "not identified", "not investigated"
+INVESTIGATION_NOTE = "Not investigated: no sample or assessment was made for this substance; it may still be present."
+IDENTIFIED_NOTE = ("Not identified: not found in the materials that were sampled or assessed; materials that were not "
+                   "examined may still contain it.")                    # TO CONFIRM BY ROLF (Tasnim, 29 Dec)
+TABLE_B_NOT_INVESTIGATED = "Table B substances: not investigated."
+TABLE_B_NONE_CONFIRMED = "No confirmed Table B materials among the substances investigated (see 2.3)."
+
+
+def _assessed_keys(src: dict) -> List[str]:
+    """The substances a source was assessed for WITHOUT a lab result (VI, DR, EI, or the inspector's own
+    assessment): those its hazardous material names, else the one substance of its section. A section with
+    several substances (heavy metals) and no named material gives none: James does not guess which."""
+    from app.ihm import NAMES
+    text = src["fields"].get("hazardous_material") or ""
+    keys = [k for k, rx in NAMES.items() if k in KEY_SECTION and re.search(rx, text, re.I)]
+    if keys:
+        return keys
+    own = next((ks for no, _, ks in ROLF_SECTIONS if no == rolf_section(src)), [])
+    return list(own) if len(own) == 1 else []
+
+
+def substance_states(model: List[dict]) -> Dict[str, Optional[str]]:
+    """Per substance of Rolf's 2.3 sections: 'identified', 'not identified', 'not investigated', or None.
+
+    Investigated = an approved lab result for THAT substance (any value), or a source assessed for it without
+    a lab. A registered sample or a lab line still waiting is not an investigation (Tasnim, 17 Dec).
+    'not identified' only when every result for it is below the limit or not detected. A substance with any
+    PCHM source (suspected, not confirmed) gets None: no status line, its PCHM record speaks (Tasnim, 29 Dec).
+    Results the inspector still has to classify also give None."""
+    results: Dict[str, List[str]] = {}
+    pchm = set()
+    for src in model:
+        if src["kind"] == "pchm":
+            pchm.update(next((ks for no, _, ks in ROLF_SECTIONS if no == rolf_section(src)), []))
+            continue
+        for f in src["findings"]:
+            if f.get("key") in KEY_SECTION:
+                results.setdefault(f["key"], []).append(f.get("status"))
+        if not src["findings"] and src["kind"] in ("confirmed", "negative"):
+            for k in _assessed_keys(src):
+                results.setdefault(k, []).append("above" if src["kind"] == "confirmed" else "below")
+    out: Dict[str, Optional[str]] = {}
+    for k in KEY_SECTION:
+        got = results.get(k, [])
+        if k in pchm:
+            out[k] = None
+        elif not got:
+            out[k] = NOT_INVESTIGATED
+        elif any(x in ("above", "at") for x in got):
+            out[k] = "identified"
+        elif all(x == "below" for x in got):
+            out[k] = NOT_IDENTIFIED
+        else:
+            out[k] = None
+    return out
+
+
+def state_lines(section_no: str, states: Dict[str, Optional[str]], lang: str = "en") -> List[str]:
+    """'Lead (Pb): not identified.' / 'Mercury (Hg): not investigated.' for the substances of one section."""
+    keys = next((ks for no, _, ks in ROLF_SECTIONS if no == section_no), [])
+    return [f"{L.value(SHORT.get(k, k), lang)}: {L.t(states[k], lang)}." for k in keys
+            if states.get(k) in (NOT_IDENTIFIED, NOT_INVESTIGATED)]
+
+
+def add_investigation_note(xml: str, para: str) -> str:
+    """The explanation line(s) right under the 2.3 title (or, if that title was renamed, before the first 2.3.x)."""
+    for m in MARK.finditer(xml):
+        if "<text:a " in m.group(2) or "<text:tab" in m.group(2):
+            continue
+        if re.match(r"2\.3(?![.\d])", re.sub(r"<[^>]+>", "", m.group(2)).strip()):
+            return xml[:m.end()] + para + xml[m.end():]
+    first = next(section_marks(xml), None)
+    return xml[:first[0].start()] + para + xml[first[0].start():] if first else xml
 
 
 def rolf_section(src: dict) -> str:
@@ -406,6 +481,8 @@ def fill_sections(xml: str, model: List[dict], options: Dict[str, bool], picture
     if first is None or last < first:
         raise ExportError("The template has no 2.3 sections with a photo grid: nothing was exported.")
     keep = by_number(shown(model, options))
+    states = substance_states(model)
+    any_not_investigated = any_not_identified = False
     counter = [0]
     found, unnumbered = [], 0
     out, pos, chunk, chunk_start = [], 0, [], None
@@ -427,8 +504,12 @@ def fill_sections(xml: str, model: List[dict], options: Dict[str, bool], picture
                 no = marks[-1]
                 found.append(no)
                 mine = [s for s in keep if rolf_section(s) == no]
-                body = "".join(source_block(s, proto, pictures, counter, lang) for s in mine) \
-                    or proto.para(L.t(EMPTY_SECTION, lang))
+                lines = state_lines(no, states, lang)       # chunk D: not identified / not investigated
+                mine_keys = next((ks for n, _, ks in ROLF_SECTIONS if n == no), [])
+                any_not_investigated = any_not_investigated or any(states.get(k) == NOT_INVESTIGATED for k in mine_keys)
+                any_not_identified = any_not_identified or any(states.get(k) == NOT_IDENTIFIED for k in mine_keys)
+                body = ("".join(source_block(s, proto, pictures, counter, lang) for s in mine)
+                        + "".join(proto.para(x) for x in lines)) or proto.para(L.t(EMPTY_SECTION, lang))
                 out.append(text[:cut] + body)
                 chunk, chunk_start = [], None
         else:
@@ -444,7 +525,9 @@ def fill_sections(xml: str, model: List[dict], options: Dict[str, bool], picture
                         f"so James cannot tell which sources belong there (was a heading renamed?)")
     if problems:
         raise ExportError("; ".join(problems) + ". Nothing was exported.")
-    return "".join(out)
+    result = "".join(out)
+    notes = [n for n, used in ((INVESTIGATION_NOTE, any_not_investigated), (IDENTIFIED_NOTE, any_not_identified)) if used]
+    return add_investigation_note(result, "".join(proto.para(L.t(n, lang)) for n in notes)) if notes else result
 
 
 def section_name(no: str) -> str:
@@ -668,7 +751,10 @@ def replace_tables_15_16(xml: str, model: List[dict], lang: str = "en") -> str:
         t = m.group(0)
         if _is_table_16(t):
             seen.append(16)
-            rows = table16_rows(model, lang) or [[DASH, tt("No Table B materials identified"), DASH, DASH, DASH]]
+            states = substance_states(model)               # chunk D: never "not found" for what nobody looked at
+            empty = (TABLE_B_NOT_INVESTIGATED if all(states.get(k) == NOT_INVESTIGATED for k in TABLE_B)
+                     else TABLE_B_NONE_CONFIRMED)
+            rows = table16_rows(model, lang) or [[DASH, tt(empty), DASH, DASH, DASH]]
             return build_table(t, [tt("Source"), tt("Hazardous Material / Application"), tt("Quantity (*)"), tt("Unit (*)"),
                                    tt("IHM Reference")], rows, "Table16")
         if _is_table_15(t):
