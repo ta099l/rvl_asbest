@@ -333,17 +333,48 @@ def _judge(key: str, seg: str, t: dict) -> dict:
     return f
 
 
-def part_i(material: str, part: str, location: str = "") -> str:
-    """Which Part I list a material goes on. A proposal: the inspector checks it.
+# Chunk C (29 Dec, Tasnim with Rolf's examples): words that say what a material is attached to.
+# Machinery -> I-2: Tasnim's list, plus the equipment words James already used (polystyrene panels on
+# refrigeration equipment are I-2, Rolf). Structure -> I-3. Whole words, with a plural.
+MACHINERY = re.compile(r"\b(?:exhausts?|pipes?|piping|engines?|generators?|pumps?|valves?|boilers?|flanges?|gaskets?|"
+                       r"packings?|seals?|transformers?|cables?|motors?|compressors?|switchboards?|cold rooms?|"
+                       r"refrigerat\w*|freezers?|air.?condition\w*|radars?|batter(?:y|ies)|fans?)\b", re.I)
+STRUCTURE = re.compile(r"\b(?:bulkheads?|decks?|deckheads?|ceilings?|floors?|flooring|hull|walls?)\b", re.I)
+TO_CONFIRM = "to confirm: I-2 or I-3?"
 
-    Only the part and the material count, not the room: board on an engine room
-    bulkhead is structure, not machinery.
-    """
+
+def _side(text: str) -> Optional[str]:
+    """'I-2' or 'I-3' when the text has words of one kind only; None when it has both kinds or neither."""
+    m, s = MACHINERY.search(text or ""), STRUCTURE.search(text or "")
+    return None if bool(m) == bool(s) else ("I-2" if m else "I-3")
+
+
+def part_i_proposal(material: str, part: str, location: str = "") -> Dict[str, object]:
+    """Which Part I list a source goes on, whether James is sure, and why. A proposal: the inspector checks it.
+
+    Paint, coatings and primers: I-1. Otherwise the application (part + material) decides: machinery words
+    I-2, structure words I-3. Only when the application has both kinds of word or neither does the location
+    decide, and the proposal is still marked 'to confirm' (Tasnim, 29 Dec: a penetration seal in an engine-room
+    bulkhead could be I-3). When the location does not settle it either, James keeps its old guess, also 'to
+    confirm'. Only an application with one clear kind of word is decided without 'to confirm'. Rolf's examples: flange gasket I-2, generator exhaust insulation I-2, bulkhead
+    insulation, floor tiles and ceiling boards I-3, also in an engine room."""
     if PAINT.search(material or ""):
-        return "I-1"
-    if EQUIPMENT.search(" ".join([part or "", material or ""])):
-        return "I-2"
-    return "I-3"
+        return {"part": "I-1", "sure": True, "why": "paint or coating"}
+    application = " ".join(x for x in (part, material) if x)
+    side = _side(application)
+    if side:
+        return {"part": side, "sure": True, "why": f"the application ({application}) says {'machinery' if side == 'I-2' else 'structure'}"}
+    side = _side(location)          # the room is weak evidence: it breaks the tie, but the inspector confirms
+    if side:
+        return {"part": side, "sure": False, "why": TO_CONFIRM,
+                "basis": f"the location ({location}) suggests {'machinery' if side == 'I-2' else 'structure'}"}
+    guess = "I-2" if EQUIPMENT.search(application) else "I-3"          # the rule before chunk C
+    return {"part": guess, "sure": False, "why": TO_CONFIRM, "basis": "no clear word in the application or the location"}
+
+
+def part_i(material: str, part: str, location: str = "") -> str:
+    """The Part I list James proposes (see part_i_proposal for whether it is sure)."""
+    return part_i_proposal(material, part, location)["part"]
 
 
 # Sample type from the code family in the RVL Sample Identification Key.

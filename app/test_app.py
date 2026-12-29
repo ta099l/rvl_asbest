@@ -90,6 +90,7 @@ class ServiceTests(unittest.TestCase):
     def test_signing_sets_report_status_final(self):
         _, rid = self.rep()
         self.decide_all(rid)
+        self.s.update_source(None, "B09", {"ihm_part": "I-3"}, "B. Reviewer")   # window rubber: part to confirm (chunk C)
         self.s.sign(rid, "B. Reviewer")
         info = dict(self.rep(rid)[0]["ihm"]["project"])
         self.assertEqual((info["Report Status"], info["Report Version"]), ("Final", "1.0"))
@@ -111,7 +112,8 @@ class ServiceTests(unittest.TestCase):
 
     def test_signing_needs_all_decisions_then_locks_the_report(self):
         _, rid = self.rep()
-        with self.assertRaises(ValueError):
+        self.s.update_source(None, "B09", {"ihm_part": "I-3"}, INSPECTOR)     # window rubber: part to confirm (chunk C)
+        with self.assertRaisesRegex(ValueError, "still need a decision"):
             self.s.sign(rid, INSPECTOR)
         self.decide_all(rid)
         self.s.sign(rid, INSPECTOR)

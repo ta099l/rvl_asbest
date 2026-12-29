@@ -45,8 +45,8 @@ from ai.james_ai.contract import ContractError          # noqa: E402
 from app import export_odt, fieldnote, photos, source_record, speech, uploads   # noqa: E402
 from app.auth import COOKIE, LOGIN_PAGE, SESSION_SECONDS, Auth, parse_users  # noqa: E402
 from app.demo_data import SHIP                          # noqa: E402
-from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, findings, group_for_code,  # noqa: E402
-                     group_section, load_thresholds, next_code, part_i, sample_type, section_2_3,
+from app.ihm import (GROUP_LABEL, GROUPS, PART_I, SECTIONS_2_3, TABLE_LINES, TO_CONFIRM, findings, group_for_code,  # noqa: E402
+                     group_section, load_thresholds, next_code, part_i, part_i_proposal, sample_type, section_2_3,
                      settle_total_chromium, sum_quantities, table_line)
 from ai.james_ai.hybrid import HybridRun, hybrid        # noqa: E402
 from ai.james_ai.linker import Sample                   # noqa: E402
@@ -584,6 +584,10 @@ class Service:
                 raise ValueError("a practice report cannot be signed")
             if self.store.signoff(rid):
                 raise ValueError("this report is already signed")
+            todo = [i["source"] for i in self.link_check(self.report_object(rid)) if i["rule"] == "part_to_confirm"]
+            if todo:                                  # chunk C: like a lab line without a decision, this blocks signing
+                raise ValueError(f"confirm the IHM part (I-2 or I-3) of source {', '.join(todo)} on its source record "
+                                 "before signing")
             view = self.report_view(rid, self.store.register(self.report_object(rid)))
             self.store.sign(rid, by, view["open_items"])
             self.log(rid, f"Signed by {by.strip()} as Technical Responsible Person. Report status: Final.")
@@ -797,6 +801,16 @@ class Service:
                     {"page": "fieldwork", "group": group(s.id), "sample": s.id}, source=src_of.get(s.id))
             elif k:
                 seen[k] = s.id
+        for no, codes in by_source.items():                 # chunk C: an unsure Part I list is never chosen silently
+            first = next((s for s in reg if s.source == no), None)
+            if first is None or (sources[no]["ihm_part"] or "").strip():
+                continue
+            pp = part_i_proposal(first.material, first.part, first.location)
+            if not pp["sure"]:
+                add("part_to_confirm", "warning",
+                    f"Source {no} ({', '.join(x for x in (first.part, first.material) if x) or first.id}): IHM part "
+                    f"{pp['part']} is a guess, {TO_CONFIRM} Choose the IHM part on its source record.",
+                    {"page": "bronbladen", "source": no}, source=no)
         confirmed = self.store.confirmed_checks(oid)
         parts = [(s.id, code_parts(s.id)) for s in reg]
         for i, (a, pa) in enumerate(parts):                  # MM-12 and HM-12: one letter apart, same number
@@ -1499,7 +1513,8 @@ class Service:
                                    "result": f["text"], "remarks": r["remarks"], "quantity": r["quantity"] or qty})
                 if listed:
                     # R5 (1 Dec): one Part I row per source, with all its substances and its quantity once (chunk B)
-                    lst = part_i(s.material, s.part, s.location)
+                    own = pick("ihm_part")                    # the inspector's choice wins, as in the export (chunk C)
+                    lst = own if own in PART_I else part_i(s.material, s.part, s.location)
                     row = part1_rows.get((lst, s.source or s.id))
                     if row is None:
                         row = part1_rows[(lst, s.source or s.id)] = {

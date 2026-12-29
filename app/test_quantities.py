@@ -148,7 +148,8 @@ class ScreenAndExportAgree(unittest.TestCase):
         export = {(lst, x["cells"]["no"], self.keys(x["cells"]["materials"]), x["cells"]["quantity"])
                   for lst, rows in es.part1_items(self.model, {}).items() for x in rows}
         self.assertEqual(screen, export)
-        self.assertEqual(len(export), 3)                    # 06 and 07 in I-1, 08 in I-2
+        # the actual list per source, not only the count (chunk C: before, 08 was on I-3 and a comment said I-2)
+        self.assertEqual({(lst, no) for lst, no, _, _ in export}, {("I-1", "06"), ("I-1", "07"), ("I-2", "08")})
 
     def test_table_a_b_quantities_are_the_same(self):
         from app.ihm import table_line

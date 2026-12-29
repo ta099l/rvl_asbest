@@ -978,3 +978,30 @@ Tests: `app/test_lab_page.py` +4 (the button shows where a click takes you; it s
 **Screen and export must agree (added 29 Dec, Tasnim's request).** The Lab results screen (`Service.ihm_sections`) and the exported report (`export_sources`) are two code paths. New test class `ScreenAndExportAgree` in `app/test_quantities.py`: one fictional project with three sources (06 paint with Pb, Cd, Cr(VI); 07 paint with Pb; 08 exhaust-pipe insulation with chrysotile) must give the same Part I rows (list, source, substances, quantity) and the same Table B quantity per line on both paths. The export has no Table A quantity table (Table 15 only counts sources), so Table A is checked on the screen only. `app/` 400 → 402 OK.
 **Candidate for later (not now):** merge the two paths into one, so the screen report is built from `source_model` like the export. That removes the risk at the root, but touches Ivan's screen code and many tests, so it waits until after the handover discussion with Ivan.
 **Noticed:** the template's Table A/B line reads "B1 Hexavalent Chromium, B2 Cadmium", while IMO Table B (and `TABLE_B` in the export) numbers cadmium B-1 and chromium-6 B-2. Nothing changed; question 9 for Rolf.
+
+## 2026-12-29: Part I list (I-1 / I-2 / I-3) from the application first (chunk C of Rolf's mail of 17 Dec; Tasnim, Ivan: to review)
+
+**Why.** Rolf: flange gaskets are under I-3 but belong under I-2. James decided I-2 only from a short list of equipment words in the part and material (`part_i`), and everything else went to I-3 without a word. Rolf's flange gasket, the exhaust-pipe insulation and the pipe insulation of the demo all landed on I-3.
+
+**Rule (Tasnim, 17 and 29 Dec, from Rolf's example source records).**
+1. Paint, coating, primer: I-1 (unchanged).
+2. The **application** (part + material) decides. Machinery words give I-2: exhaust, pipe, engine, generator, pump, valve, boiler, flange, gasket, packing, seal, plus the words James already used (transformer, cable, motor, compressor, switchboard, cold room, refrigeration, freezer, air conditioning, radar, battery, fan; Rolf: polystyrene panels on refrigeration equipment are I-2). Structure words give I-3: bulkhead, deck, deckhead, ceiling, floor, hull, wall. Whole words only ("sealant" is not a seal, "fanlight" is not a fan).
+3. Only when the application has both kinds of word or neither is the **location** used. So "engine room / bulkhead insulation" is I-3, decided by the application.
+4. When the location breaks the tie, its proposal is kept but **still marked "to confirm: I-2 or I-3?"** (Tasnim, 29 Dec: the room is weak evidence; a pipe penetration seal in an engine-room bulkhead could be I-3, and Rolf's examples do not cover it). When the location does not settle it either, James keeps its old guess, also "to confirm". **Only an application with one clear kind of word is decided without "to confirm".** James never chooses silently.
+5. The inspector confirms by choosing the IHM part on the source record. That choice wins over any proposal, on the screen and in the export.
+6. A draft export may carry the warning. **Signing is blocked** until every "to confirm" part is chosen, like a lab line without a decision.
+
+**What changed.**
+- `app/ihm.py`: `MACHINERY`, `STRUCTURE`, `part_i_proposal` (list, sure, why); `part_i` returns its list.
+- `app/source_record.py`: the proposal carries `ihm_part_to_confirm`.
+- `app/server.py`:
+  - link check: a warning `part_to_confirm` per unsure source, with a Fix button to its source record; it is also an open item on the report;
+  - `sign`: refuses while one is open;
+  - `ihm_sections`: the screen's Part I now uses the inspector's own part, as the export already did.
+- `app/static/index.html`: the source record shows "to confirm: I-2 or I-3?" next to James's proposal; the Fix button opens the source record.
+
+**Demo ship.** B01 exhaust-pipe insulation, B03 flange gasket and B10 pipe insulation move from I-3 to I-2. B09 window rubber (Bridge) stays I-3 but is now "to confirm". Four existing tests sign the demo; they now confirm B09 first, as an inspector must. The test "signing needs all decisions" now checks that reason explicitly. Three tests in `app/test_remove.py` sign a project with "Insulation" in the "Engine room" (no part): the room breaks the tie, so they now confirm the part first too (helper `confirm_parts`).
+
+**Tests.** New `app/test_part_i.py` (11): each of Rolf's examples; application before room; the engine-room and bridge-deck penetration seal are both "to confirm", with I-2 and I-3 as the proposals; "to confirm" for both or neither everywhere; whole words; the actual list per source on screen and in the export; the inspector's choice wins on both paths; signing blocked until every unsure source (one without a clear word, one decided by the room) is confirmed; the warning is an open item; a draft export still works. `app/test_quantities.py` now checks the list per source, not only the count (the chunk B comment said I-2 for source 08 while it was on I-3; it is I-2 now). `app/` 402 → 413 OK, `tests/` 222 OK. The linker is not changed.
+
+**Question 10 for Rolf** (`docs/rolf-open-questions-16dec.md`): may the room decide I-2 or I-3 when the application is unclear?

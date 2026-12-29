@@ -172,6 +172,7 @@ class DemoExport(unittest.TestCase):
         self.assertEqual(sum(t.startswith("Foto | ") for t in out), content.count("Foto | "))
 
     def test_signed_but_with_link_errors_is_still_a_draft(self):
+        self.s.update_source(self.oid, "B09", {"ihm_part": "I-3"}, BY)        # window rubber: part to confirm (chunk C)
         self.s.sign(self.rid, BY)
         self.assertTrue([i for i in self.s.link_check(self.oid) if i["severity"] == "error"])
         with mock.patch.dict(os.environ, {"JAMES_IHM_TEMPLATE": str(self.tpl)}):

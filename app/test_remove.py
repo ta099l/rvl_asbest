@@ -13,6 +13,15 @@ from app import photos, uploads
 from app.server import Service
 
 BY = "Test Inspector (fictitious)"
+
+
+def confirm_parts(service, oid):
+    """Chunk C: "Insulation" in the "Engine room" has no clear word in the application, so its IHM part is to
+    confirm and signing waits. The inspector chooses it first."""
+    for no in service.store.sources(oid):
+        service.update_source(oid, no, {"ihm_part": "I-2"}, BY)
+
+
 PDF = b"%PDF-1.4 fictitious drawing"
 
 
@@ -132,6 +141,7 @@ class Removal(unittest.TestCase):
         doc = self.s.upload_document(self.oid, "GA plan (fictitious).pdf", PDF, "ga_drawing", BY)
         rid = self.report()
         self.s.decide(rid, 0, "approve", BY, None, "")
+        confirm_parts(self.s, self.oid)
         self.s.sign(rid, BY)
         for kind, item in (("lab_report", rid), ("photo", row["id"]), ("document", doc["id"])):
             with self.subTest(kind=kind):
@@ -220,6 +230,7 @@ class SamplesAndSources(unittest.TestCase):
     def test_a_sample_in_a_signed_report_says_ask_the_team(self):
         rid = self.s.ingest("Lab (fictitious)", "---\nMM-1 | Insulation | Chrysotile 5%", object_id=self.oid)
         self.s.decide(rid, 0, "approve", BY, None, "")
+        confirm_parts(self.s, self.oid)
         self.s.sign(rid, BY)
         with self.assertRaisesRegex(ValueError, "ask the team"):
             self.s.remove_item(self.oid, "sample", "MM-1", BY, "mistake")
@@ -344,6 +355,7 @@ class DeleteProject(unittest.TestCase):
 
     def test_a_project_with_a_signed_report_warns_and_logs_it(self):
         rid = self.s.store.db.execute("SELECT id FROM lab_report WHERE object_id=?", (self.a,)).fetchone()[0]
+        confirm_parts(self.s, self.a)
         self.s.sign(rid, BY)
         self.assertIn("signed report", " ".join(self.s.project_delete_preview(self.a)["warnings"]))
         self.s.delete_project(self.a, BY, "26-AAA")

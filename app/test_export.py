@@ -163,6 +163,7 @@ class ExportTests(unittest.TestCase):
         self.assertIn(">kg<", a2)
 
     def test_signed_report_says_final(self):
+        self.s.update_source(None, "B09", {"ihm_part": "I-3"}, "B. Reviewer")   # window rubber: part to confirm (chunk C)
         self.s.sign(self.rid, "B. Reviewer")
         self.assertIn(">Final<", self.content(export(self.s.view(self.rid)["report"], self.tpl)))
 

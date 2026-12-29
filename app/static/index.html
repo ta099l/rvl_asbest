@@ -1570,6 +1570,7 @@ function doFix(fix) {
     if (fix.sample) { editCode = fix.sample; pendingFix = "#regform"; }
     else pendingFix = fix.photo ? `#photo-${fix.photo}` : "#photos";
   } else if (fix.page === "lab") pendingFix = `.prop[data-idx="${fix.line}"]`;
+  else if (fix.page === "bronbladen") { go(href("bronbladen", route.oid, null, fix.source)); return; }   // chunk C: IHM part to confirm
   go(href(fix.page, route.oid, fix.report || null));
 }
 // The Bronbladen page: left the sources per group, right the selected Source Record, edited in place.
@@ -1653,7 +1654,8 @@ function bronblad(b) {
       <div class="table-frame tscroll"><table class="bb-record"><tbody>
         ${row("Title (application)", inp("application"))}
         ${row("IHM category / reference", `<span class="bb-ref">${sel("ihm_part", terms.ihm_parts || ["I-1", "I-2", "I-3"])}${inp("ihm_reference", "EU Annex I – …")}</span>`
-              + (prop.ihm_part && !b.ihm_part ? ` <span class="small muted">proposed: ${esc(prop.ihm_part)}</span>` : ""))}
+              + (prop.ihm_part && !b.ihm_part ? ` <span class="small muted">proposed: ${esc(prop.ihm_part)}</span>` : "")
+              + (prop.ihm_part_to_confirm ? ` <span class="pill p-check">${esc(prop.ihm_part_to_confirm)}</span>` : ""))}
         ${row("Hazardous material", inp("hazardous_material"))}
         ${row("Deck level / location", sampled.map(x => esc([x.deck, x.location].filter(Boolean).join(" / "))).filter(Boolean).join("<br>") || none("–"))}
         ${row("Material / use", inp("description", b.description_auto))}

@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from app.ihm import part_i
+from app.ihm import part_i_proposal
 
 FIELDS = json.loads((Path(__file__).resolve().parent / "source_fields.json").read_text(encoding="utf-8"))
 PCHM_ASSESSMENTS = ("PCHM", "not accessible")
@@ -80,7 +80,8 @@ def proposed(src: Dict[str, Optional[str]], samples: List[dict], finds: List[dic
     first = samples[0] if samples else {}
     keys = substance_keys(finds) or list(dict.fromkeys(f["key"] for f in finds if f.get("key")))
     application = ", ".join(x for x in (first.get("part"), first.get("material")) if x)
-    part = part_i(first.get("material") or "", first.get("part") or "", first.get("location") or "") if samples else ""
+    pp = part_i_proposal(first.get("material") or "", first.get("part") or "", first.get("location") or "") if samples else None
+    part = pp["part"] if pp else ""
     refs = [FIELDS["ihm_references"][k] for k in keys if k in FIELDS["ihm_references"]]
     materials = [FIELDS["hazardous_materials"][k] for k in keys if k in FIELDS["hazardous_materials"]]
     method = LAB_METHOD if finds else no_sample_method(samples) if status in ("pchm", "confirmed") and samples else (
@@ -89,7 +90,9 @@ def proposed(src: Dict[str, Optional[str]], samples: List[dict], finds: List[dic
              "negative": NEGATIVE_STATUS, "open": ""}[status]
     return {"application": application, "ihm_part": part, "ihm_reference": "; ".join(refs),
             "hazardous_material": "; ".join(materials), "identification_method": method,
-            "identification_status": ident}
+            "identification_status": ident,
+            # chunk C: "to confirm: I-2 or I-3?" when James is not sure; empty when it is (or the inspector chose)
+            "ihm_part_to_confirm": "" if not pp or pp["sure"] or (src.get("ihm_part") or "").strip() else pp["why"]}
 
 
 def value(src: Dict[str, Optional[str]], auto: Dict[str, str], field: str) -> str:
