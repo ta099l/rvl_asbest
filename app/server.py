@@ -412,8 +412,29 @@ class Service:
         site = ", ".join(v.strip() for v in (merged.get(k) or "" for k in LOCATION_PARTS) if v.strip())
         return {**f, "site": site} if site else f
 
+    @staticmethod
+    def real_data_allowed() -> bool:
+        """The global switch for real data: off until Rolf and the coach approve the AI tool and the use of
+        (anonymised) real reports (CLAUDE.md rule 6). Set on the server only, never in the repo."""
+        return os.environ.get("JAMES_REAL_DATA_ALLOWED", "").strip() == "1"
+
+    def check_real_data(self, f: dict) -> dict:
+        """A project is fictional unless it says real_data = "yes", and that is refused while the switch is off."""
+        if "real_data" not in f:
+            return f
+        on = str(f.get("real_data") or "").strip().lower() in ("yes", "true", "1", "on")
+        if on and not self.real_data_allowed():
+            raise ValueError("Real data is not allowed yet: every project stays fictional until Rolf and the coach "
+                             "approve the AI tool and the use of real reports.")
+        return dict(f, real_data="yes" if on else "")
+
+    def is_real_data(self, oid: int) -> bool:
+        """Only a project marked real WHILE the switch is on counts as real; turning the switch off brings the
+        "Fictitious data." note back on every report."""
+        return self.real_data_allowed() and self.store.project_info(oid).get("real_data") == "yes"
+
     def new_project(self, f: dict) -> int:
-        f = self.with_site(f)
+        f = self.with_site(self.check_real_data(f))
         with self.lock:
             self.object_id = self.store.add_object((f.get("name") or "").strip(), (f.get("kind") or "").strip(),
                                                    (f.get("ref") or "").strip(), (f.get("site") or "").strip(),
@@ -425,7 +446,7 @@ class Service:
         """Save the intake page: the project details, logged old -> new."""
         with self.lock:
             oid = self.oid(object_id)
-            f = self.with_site(f, self.store.project_info(oid))
+            f = self.with_site(self.check_real_data(f), self.store.project_info(oid))
             changes = {k: f[k] for k in (*OBJECT_FIELDS, *PROJECT_INFO) if k in f}
             self.store.update_object(oid, changes, by)
 
@@ -608,7 +629,8 @@ class Service:
                 view = dict(view, signed=None)
                 view["ihm"] = dict(view["ihm"], project=[(k, "Draft" if k == "Report Status" else v)
                                                         for k, v in view["ihm"]["project"]])
-            view = dict(view, source_model=self.source_model(self.report_object(rid)))
+            view = dict(view, source_model=self.source_model(self.report_object(rid)),
+                        real_data=self.is_real_data(self.report_object(rid)))
             data = export_odt.export(view, lang=lang)
             project = re.sub(r"[^A-Za-z0-9-]+", "_", dict(view["ihm"]["project"])["Project Number"] or "project")
             self.log(rid, f"IHM report exported to the RVL template ({'final' if view['signed'] else 'draft'}, "

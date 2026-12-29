@@ -66,7 +66,10 @@ PROJECT_INFO = ("client", "client_address", "owner", "owner_address", "surveyor"
                 # vessel (IMO number is the object's ref column)
                 "flag", "year_built", "yard", "operator",
                 # survey location, kept apart from the vessel (Rolf's work process); `site` is made from these
-                "loc_port", "loc_yard", "loc_quay", "loc_dock", "loc_country", "loc_dates")
+                "loc_port", "loc_yard", "loc_quay", "loc_dock", "loc_country", "loc_dates",
+                # "yes" only for a project with real data; empty = fictional (CLAUDE.md rule 6). The server only
+                # accepts "yes" while JAMES_REAL_DATA_ALLOWED=1 (Tasnim, 29 Dec 2026; Ivan: to review)
+                "real_data")
 # The parts of the survey location, in the order they are written in "Survey Location".
 LOCATION_PARTS = ("loc_quay", "loc_dock", "loc_yard", "loc_port", "loc_country")
 # Columns of the object table that the intake page may change.

@@ -129,6 +129,9 @@ OWN: Dict[str, str] = {
     "No Table B materials identified": "Geen materialen uit Tabel B aangetroffen",
     # chunk D (29 Dec): Rolf's terms from his NL template, 5.1 ("niet-aangetroffen, niet-onderzochte"); TO CONFIRM BY ROLF
     "not identified": "niet aangetroffen", "not investigated": "niet onderzocht",
+    "Laboratory remarks": "Opmerkingen laboratorium",
+    # E-fix (29 Dec): an empty Appendix E; TO CONFIRM BY ROLF
+    "No sampling plan rows recorded.": "Geen regels in het bemonsteringsplan vastgelegd.",
     "Not investigated: no sample or assessment was made for this substance; it may still be present.":
         "Niet onderzocht: voor deze stof is geen monster genomen of beoordeling gedaan; de stof kan toch aanwezig zijn.",
     "Not identified: not found in the materials that were sampled or assessed; materials that were not examined may still contain it.":

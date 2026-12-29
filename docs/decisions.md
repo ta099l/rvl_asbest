@@ -1056,8 +1056,39 @@ Structure only; no template paragraphs copied. No code changed. The helper scrip
 
 **Found on the way, nothing changed yet:**
 - The Summary's Notes line says "Fictitious data." on every report.
-- The per-section "Remarks" paragraph is dropped from 2.3.x.
+- ~~The per-section "Remarks" paragraph is dropped from 2.3.x.~~ Wrong, corrected in the E-fix entry below: it was the lab table's column header.
 - The VSCP Component cell says "None identified in approved results".
 - The NL template has an English table of contents and English table headers.
 
 Rolf's 26-TEST-01 is pending: its column is added when Ivan's export arrives (run locally, outside the repo).
+
+## 2026-12-29: E-fix, three gaps from the template gap list (Tasnim; app/ and james/store.py: Ivan: to review)
+
+**1. "Fictitious data." and real data.**
+- **Why:** the Notes line under the Summary said "Fictitious data." / "Fictieve gegevens." on every report. Tasnim turned the flag around: rule 6 says every project is fictional until real data is approved.
+- **What:**
+  - New project field `real_data` (empty by default) in `PROJECT_INFO`, `james/store.py`. This is a one-word change in `james/`, with Tasnim's OK.
+  - `Service.check_real_data` refuses `real_data = "yes"`, on a new project or the intake page, unless the global switch `JAMES_REAL_DATA_ALLOWED=1` is set **on the server** (an environment variable, never in the repo). The switch stays off: a decision for Rolf and the coach.
+  - `Service.is_real_data` is true only when the project is real AND the switch is on. Turning the switch off brings the note back on every report.
+  - The export writes the note whenever the project is not real.
+- **Existing projects:** they need no script. They have no `real_data`, so they keep the note.
+- **The screen:** the field is not on the intake page.
+
+**2. Lab remarks (correction of chunk E).** The templates have **no** "Remarks" paragraph under the 2.3.x sections. The "Remarks" / "Opmerkingen" counted in chunk E was the column header of each section's lab table. What the export really lost was the lab's own remark on a lab line: since R5, each lab line is one "Analysis method / result" row in the Source Record. **What:** `export_sources.record_rows` adds "Laboratory remarks" / "Opmerkingen laboratorium" with the lab's text, only when a line has a remark ("-" counts as none). `docs/template-gap.md` row 11, rank 3 and the Rolf summary are corrected.
+
+**3. VSCP (Appendix E).**
+- **The bug:** the VSCP table also has a `<component>` placeholder, so `export_odt._fill_table` filled it as the **I-3 list**. With I-3 sources, the VSCP listed them as planned checks. In the demo, I-3 was empty, which hid it.
+- **The fix:** the VSCP (`<check_procedure>`) is recognised first. An empty VSCP has one row: EN "No sampling plan rows recorded.", NL "Geen regels in het bemonsteringsplan vastgelegd." (TO CONFIRM BY ROLF). The template's spare placeholder row is removed instead of becoming a row of dashes.
+
+**Tests.** New `app/test_report_notes.py` (9):
+- a default project is fictional;
+- `real_data` is refused while the switch is off, on a new project and on the intake page;
+- with the switch on, a project can be real, and it is fictional again when the switch goes off;
+- the demo ship and a default project show the note in EN and NL;
+- a real project with the switch on has no note, and the rest of the Notes line stays;
+- lab remarks with and without a remark, in EN and NL;
+- the VSCP on the demo ship with one extra fictional lab line (MM-4, "Chrysotile detected") that makes B04 a confirmed I-3 source: no I-3 rows, the sentence in EN and NL, and B04 still in the report.
+
+The VSCP test fails when the fix is removed (checked). `app/` 424 → 433 OK, `tests/` 222 OK. The linker is not changed.
+
+**Score** (template-gap.md): placeholders without data stay **13/62 (EN) and 13/55 (NL)**. The script now counts EN 12 dash-only, because the VSCP Zone cell holds the explanation sentence. The E-fix made the export correct; it added no data.

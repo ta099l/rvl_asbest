@@ -352,6 +352,9 @@ def record_rows(src: dict, lang: str = "en") -> List[tuple]:
             ("Sample / visual reference", "; ".join(refs)),
             ("Laboratory certificate", ", ".join(src["certificates"]) or v("Not applicable")),
             ("Analysis method / result", "; ".join(analysis)),
+            # E-fix (29 Dec): the lab's own remark on a line ("sample too small"), only when there is one
+            ("Laboratory remarks", "; ".join(dict.fromkeys(r for r in ((x.get("remarks") or "").strip() for x in src["lab"])
+                                                       if r and r not in ("-", "–", "—")))),
             ("Reporting limit", f.get("reporting_limit")),
             ("Identification status", v(f.get("identification_status")) or DASH),
             ("Estimated quantity", qty),
